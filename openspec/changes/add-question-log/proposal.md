@@ -7,7 +7,7 @@ say. The operation log (`content/_outputs/log.md`) holds a row only for runs tha
 moved or retired notes. A question asked with `/b:qa`, a one-line lookup and a
 `--no-save` question asked from another tool leave no trace in the base. So nobody can
 say how many questions end in a gap, or how many of those gaps are false. A measurement
-on a base of about 500 notes found a false statement about the notes in 18 of 64
+on a base of about 470 notes found a false statement about the notes in 18 of 64
 `/b:qa` answers, mostly "the notes do not cover this" when a note did.
 
 Cost and reading are recorded, but outside the base. Claude Code keeps a trace of every

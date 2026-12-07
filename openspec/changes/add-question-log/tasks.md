@@ -1,14 +1,15 @@
 # Tasks
 
-Design waiting for Paweł's review (proposed 2026-12-07). Nothing below starts before he
-accepts `design.md`. That holds in particular for D1 (own file), D2 (counts only),
-D3 (`--no-save` still writes the row), D4 (fixed line for a caller that cannot write),
-D5 (no row for the re-answer after gap research), D7 (traces matched by working directory, earlier paths only with `--path`), D8 (cost
-only where recorded), D10 (Codex out) and D12 (new "Use" section).
+Paweł accepted `design.md` (D1 to D13) on 2026-12-07, with each recommendation as
+written: D2 counts only, D3 `--no-save` still writes the row, D4 the `question-log:` line
+for a caller that cannot write. `--no-save` writing the row goes into `CHANGELOG.md` as
+`Changed` with one sentence on its effect, not as **BREAKING** (task 5.1). The caller-side
+change D4 implies is outside the template.
 
-Order (D13): group 1 can start after the acceptance. Groups 2 to 4 start only after
-PL-996's PR is merged and this branch is rebased on `origin/main`. Rebase again if
-PL-997 lands first. Never edit files on another change's branch or in its worktree.
+Order (D13): group 1 starts now. Groups 2 to 4 start only after PL-996's PR is merged
+and this branch is rebased on `origin/main`. Rebase again if PL-997 lands first. After
+the rebase, derive the `answer-capture` delta again from the merged spec, keeping its two
+MODIFIED requirements whole as they then read. Never edit files on another change's branch or in its worktree.
 Commit by path, never `git add -A`. The public-repo rule applies to every file, commit
 and the PR: aggregate numbers only. No question text, note titles, paths or folder names
 from any real base, and no figures from real traces.
@@ -34,13 +35,13 @@ from any real base, and no figures from real traces.
 
 ## 4. `/b:review` shows the numbers (D12)
 
-- [ ] 4.1 Tests first in `brain-review/scripts/test_review_data.py`. `questions` sums the period's question rows (questions, saved, with gaps, gaps, false gaps). A missing `questions.md` gives zero rows, not an error. `sessions` carries the digest's JSON for the period. A missing or failing digest is listed in `unavailable`. `corrected` in ingest rows is summed by `log.by_op`. The existing cases still pass.
+- [ ] 4.1 Tests first in `brain-review/scripts/test_review_data.py`. `questions` sums the period's question rows (questions, saved, with gaps, gaps, false gaps). A missing `questions.md` gives zero rows, not an error. `sessions` carries the digest's JSON for the period. A missing or failing digest is listed in `unavailable`. `corrected` in ingest rows is summed by `log.by_op`. With PL-996 merged, an answer and the answer that names it in `supersedes:` are both dated in the period: the counts line comes from the question log alone, so the pair counts as one question with the gaps of its row, and the list of saved answers with gaps leaves out the superseded answer (the rule `gaps.py` follows). The existing cases still pass.
 - [ ] 4.2 `review_data.py`: read `oplog.py read --log questions`, run `session_digest.py` for the period, and add both to the JSON and the docstring.
 - [ ] 4.3 `brain-review/SKILL.md`. The questions section opens with the counts line. What came in names `corrected` as plan corrections. A new "Use" section goes between Metrics and Three moves (window, sessions, per-operation runs/tokens/time/cost, five most read, the not-read count with at most five names), with no conclusions. The three moves are unchanged. The fixed report shape, the closing message and the description gain "use and cost", within 500 characters.
 
 ## 5. Changelog, generated files, full suite
 
-- [ ] 5.1 `CHANGELOG.md` under `[Unreleased]`, newest first in each section. `Added`: the question log, the session digest, the "Use" section of `/b:review`. `Changed`: `--no-save` and one-line lookups now append the question row, and a read-only caller gets the `question-log:` line. Each says an existing base gets it with `/b:upgrade` and needs nothing else.
+- [ ] 5.1 `CHANGELOG.md` under `[Unreleased]`, newest first in each section. `Added`: the question log, the session digest, the "Use" section of `/b:review`. `Changed`: `--no-save` and one-line lookups now append the question row, with one sentence on the effect (in a git base each question changes `content/_outputs/questions.md`), not marked **BREAKING**; a read-only caller gets the `question-log:` line. Each says an existing base gets it with `/b:upgrade` and needs nothing else.
 - [ ] 5.2 `python dev/build_codex_files.py`, then `python dev/build_codex_files.py --check` passes. Only the `brain-qa` and `brain-review` stubs change.
 - [ ] 5.3 `python tests/run_tests.py` ends with `ALL PASS`, `python tests/run_skill_tests.py` passes, and `python dev/check_manifest.py` passes (the new script falls under `.claude/**`, owned).
 
