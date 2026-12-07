@@ -308,10 +308,12 @@ the same thing.
 
 **The closest type.** With a format-2 declaration, a `bad_type` finding gets
 `, closest=<type>` inside its parentheses (`… (type=recipe-notes, closest=recipe-note)`):
-the declared type whose name is closest (`difflib.get_close_matches`, cutoff 0.6), or,
-when no name is close, the one declared type whose non-root accepted folder holds the
-note. Under a fallback source (D3) the finding stays as in `0.5.1`, so the existing tests,
-which use no format-2 file, keep their exact strings. The report says "unknown
+the declared type whose name is closest, or, when no name is close, the one declared type
+whose non-root accepted folder holds the note. Names are compared without a trailing
+`-note` or `-notes` (`difflib.get_close_matches`, cutoff 0.75), so `mystery-note` is not
+taken for `answer-note`. Under a fallback source (D3) the finding stays as in `0.5.1`, so
+the existing tests, which use no format-2 file, keep their exact strings; two tests that
+compare the whole list of warning classes or output keys gain the new entries. The report says "unknown
 type `recipe-notes`: did you mean `recipe-note`?" and the existing next step (declare it
 in `schema.yml`). Two declared types used for one kind of note (the drift the brief
 mentions) are not unknown; the `outside_type_folder` line shows them when one type's notes

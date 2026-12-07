@@ -1,6 +1,6 @@
 ---
 name: brain-upgrade
-description: Use when the user says "upgrade", "update the template", "pull template updates", "zaktualizuj szablon", "aktualizacja bazy", or asks which template version this base runs. Pulls a newer release of the knowledge-base template into this base — dry run first, one review table, then apply and one commit. A base without a `.kb-template.json` stamp is adopted first (`--adopt`), in its own commit. Never touches notes in `content/`.
+description: 'Use when the user says "upgrade", "update the template", "pull template updates", "zaktualizuj szablon", "aktualizacja bazy", or asks which template version this base runs. Pulls a newer template release into this base: dry run, one review table, apply, one commit (an unstamped base is adopted first); then offers a declaration of note types built from the base. Never touches notes in `content/`. Do NOT use for setting up a fresh clone (use `/b:onboard`).'
 ---
 
 This skill's instructions are in `.claude/skills/brain-upgrade/SKILL.md`. Read that file and

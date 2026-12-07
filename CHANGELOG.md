@@ -8,6 +8,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Added
+- **Note types are declared in one place, `schema.yml`.** For each type it now holds,
+  besides its required fields, the templates a new note starts from (each with its folder
+  inside a topic) and further folders where its notes may live; your own types go in the
+  same file. The file carries `format: 2`. A new script reads it for every skill:
+  `python .claude/skills/brain-lint/scripts/note_types.py show` prints the types, the
+  folders each accepts and where a new note goes. `/b:lint`, `/b:compile`, `/b:import`
+  and `/b:onboard` take types, templates and folders from it. Without a declaration
+  (no `schema.yml`, or one without `format: 2`), lint keeps the types and required fields
+  it had: the keys of `schema.yml` or the built-in list, plus `NOTE_TYPES` of
+  `.kb-onboard.json`.
+
+  Existing bases: after its commit, `/b:upgrade` offers a declaration built from your
+  base as it is: the types it accepts today, their required fields unchanged, their
+  templates, and the folders where at least two notes of a type already sit. You see it
+  and the notes lint would then warn about before anything is written; on a yes it is one
+  commit of its own (`chore: declare note types`). Every note the pre-commit hook passed
+  before still passes. To do it later, run
+  `python .claude/skills/brain-lint/scripts/note_types.py init`, then the same with
+  `--write`.
+- **`/b:lint` warns about a note outside its type's folders** (`outside_type_folder`),
+  grouped in the report by type and folder, so a folder of your own is one line and one
+  edit: move the notes with `/b:refactor`, or add the folder to that type's `folders:`.
+  It is a warning: the pre-commit hook does not block on it. A type without folders is
+  never checked. With a declaration, an unknown type also names the declared type it
+  most likely means (`closest=`), and a `schema.yml` that is not valid YAML stops the lint
+  with the file and line. The scanner's JSON gains a `types` field (its source and the
+  problems of the declaration).
+
+  Existing bases: nothing is checked until you accept a declaration; the report says so.
 - **`/b:review` shows how the base was used.** Its questions section opens with the
   period's counts from the question log: questions, saved answers, questions with gaps,
   gaps stated and gaps the check found in the notes. A new "Use" section, between the
@@ -81,6 +110,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   in Codex); without them nothing is written and the gap stays listed.
 
 ### Changed
+- **`schema.yml` belongs to your base.** It moves from the files the template keeps
+  current to the files that are yours from the clone on, like `content/` and
+  `README.md`. No upgrade plan writes it again; the only write is the declaration
+  `/b:upgrade` offers when yours has none, on your yes. A later change to the template's
+  default declaration reaches your base only as information in the dry run.
+
+  Existing bases: nothing to do. The upgrade to this release keeps your `schema.yml`
+  as it is, pristine, edited or deleted, and its dry run lists it under "Now your base's
+  own".
+- **`/b:compile` shows where the article goes and waits.** Before writing it sends one
+  message (title, type, folder, the notes it draws on, contradictions) and writes as you
+  confirm or correct it. A compile nobody can answer, such as a scheduled or scripted
+  `claude -p "/b:compile …"`, now stops before writing.
+
+  Existing bases: run `/b:compile` where you can reply.
+- **Onboarding writes the note types into `schema.yml`.** It shows the template's
+  declaration and lets you remove types, change their folders and add your own, then
+  writes them there. It no longer writes `NOTE_TYPES`, and `AGENTS.md` points to
+  `schema.yml` instead of listing types and subfolders.
+
+  Existing bases: `/b:upgrade` re-renders an `AGENTS.md` you never edited. `NOTE_TYPES`
+  stays in your `.kb-onboard.json`; only a base without a declaration reads it.
+- **`/b:import` places notes by the declaration.** Its folder-mapping prompt proposes,
+  for each incoming note, the topic of this base and the folder its type lives in here,
+  also for a note whose folder exists here but belongs to another type. It still asks
+  at most two questions.
+- **The starter notes sit in their type's folder**, `content/REFERENCE/KNOWLEDGE/INFO/`,
+  so a fresh clone lints without placement warnings.
+
+  Existing bases: your copies stay where they are.
 - **`--no-save` and one-line lookups add the question row.** `--no-save` now means "save
   no answer file": the question still adds its row of counts to the question log, and so
   does a one-line lookup. In a git base every question changes

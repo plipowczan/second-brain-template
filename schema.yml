@@ -1,19 +1,39 @@
-# Frontmatter contract per note type. `/lint` enforces the `required` fields for
-# each type. Edit this to match your conventions; DELETE this file to fall back to
-# the built-in default type list with no required-field enforcement.
+# The note types of this base. For each type: the fields every note of that type must
+# have, the templates a new note starts from, and where its notes live inside a topic
+# folder. /b:ingest, /b:compile, /b:import, /b:lint and /b:onboard read this file; no
+# skill keeps a list of its own. It belongs to your base: /b:upgrade never overwrites it.
+#
+# required:  fields /b:lint checks; the optional pre-commit hook blocks a note without one.
+# templates: files in content/templates/, each with the folder inside a topic where a
+#            note made from it goes. The first template is the default.
+# folders:   more folders inside a topic where notes of this type may also live.
+#
+# A folder covers everything below it, "." is the topic folder itself, and an empty value
+# means no folder. A type with no folder at all may live anywhere, and lint never warns
+# about where it is.
+format: 2
 types:
   basic-note:
     required: [title, date, type]
+    templates:
+      basic_notes.md: NOTES
   knowledge-note:
     required: [title, date, type, tags, summary]
+    templates:
+      knowledge_note_info.md: KNOWLEDGE/INFO
+      knowledge_note_how_to.md: KNOWLEDGE/HOWTO
   tool:
     required: [title, date, type, tags, summary]
+    templates:
+      tool.md: TOOLS
   book-note:
     # source: / sources: (optional) hold where the notes came from, as on every note: a
     # path under _raw/, a URL or a description. The book itself is the title and the
     # Author: line in the body.
     required: [title, date, type, tags]
+    templates:
+      book.md: BOOKS
   answer-note:
-    required: [title, date, type, summary]
+    required: [title, date, type, summary]    # saved in _outputs/answers/, which lint does not scan
   compiled-note:
     required: [title, date, type, tags, summary]

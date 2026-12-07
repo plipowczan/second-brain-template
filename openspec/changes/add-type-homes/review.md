@@ -1,0 +1,66 @@
+# Review record — add-type-homes
+
+## Design review 1 — 2026-12-07 — reviewed 6c7233f (`design.md`)
+
+One independent reviewer, before Paweł's review. Five findings, all taken in f313d3f:
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 | The seeded rule and the `init` write were not told apart: the declaration looked like a second write path of the upgrade | The seeded rule binds the upgrade plan; the declaration offered after the run is named as the one write of a seeded file outside it, on the owner's yes |
+| 2 | An adoption onto the newest release has no upgrade after it, so an offer tied to the upgrade never comes | The offer follows the run's last commit: an upgrade, or an adoption no upgrade follows |
+| 3 | The proposal did not say what an upgraded base sees before it has a declaration | Listed: compile asks before writing, an unattended compile writes nothing, the lint report says places are not checked |
+| 4 | `closest=` under a fallback source would change finding strings existing tests compare | `closest=` only under a format-2 declaration; fallback findings keep their exact strings |
+| 5 | Without PyYAML a newly onboarded base loses its own types | Named as a risk, with the lint report line that says to install PyYAML |
+
+Paweł accepted the design on 2026-12-07.
+
+## Trial — 2026-12-07 — group A (sections 1 to 6)
+
+Copies of `second-brain-demo-recipes` (fictional notes) in a folder outside the
+repository and outside Claude Code's temporary folder. The source was a clone of this
+branch with the working tree on top, tagged `v0.6.0` in that clone only. Counts and
+outcomes only.
+
+**Script level** (the engine and the scripts run directly):
+
+- **9.1 (in part)** A fresh copy of the template: `note_types.py show` reads the
+  declaration (6 types, no problem); lint finds 2 notes, no finding. An own type added
+  with a template and a folder: no problem, its new-note folder and default template as
+  declared. A type with a missing template and a folder outside the topic: 2 problems.
+- **9.3** With the hook enabled, a note in a folder its type does not accept: lint shows
+  it as `outside_type_folder` (2 warnings, counting the outlier of 9.5, run first in the same copy), and the commit goes
+  through. A note without frontmatter in the same copy is still blocked.
+- **9.5 (in part)** A copy upgraded to `0.5.1`, then `schema.yml` edited (an own type with
+  five required fields) and 3 notes added in subfolders, then upgraded to `0.6.0` with
+  the engine of the source: 21 actions; the plan lists `schema.yml` as now the base's own;
+  the file is byte for byte the same after the upgrade commit and the new stamp no
+  longer lists it. `init` then declares the owner's type with its five fields and the
+  subfolder that holds 2 of its notes, and names 1 outlier. After `init --write` the notes
+  in `missing_frontmatter`, `schema_violation` and `bad_type` are the same as before (0
+  each), `show` reports no problem, and the first lint has 1 `outside_type_folder`
+  warning: the outlier. Committed alone; git base, so no backup copy.
+- **9.6 (in part)** A copy without a stamp, adopted with `0.6.0` as the source: matched
+  release `0.4.0`, `schema.yml` classified as the base's own and left out of the stamp;
+  the upgrade to `0.6.0` that follows leaves it byte for byte the same and only reports
+  it as changed upstream; `init` then previews a declaration with no outlier.
+- Unit suites under Python 3.11.9: brain-lint 153 tests, planner and adoption 63 tests,
+  all pass; `tests/run_tests.py` and `tests/run_skill_tests.py` pass under 3.13 (2 tests
+  skipped on Windows, as before).
+
+**Skill level** (a skill run by `claude -p` in the copy):
+
+- **9.4** `/b:compile zupy` run by `claude -p`, where nobody can reply: it showed the plan
+  (title, type `compiled-note`, folder `RECIPES/` from `schema.yml`, 3 notes drawn on, no
+  contradiction) and stopped. It also named the misplaced note it drew on. A second run
+  with "cancel" wrote no article, no link back and no log row; HEAD unchanged. The only
+  writes were the three index files, rebuilt before the plan because the trial had added
+  notes without a reindex (the navigation protocol rebuilds stale indexes before any operation).
+
+**Not run:**
+
+- 9.1 at skill level: `/b:onboard` (an interview) was not run; the onboarding text was
+  checked by reading only.
+- 9.5 and 9.6 at skill level: the Phase 7 offer of `/b:upgrade` (shown after the last
+  commit, asked once, its wording) was not run by a skill; `init` and `init --write` were
+  run by hand where the skill would run them.
+- 9.2: ingest is group B and waits for PL-996.

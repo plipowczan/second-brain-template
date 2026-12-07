@@ -24,12 +24,13 @@ def no_network(url):
 
 class AdoptCase(unittest.TestCase):
     executable = ()
+    classes = None
 
     @classmethod
     def setUpClass(cls):
         cls.ctmp = fx.TempDir()
         cls.repo = cls.ctmp.path / "template"
-        cls.shas = build_history(cls.repo, cls.executable)
+        cls.shas = build_history(cls.repo, cls.executable, cls.classes)
         cls.zip3 = fx.zip_of(cls.repo, "v0.2.0", cls.ctmp.path / "kb-template-0.2.0.zip")
         cls.zip1 = fx.zip_of(cls.repo, "v0.1.0", cls.ctmp.path / "kb-template-0.1.0.zip")
 
@@ -243,6 +244,35 @@ class BaseContentTest(AdoptCase):
 
 
 # No test may leave a kb-upgrade-* folder in the temp directory (fixtures.py).
+class HandOverAdoptTest(AdoptCase):
+    """add-type-homes: the source's manifest has schema.yml in the seeded class. An
+    adoption onto an older release and the upgrade after it leave the file alone."""
+    classes = fx.seeded_schema_classes()
+
+    def cycle(self, base):
+        code, out, err, plan = self.plan(base, None, "--adopt")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(plan["to_version"], "0.1.0")
+        self.assertNotIn("schema.yml", self.acts(plan))
+        self.assertNotIn("schema.yml", plan["stamp"]["files"])
+        self.assertIn("schema.yml", plan["stamp"]["seeded"])
+        self.apply_commit()
+        code, out, err, plan = self.plan(base)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("schema.yml", self.acts(plan))
+        self.apply_commit()
+
+    def test_edited_schema_survives_adoption_and_upgrade(self):
+        base = self.instance(P1, edits={"schema.yml": "types: [mine]\n"})
+        self.cycle(base)
+        self.assertEqual((base / "schema.yml").read_text(encoding="utf-8"), "types: [mine]\n")
+
+    def test_pristine_schema_survives_adoption_and_upgrade(self):
+        base = self.instance(P1)
+        self.cycle(base)
+        self.assertEqual((base / "schema.yml").read_text(encoding="utf-8"), "types: [note]\n")
+
+
 tearDownModule = fx.tear_down_module
 
 

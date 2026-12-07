@@ -1,6 +1,6 @@
 ---
 name: brain-upgrade
-description: Use when the user says "upgrade", "update the template", "pull template updates", "zaktualizuj szablon", "aktualizacja bazy", or asks which template version this base runs. Pulls a newer release of the knowledge-base template into this base — dry run first, one review table, then apply and one commit. A base without a `.kb-template.json` stamp is adopted first (`--adopt`), in its own commit. Never touches notes in `content/`.
+description: 'Use when the user says "upgrade", "update the template", "pull template updates", "zaktualizuj szablon", "aktualizacja bazy", or asks which template version this base runs. Pulls a newer template release into this base: dry run, one review table, apply, one commit (an unstamped base is adopted first); then offers a declaration of note types built from the base. Never touches notes in `content/`. Do NOT use for setting up a fresh clone (use `/b:onboard`).'
 ---
 
 # UPGRADE
@@ -19,6 +19,9 @@ make every decision that can be computed; you drive the order and talk to the ow
   version knows its own layout. The engine is `<source>/.claude/skills/brain-upgrade/scripts/upgrade.py`.
 - **Notes are never touched.** Nothing under `content/` is written, except
   `content/WRITING_STYLE.md` when the owner asks for its re-render.
+- **The base's own files stay its own.** No plan writes a seeded file (`content/`,
+  `README.md`, `schema.yml`). The one write outside a plan is the declaration of note
+  types in Phase 7, on the owner's yes and in a commit of its own.
 - **One commit per cycle.** An adoption and the upgrade after it are two commits.
 - **One review table per cycle**, the same approve-or-edit form as `/b:import`. Ask
   per file only for merges.
@@ -136,7 +139,10 @@ Show the owner, in one message:
      `payload/render/<path>` over the file, commit it, and plan again. The file is then
      current, `apply` records it, and later upgrades re-render it by default;
    - **QUESTION** lines: a value for each new placeholder.
-5. Seeded changes (starter content and `README.md` upstream) as information only.
+5. Seeded changes (starter content, `README.md` and the template's default
+   `schema.yml` upstream) as information only, and the files the summary names as
+   **Now your base's own** (at the release that hands `schema.yml` over): kept exactly
+   as they are, pristine, edited or deleted, and never written by an upgrade again.
 
 The owner approves, edits defaults, or rejects. A rejection ends the cycle: nothing was
 written. Go to Phase 8.
@@ -206,7 +212,26 @@ Then:
   only on the owner's yes: the engine does not change the rule itself. A rule in
   `.git/info/exclude` or a global ignore file is outside the base: tell the owner where
   it is;
-- after an adoption, offer the upgrade cycle (Phase 3 without `--adopt`).
+- after an adoption, offer the upgrade cycle (Phase 3 without `--adopt`);
+- **once per run, after the last cycle's commit** (the upgrade, or an adoption no upgrade
+  follows), offer a declaration of note types when the base now has
+  `.claude/skills/brain-lint/scripts/note_types.py` and its `schema.yml` is missing or
+  has no `format: 2` line. Run, from the base root:
+
+  ```bash
+  python .claude/skills/brain-lint/scripts/note_types.py init
+  ```
+
+  Show its preview as it is: the declaration built from the base (the types it accepts
+  today, their required fields as they are, their templates, the folders where at least
+  two of a type's notes already sit), and the notes `/b:lint` would then warn about,
+  grouped by type and folder. Say what it changes: lint starts checking where notes of a
+  type with folders live (a warning, never a blocked commit), and ingest, compile and
+  import place new notes by it. Ask once. On a yes run `init --write`; with git, commit
+  `schema.yml` alone (`chore: declare note types`); without git, name the backup copy it
+  printed. On a no, nothing changes: lint keeps the types and fields it had and checks no
+  place, and the owner can run the same command later. When `init` refuses (PyYAML
+  missing), pass on its message and do not retry.
 
 ## Phase 8 — Clean up the temporary folders
 
@@ -227,6 +252,24 @@ links, and when one path is anything else it refuses and deletes nothing. It nev
 deletes by pattern, so another base's upgrade in progress keeps its folders. Keep the
 download instead when the owner wants it for an offline upgrade later. A base whose own
 engine is older than `0.5.0` has no `cleanup`: use `ENGINE`'s.
+
+## Closing message
+
+```
+<Adopted <repo> <R> | Upgraded to <repo> <version>>: <commit or backup folder>
+Changed: <n> files (<added> added, <updated> updated, <deleted> deleted); kept yours: <k>
+Now your base's own: <paths> | —
+Note types: <declared in schema.yml (commit <sha>) | not declared: placement not checked; run note_types.py init later | already declared>
+Next: <the migration steps of BREAKING entries, /b:reindex, …>
+```
+
+## Calibration
+
+An upgrade goes wrong when it overwrites a file the owner edited without a question,
+when it writes a file the base owns (a note, `README.md`, `schema.yml`), or when the
+owner sees the changes only after the commit. Right: one dry run, one table, one commit
+per cycle; every edit of the owner kept or asked about; the declaration of note types
+offered once, as a preview, and written only on a yes.
 
 ## Bootstrap: a base without this skill
 

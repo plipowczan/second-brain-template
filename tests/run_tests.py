@@ -6,6 +6,7 @@ brain-upgrade unit suites.
 Run from anywhere:  python tests/run_tests.py   (exit 0 = all pass)."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -153,10 +154,52 @@ def lint_warnings_case():
         check("lint_scan warns on an archived inbox source, with the fix",
               len(found) == 1 and "fix=_raw/processed/2026-07-02_talk.md" in found[0], found)
         check("lint_scan names its warning classes",
-              scan.get("warnings") == ["missing_source_file", "contradiction"], scan.get("warnings"))
+              scan.get("warnings") == ["missing_source_file", "contradiction", "outside_type_folder"],
+              scan.get("warnings"))
         check("missing source stays out of the pre-commit classes",
               scan["counts"]["missing_frontmatter"] == 0 and scan["counts"]["schema_violation"] == 0,
               scan["counts"])
+
+
+def hook_placement_case():
+    """With the pre-commit hook on, a note outside its type's folders is a warning and the
+    commit goes through. A note without frontmatter in the same base is still blocked, which
+    shows the hook ran."""
+    sys.path.insert(0, str(UPGRADE_SCRIPTS))
+    import fixtures as fx
+
+    lint_dir = Path(".claude") / "skills" / "brain-lint" / "scripts"
+    with tempfile.TemporaryDirectory() as d:
+        base = Path(d) / "kb"
+        fx.git_init(base)
+        (base / ".githooks").mkdir()
+        shutil.copy(ROOT / ".githooks" / "pre-commit", base / ".githooks" / "pre-commit")
+        (base / lint_dir).mkdir(parents=True)
+        for name in ("lint_scan.py", "note_types.py"):
+            shutil.copy(ROOT / lint_dir / name, base / lint_dir / name)
+        shutil.copy(ROOT / "schema.yml", base / "schema.yml")
+        fx.git(base, "config", "core.hooksPath", ".githooks")
+        # knowledge-note lives in KNOWLEDGE/INFO or KNOWLEDGE/HOWTO; this one is in BOOKS.
+        note = base / "content" / "AI" / "BOOKS" / "Alpha.md"
+        note.parent.mkdir(parents=True)
+        note.write_text(NOTE_A, encoding="utf-8")
+
+        scan = json.loads(run(base / lint_dir / "lint_scan.py", cwd=str(base)).stdout)
+        check("lint_scan warns on a note outside its type's folders",
+              scan["counts"]["outside_type_folder"] == 1, scan["issues"]["outside_type_folder"])
+
+        def commit(message):
+            fx.git(base, "add", "-A")
+            return subprocess.run(["git", "-C", str(base), "commit", "-q", "-m", message],
+                                  capture_output=True, text=True)
+
+        r = commit("misplaced note")
+        check("pre-commit hook lets a misplaced note through", r.returncode == 0,
+              r.stdout + r.stderr)
+        (base / "content" / "AI" / "Bare.md").write_text("# Bare\n" + PAD, encoding="utf-8")
+        r = commit("note without frontmatter")
+        check("pre-commit hook still blocks a note without frontmatter",
+              r.returncode != 0 and "KB lint" in r.stderr, r.stdout + r.stderr)
 
 
 def main():
@@ -202,6 +245,7 @@ def run_all(tmp):
         check("refactor renamed file", (c / "Gamma.md").exists())
 
     lint_warnings_case()
+    hook_placement_case()
     adoption_case()
 
     # curate skill: run its pure-function unit suites (scoring + link classification).

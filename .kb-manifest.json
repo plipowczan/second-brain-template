@@ -29,7 +29,6 @@
       ".prettierrc",
       "package.json",
       "requirements.txt",
-      "schema.yml",
       "ENVIRONMENTS.md",
       "LIMITS.md",
       "CHANGELOG.md",
@@ -37,7 +36,8 @@
     ],
     "seeded": [
       "content/**",
-      "README.md"
+      "README.md",
+      "schema.yml"
     ]
   },
   "executable": [
