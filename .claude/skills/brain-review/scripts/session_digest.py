@@ -231,7 +231,9 @@ class Reader:
     """Reads the trace files of one base and keeps what the digest reports."""
 
     def __init__(self, base_keys: list[str], vault: dict[str, str]):
-        self.base_keys = base_keys
+        # Longest first: a worktree inside the base (.claude/worktrees/x) must match before
+        # the base itself, or its notes resolve to a path under .claude/ and are lost.
+        self.base_keys = sorted(base_keys, key=len, reverse=True)
         self.vault = vault  # casefolded note key -> note key as the vault spells it
         self.skipped = 0
         self.seen_ids: set[str] = set()

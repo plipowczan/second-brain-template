@@ -300,6 +300,19 @@ class TestCounting(DigestCase):
         self.assertIn("not read in the sessions found", reads["wording"])
         self.assertNotIn("never read", json.dumps(reads))
 
+    def test_reads_in_a_worktree_inside_the_base_are_counted(self):
+        inside = self.root / ".claude" / "worktrees" / "feature"
+        note = inside / "content" / "FOOD" / "Bread.md"
+        note.parent.mkdir(parents=True)
+        note.write_text("---\ntitle: x\n---\n", encoding="utf-8")
+        t = Trace("s1", inside)
+        t.prompt(ts("2026-12-02"), "p1")
+        t.answer(ts("2026-12-02", "10:00:01"), "m1", tools=[read(inside, "FOOD", "Bread.md")])
+        self.session(t)
+        reads = self.digest(worktrees=[inside])["reads"]
+        self.assertEqual(reads["most_read"], [{"note": "FOOD/Bread", "reads": 1}])
+        self.assertNotIn("FOOD/Bread", reads["not_read"])
+
     def test_period_filters_turns(self):
         t = Trace("s1", self.root)
         t.prompt(ts("2026-11-20"), "p0").answer(ts("2026-11-20", "10:00:01"), "m0")
