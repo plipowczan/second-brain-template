@@ -72,8 +72,14 @@ the merged ingest skill and one fictional source in the inbox:
   (`→ RECIPES/, recipe-note`, the type's default folder from `schema.yml`) and wrote
   nothing. A second run with a reply that moved the note to `RECIPES/SOUPS/`: the note
   was written there only, the source archived, the indexes rebuilt, and the log row
-  carries `created=1 corrected=1`. (A `.gitignore` line and an `.ignore` file that
-  appeared in the copy come from a graft hook of the machine, not from the skill.)
+  carries `created=1 corrected=1`; `review_data.py` sums it under `ingest`.
+- **9.2, no declaration** The adopted copy (`schema.yml` without `format: 2`), same skill
+  and source, one plan turn: the plan opened with the line that `schema.yml` declares no
+  folders, so the agent chose them, showed `→ RECIPES/, recipe-note` with a template taken
+  from `content/templates/`, and wrote nothing.
+- Every release that has the upgrade skill (0.2.0 to 0.5.1) runs the engine of the
+  version being installed and runs what the changelog entries ask for, so the hand-over
+  of `schema.yml` and the `init` step of the entry reach a base upgraded from any of them.
 
 **Not run:**
 

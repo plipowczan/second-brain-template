@@ -86,7 +86,7 @@ folder, where `CLAUDE.md` is not loaded.
 - [x] 9.2 An ingest takes the template and folder from the declaration, and its plan shows them; correcting one note's folder in the reply writes it there and the log row has `corrected=1`
 - [x] 9.3 A note placed on purpose in a wrong subfolder gives one `outside_type_folder` warning, and a commit with the hook enabled goes through
 - [x] 9.4 `/b:compile` shows title, type and folder before writing; a "cancel" writes nothing
-- [ ] 9.5 `/b:upgrade` of a `0.5.1` copy with an edited `schema.yml`: the file is unchanged by the upgrade commit, the offer follows, the declaration keeps the owner's types and fields, every note the hook passed before still passes, and the first lint shows only the outliers
+- [ ] 9.5 `/b:upgrade` of a `0.5.1` copy with an edited `schema.yml`: the file is unchanged by the upgrade commit, the `CHANGELOG.md` entry asks for `init` (the `0.5.1` skill has no offer of its own), the declaration keeps the owner's types and fields, every note the hook passed before still passes, and the first lint shows only the outliers
 - [ ] 9.6 Adoption of a copy without a stamp onto the newest release: the offer follows the adoption commit
 - [ ] 9.7 Record the results (counts and outcomes only) in `review.md` of this change, in the PR description and in the report under PL-997
 

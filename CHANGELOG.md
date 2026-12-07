@@ -13,8 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   inside a topic) and further folders where its notes may live; your own types go in the
   same file. The file carries `format: 2`. A new script reads it for every skill:
   `python .claude/skills/brain-lint/scripts/note_types.py show` prints the types, the
-  folders each accepts and where a new note goes. `/b:lint`, `/b:compile`, `/b:import`
-  and `/b:onboard` take types, templates and folders from it. Without a declaration
+  folders each accepts and where a new note goes. `/b:ingest`, `/b:lint`, `/b:compile`,
+  `/b:import` and `/b:onboard` take types, templates and folders from it. Without a declaration
   (no `schema.yml`, or one without `format: 2`), lint keeps the types and required fields
   it had: the keys of `schema.yml` or the built-in list, plus `NOTE_TYPES` of
   `.kb-onboard.json`.
@@ -44,6 +44,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   reading of a source, a new title or a cluster choice does not count. Batch mode writes
   no such key, since nobody reviewed a plan. The ingest that gap research starts counts
   like any other.
+
+  Existing bases: nothing to do; rows written before the upgrade have no `corrected` key.
 - **`/b:review` shows how the base was used.** Its questions section opens with the
   period's counts from the question log: questions, saved answers, questions with gaps,
   gaps stated and gaps the check found in the notes. A new "Use" section, between the
