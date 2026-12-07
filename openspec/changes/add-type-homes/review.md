@@ -166,3 +166,24 @@ Checks (Python 3.11.9, Windows):
 - `tests/run_skill_tests.py`: ALL PASS, 2 skipped.
 - `dev/build_codex_files.py --check` and `dev/check_manifest.py`: ok.
 - `openspec validate add-type-homes --strict`: valid.
+
+## Round 2 — 2026-12-07 — reviewed 7a015da
+
+Codex reviewed the whole branch against its merge base with `main` (`d291063`), so the
+diff took in what came after round 1: `dd1133c`, `53cf4b9` and `7a015da`. `main` had moved
+on to `106b2f6`, which only archives `add-question-log`; GitHub reports no conflict. The
+built-in reviewer takes no focus text, so nothing pointed it at those commits. The
+repository has no `REVIEW.md`, so the review ran without a policy.
+
+| id | sev | where | finding | outcome |
+|---|---|---|---|---|
+| R2-1 | P2 | .claude/skills/brain-lint/scripts/note_types.py:350-353 | `init --write` writes a folder named like `0xFF` or `0b10` unquoted; PyYAML reads it back as a number, so the declared folder changes and notes get wrong placement warnings | fixed in 9bc8b95 |
+
+Test changes:
+- `.claude/skills/brain-lint/scripts/test_note_types.py` — R2-1: a new test that names YAML reads as numbers or dates (`0xFF`, `0b10`, `1.5e-3`, `017`, `1_000`, a date) come back from `render` as the same strings, as a type, a template file and folders; no existing assertion changed
+
+Checks (Windows):
+- `tests/run_tests.py`: ALL PASS on Python 3.11.9 and 3.13.13.
+- `tests/run_skill_tests.py`: ALL PASS, 2 skipped, on Python 3.11.9 and 3.13.13.
+- `dev/build_codex_files.py --check` and `dev/check_manifest.py`: ok.
+- `openspec validate add-type-homes --strict`: valid.
