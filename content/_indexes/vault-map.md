@@ -1,5 +1,5 @@
 ---
-updated: 2026-08-07T09:26:58Z
+updated: 2026-12-07T10:20:27Z
 total_notes: 2
 ---
 # Vault Map
@@ -7,7 +7,7 @@ total_notes: 2
 ## Folders
 | folder | notes | types | top-tags |
 |--------|------:|-------|----------|
-| REFERENCE | 2 | knowledge-note(2) | knowledge, example |
+| REFERENCE/KNOWLEDGE/INFO | 2 | knowledge-note(2) | knowledge, example |
 
 ## Tag Cloud
 example:2 knowledge:2

@@ -4,7 +4,9 @@
 - owned files: three-way decision between the stamp baseline B, the source S and the
   local file L (design D6);
 - rendered files: re-render only on request and only while untouched (design D7);
-- seeded files: information only; author-class leftovers: deleted only when pristine;
+- seeded files: information only; a file the template hands over (owned in the stamp,
+  seeded in the source) is kept as it is; author-class leftovers: deleted only when
+  pristine;
 - `--adopt`: align an unstamped instance with the nearest release R (design D9).
 """
 
@@ -215,13 +217,15 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
 
 # --- seeded and author ---------------------------------------------------------------
 
-def seeded_info(source: sources.Source, previous: dict | None) -> list[dict]:
-    """What changed upstream in seeded files since the stamp (information only)."""
+def seeded_info(source: sources.Source, previous: dict | None,
+                handed_over=()) -> list[dict]:
+    """What changed upstream in seeded files since the stamp (information only). A file
+    the template hands over to the base is listed apart (info["handed_over"])."""
     if previous is None:
         return []
     now = {p: source.hash(p) for p in source.by_class()["seeded"]}
     info = []
-    for p in sorted(set(now) | set(previous)):
+    for p in sorted((set(now) | set(previous)) - set(handed_over)):
         if p not in previous:
             info.append({"path": p, "change": "added upstream"})
         elif p not in now:
@@ -312,7 +316,8 @@ def base_plan(instance: Path, mode: str, source: sources.Source) -> dict:
         "modes": [],
         "rendered": [],
         "questions": [],
-        "info": {"uptodate": 0, "seeded": [], "ignored": [], "author_kept": [], "renamed": []},
+        "info": {"uptodate": 0, "seeded": [], "ignored": [], "author_kept": [], "renamed": [],
+                 "handed_over": []},
         "warnings": list(source.warnings),
         "git": kt.is_git_root(instance),
         "track_onboard": False,
@@ -416,6 +421,7 @@ def plan_upgrade(instance: Path, source: sources.Source, *, rerender: bool = Fal
     plan["changelog"] = kt.changelog_range(changelog, stamp["version"], source.version)
 
     S_owned = source.owned()
+    S_seeded = set(source.by_class()["seeded"])
     B = stamp["files"]
     payload: dict = {}
     new_paths = sorted(set(S_owned) - set(B))
@@ -442,6 +448,12 @@ def plan_upgrade(instance: Path, source: sources.Source, *, rerender: bool = Fal
             payload[f"src/{p}"] = source.files[p]
             plan["actions"].append(a)
         else:
+            if p in S_seeded:
+                # Owned when the base was stamped, seeded now: the file belongs to the
+                # base from this release on. Kept as it is, pristine, edited or absent,
+                # and left out of the new stamp's owned files.
+                plan["info"]["handed_over"].append(p)
+                continue
             if L is None:
                 continue
             if L == b:
@@ -458,7 +470,8 @@ def plan_upgrade(instance: Path, source: sources.Source, *, rerender: bool = Fal
     leftovers, kept = author_leftovers(instance, source, source.index)
     plan["actions"] += leftovers
     plan["info"]["author_kept"] = kept
-    plan["info"]["seeded"] = seeded_info(source, stamp.get("seeded"))
+    plan["info"]["seeded"] = seeded_info(source, stamp.get("seeded"),
+                                         plan["info"]["handed_over"])
     plan["info"]["ignored"] = source.by_class()[None]
 
     # The agent reads AGENTS.md in every session, so an untouched copy follows its template
@@ -701,6 +714,10 @@ def summary(plan: dict) -> str:
         lines.append(f"QUESTION: {q['path']} needs values for {', '.join(q['missing'])} "
                      f"(saved to {kt.ONBOARD_VALUES})")
     info = plan["info"]
+    if info.get("handed_over"):
+        lines.append("")
+        lines.append("Now your base's own (kept as it is; no upgrade writes it again): "
+                     + ", ".join(info["handed_over"]))
     if info["seeded"]:
         lines.append("")
         lines.append("Starter content changed upstream (information only, never written):")

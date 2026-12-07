@@ -119,9 +119,9 @@ CONSENT = ("--allow-repository", REPO)
 VALUES = {"KB_NAME": "Test KB", "KB_OWNER": "Owner", "PRIMARY_LANGUAGE": "English"}
 
 
-def manifest(version: str, executable=()) -> str:
-    data = {"format": 1, "version": version, "repository": REPO, "classes": CLASSES,
-            "exclude": EXCLUDE}
+def manifest(version: str, executable=(), classes=None) -> str:
+    data = {"format": 1, "version": version, "repository": REPO,
+            "classes": classes or CLASSES, "exclude": EXCLUDE}
     if executable:
         data["executable"] = list(executable)
     return json.dumps(data, indent=2) + "\n"
@@ -307,15 +307,24 @@ def enc(files):
     return {p: v.encode() if isinstance(v, str) else v for p, v in files.items()}
 
 
-def build_history(repo: Path, executable=()) -> dict:
-    """`executable`: files every state ships, listed as executable by 0.2.0's manifest."""
+def seeded_schema_classes() -> dict:
+    """CLASSES with schema.yml moved from owned to seeded, as add-type-homes does."""
+    classes = json.loads(json.dumps(CLASSES))
+    classes["owned"].remove("schema.yml")
+    classes["seeded"].append("schema.yml")
+    return classes
+
+
+def build_history(repo: Path, executable=(), classes=None) -> dict:
+    """`executable`: files every state ships, listed as executable by 0.2.0's manifest.
+    `classes`: the classes of 0.2.0's manifest (default CLASSES)."""
     extra = {p: "#!/bin/sh\n" for p in executable}
     git_init(repo)
     shas = {"P0": commit_tree(repo, enc({**P0, **extra}), "pre-release state")}
     shas["P1"] = commit_tree(repo, enc({**P1, **extra}), "release 0.1.0", tag="v0.1.0")
     shas["P2"] = commit_tree(repo, enc({**P2, **extra}), "rename skills")
     # The release commit: stage, index the staged tree as 0.2.0, commit, tag.
-    top = manifest("0.2.0", executable)
+    top = manifest("0.2.0", executable, classes)
     commit_tree(repo, enc({**P3, **extra, ".kb-manifest.json": top}),
                 "release 0.2.0 (without index yet)")
     git(repo, "reset", "-q", "--soft", "HEAD~1")

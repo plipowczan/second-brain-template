@@ -366,8 +366,11 @@ class TestWarningsAndCompatibility(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "content").mkdir()
             res = lint_scan.scan(str(Path(d) / "content"))
-        self.assertEqual(set(res), {"total", "issues", "counts", "warnings"})
-        self.assertEqual(res["warnings"], ["missing_source_file", "contradiction"])
+        # Every key and class of 0.2.1 is still there; add-type-homes added the `types`
+        # field and the outside_type_folder warning class.
+        self.assertEqual(set(res), {"total", "issues", "counts", "warnings", "types"})
+        self.assertEqual(res["warnings"],
+                         ["missing_source_file", "contradiction", "outside_type_folder"])
         for key in ("missing_frontmatter", "missing_title", "missing_date", "missing_tags",
                     "missing_type", "missing_summary", "bad_type", "stub", "todo", "stale",
                     "title_filename_mismatch", "schema_violation"):
@@ -479,6 +482,86 @@ class TestOnboardingTypes(unittest.TestCase):
                          ["counts"]["bad_type"], 0)
         self.assertEqual(self.run_script(None)["counts"]["bad_type"], 1)
         self.assertEqual(self.run_script("{not json")["counts"]["bad_type"], 1)
+
+
+class TestTypeHomes(unittest.TestCase):
+    """add-type-homes: with a declaration (schema.yml, format 2) a note outside its
+    type's folders is a warning, and an unknown type names the closest declared one."""
+
+    DECL = """format: 2
+types:
+  tool:
+    required: [title]
+    templates:
+      tool.md: TOOLS
+  knowledge-note:
+    required: [title]
+    folders: [KNOWLEDGE]
+  recipe-note:
+    required: [title]
+    folders: [RECIPES]
+  compiled-note:
+    required: [title]
+"""
+
+    def run_lint(self, notes, schema=DECL):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "content" / "templates").mkdir(parents=True)
+            (Path(d) / "content" / "templates" / "tool.md").write_text(
+                "---\ntype: tool\n---\n", encoding="utf-8")
+            if schema is not None:
+                (Path(d) / "schema.yml").write_text(schema, encoding="utf-8")
+            for path, ntype in notes.items():
+                target = Path(d) / "content" / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(note([f'title: "{target.stem}"', f"type: {ntype}"]),
+                                  encoding="utf-8")
+            r = subprocess.run([sys.executable, str(SCRIPT)], cwd=d, capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return json.loads(r.stdout.decode("utf-8"))
+
+    def test_note_in_another_folder(self):
+        res = self.run_lint({"AI/BOOKS/Some Tool.md": "tool", "AI/TOOLS/cli/Ok.md": "tool"})
+        self.assertEqual(res["issues"]["outside_type_folder"],
+                         ["content/AI/BOOKS/Some Tool.md (type=tool, folder=BOOKS, accepted=TOOLS)"])
+        self.assertIn("outside_type_folder", res["warnings"])
+        self.assertEqual(res["types"], {"source": "declaration", "problems": []})
+
+    def test_note_in_the_topic_folder_when_it_is_not_accepted(self):
+        res = self.run_lint({"AI/Root Tool.md": "tool"})
+        self.assertEqual(len(res["issues"]["outside_type_folder"]), 1)
+        self.assertIn("folder=.,", res["issues"]["outside_type_folder"][0])
+
+    def test_never_checked(self):
+        res = self.run_lint({"AI/X/C.md": "compiled-note",     # a type without folders
+                             "AI/X/U.md": "zzz",               # an unknown type
+                             "Loose.md": "tool"})              # directly under content/
+        self.assertEqual(res["issues"]["outside_type_folder"], [])
+
+    def test_fallback_checks_no_place_and_names_no_closest(self):
+        res = self.run_lint({"AI/BOOKS/T.md": "tool", "AI/R.md": "recipe-notes"},
+                            schema="types:\n  tool:\n    required: [title]\n")
+        self.assertEqual(res["issues"]["outside_type_folder"], [])
+        self.assertEqual(res["issues"]["bad_type"], [
+            res["issues"]["bad_type"][0].split(" (")[0] + " (type=recipe-notes)"])
+        self.assertEqual(res["types"]["source"], "schema-format-1")
+
+    def test_closest_type(self):
+        res = self.run_lint({"AI/R.md": "recipe-notes", "AI/RECIPES/Z.md": "zzz",
+                             "AI/Q.md": "zzz"})
+        found = sorted(res["issues"]["bad_type"])
+        self.assertEqual(found, [
+            "content/AI/Q.md (type=zzz)",
+            "content/AI/R.md (type=recipe-notes, closest=recipe-note)",
+            "content/AI/RECIPES/Z.md (type=zzz, closest=recipe-note)"])
+
+    def test_problems_are_reported(self):
+        res = self.run_lint({}, schema=self.DECL.replace("tool.md", "missing.md"))
+        self.assertTrue(any("missing.md" in p for p in res["types"]["problems"]))
+
+    def test_hook_classes_unchanged_by_placement(self):
+        res = self.run_lint({"AI/BOOKS/T.md": "tool"})
+        self.assertEqual(res["counts"]["missing_frontmatter"] + res["counts"]["schema_violation"], 0)
 
 
 if __name__ == "__main__":

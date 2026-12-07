@@ -327,6 +327,61 @@ class SeededAndAuthorTest(PlannerCase):
                              for x in p["stamp"]["files"]))
 
 
+class HandOverTest(PlannerCase):
+    """add-type-homes: schema.yml moves from the owned to the seeded class. The upgrade
+    that brings that manifest keeps the base's file, pristine, edited or deleted."""
+
+    def plan_handover(self):
+        return self.plan(changes={
+            ".kb-manifest.json": fx.manifest("0.3.0", classes=fx.seeded_schema_classes()),
+            "schema.yml": "format: 2\ntypes: {}\n"})
+
+    def check(self, p):
+        self.assertNotIn("schema.yml", self.by_path(p))
+        self.assertNotIn("schema.yml", p["stamp"]["files"])
+        self.assertIn("schema.yml", p["stamp"]["seeded"])
+        self.assertEqual(p["info"]["handed_over"], ["schema.yml"])
+        self.assertNotIn("schema.yml", {s["path"] for s in p["info"]["seeded"]})
+        self.assertIn("Now your base's own (kept as it is; no upgrade writes it again): "
+                      "schema.yml", planner.summary(p))
+
+    def test_pristine_file_is_neither_updated_nor_deleted(self):
+        self.check(self.plan_handover())
+
+    def test_edited_file_is_kept_without_a_question(self):
+        self.edit("schema.yml", "types: [note, mine]\n")
+        p = self.plan_handover()
+        self.check(p)
+        self.assertEqual(p["questions"], [])
+
+    def test_deleted_file_is_not_restored(self):
+        (self.base / "schema.yml").unlink()
+        fx.git(self.base, "add", "-A")
+        fx.git(self.base, "commit", "-q", "-m", "drop schema")
+        self.check(self.plan_handover())
+
+    def test_full_cycle_leaves_the_file_alone(self):
+        before = (self.base / "schema.yml").read_bytes()
+        src = fx.write_tree(self.tmp.path / "srcfull", fx.template("0.3.0", {
+            ".kb-manifest.json": fx.manifest("0.3.0", classes=fx.seeded_schema_classes()),
+            "schema.yml": "format: 2\ntypes: {}\n",
+            ".claude/hooks/hook.py": "print('hook v3')\n"}))
+        planfile = self.tmp.path / "plan.json"
+        code, out, err = fx.run("plan", "--instance", str(self.base), "--source", str(src),
+                                "--out", str(planfile), *fx.CONSENT)
+        self.assertEqual(code, 0, err)
+        decisions = self.tmp.path / "decisions.json"
+        decisions.write_text("{}", encoding="utf-8")
+        for args in (("apply", "--plan", str(planfile), "--decisions", str(decisions)),
+                     ("commit", "--plan", str(planfile))):
+            code, out, err = fx.run(*args)
+            self.assertEqual(code, 0, err)
+        self.assertEqual((self.base / "schema.yml").read_bytes(), before)
+        stamp = json.loads((self.base / kt.STAMP).read_text(encoding="utf-8"))
+        self.assertNotIn("schema.yml", stamp["files"])
+        self.assertEqual(fx.git(self.base, "status", "--porcelain"), "")
+
+
 class PlanCommandTest(PlannerCase):
     def run_plan(self, *extra, source=None):
         src = source or fx.write_tree(self.tmp.path / "srcdir", fx.template("0.3.0", {

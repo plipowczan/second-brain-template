@@ -40,10 +40,15 @@ Primary language: **{{PRIMARY_LANGUAGE}}** (keep established technical terms in 
 | `/content/_outputs/metrics.md` | Link metrics over time, one row per day `/b:review` ran | No |
 | `/content/_outputs/watch/` | `/b:watch` snapshot: the baseline the next run compares with | No |
 | `/content/_graveyard/` | Retired notes (reversible; excluded from indexes) | No |
-| `/content/templates/` | Note templates | No |
+| `/content/templates/` | Note templates; which type uses which is declared in `/schema.yml` | No |
 
-Sub-patterns within topics: `BOOKS/`, `TOOLS/`, `KNOWLEDGE/INFO/`, `KNOWLEDGE/HOWTO/`,
-`NOTES/`. Each external repo/tool gets its own `tool` note in the matching topic folder.
+Note types and where they live inside a topic are declared in `/schema.yml`: for each
+type its required fields, the template a new note starts from and its folder inside the
+topic. `python .claude/skills/brain-lint/scripts/note_types.py show` prints them (and,
+in a base without a declaration, the types lint accepts). A type with no folder, or a
+base with no declaration, keeps its notes in the topic folder or a subfolder chosen
+within the topic. Each external repo/tool gets its own `tool` note in the matching topic
+folder.
 
 ## Navigation Protocol (Progressive Disclosure)
 
@@ -100,7 +105,7 @@ date: YYYY-MM-DD
 enableToc: true
 openToc: true
 tags: ["tag1", "tag2"]
-type: {{NOTE_TYPES}}
+type: <a type declared in schema.yml>
 # Optional agent fields:
 sources: ["_raw/processed/YYYY-MM-DD_filename.md"]  # or source: "<one value>"; URLs and descriptions allowed
 agent-created: true

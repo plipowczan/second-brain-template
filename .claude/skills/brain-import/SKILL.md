@@ -1,6 +1,6 @@
 ---
 name: brain-import
-description: Use when user says "import <file.zip>", "zaimportuj paczkę", "import bundle/pack of notes". Imports a brain-pack zip (made by /b:export in another brain) into this vault - validates, triages collisions, places notes into this vault's taxonomy, stamps provenance, updates all 3 indexes, writes a report. At most 2 user prompts per run.
+description: 'Use when user says "import <file.zip>", "zaimportuj paczkę", "import bundle/pack of notes". Imports a brain-pack zip (made by /b:export in another brain) into this vault: validates, triages collisions, places notes in the topics and type folders of this vault (schema.yml), stamps provenance, updates all 3 indexes, writes a report. At most 2 user prompts per run. Do NOT use for raw sources in the inbox (use `/b:ingest`).'
 ---
 
 # IMPORT
@@ -14,7 +14,7 @@ another (or this) brain. Result: notes land in `content/`, indexes updated, repo
 approve-or-edit table, regardless of bundle size. Never ask per note.
 
 1. **Prompt A — collision triage** (skipped when no collisions)
-2. **Prompt B — folder mapping** (skipped when every incoming folder exists here)
+2. **Prompt B — folder mapping** (skipped when every incoming note has a folder here that its type accepts)
 
 Everything else is autonomous; outcomes go to the report.
 
@@ -42,11 +42,15 @@ On success stdout carries the manifest (source, exported, notes list).
 ### Phase 2 — Classify (read indexes, bucket every note)
 
 Read this vault's `content/_indexes/vault-map.md`, then the `catalog.md` sections
-matching incoming paths. Bucket each manifest note:
+matching incoming paths, and run `python .claude/skills/brain-lint/scripts/note_types.py show`
+for this vault's types and the folders each accepts (`accepted`; empty means anywhere).
+A note's folder is its path below its topic (`.` for the topic folder itself). Bucket
+each manifest note:
 
 | Bucket | Condition | Action |
 |--------|-----------|--------|
-| `new-direct` | no note at target path, folder exists | write at source path, no question |
+| `new-direct` | no note at target path, folder exists, and its type accepts that folder here (or declares none) | write at source path, no question |
+| `new-misplaced` | no note at target path, folder exists, but its type accepts other folders here | row in Prompt B |
 | `new-unmapped` | no note at target path, folder absent from this vault | row in Prompt B |
 | `identical` | note exists AND `bundle.py same <staged> <existing>` → true | auto-skip, no LLM compare, no index churn |
 | `collision` | note exists, contents differ | content-compare → row in Prompt A |
@@ -74,16 +78,22 @@ User approves or edits verdicts as a whole. Zero collisions → skip the prompt.
 
 ### Phase 4 — Prompt B: folder mapping (one table, or skip)
 
-For every `new-unmapped` note propose the closest folder from **this vault's**
-vault-map taxonomy:
+For every `new-unmapped` and `new-misplaced` note propose a place in **this vault**: the
+closest topic of its vault-map, and the folder the note's type accepts here (its
+`new_note_folder` from `show`; with no declaration, the closest folder of that topic).
+Both buckets share the one table, so the run still asks at most two questions:
 
 ```
-Missing folders (2):
-| note | source folder | proposed here |
-|------|---------------|---------------|
-| My Crypto Strategy | CRYPTO/NOTES | INVESTMENTS/KNOWLEDGE/INFO |
+Folders to map (2):
+| note | type | source folder | proposed here | why |
+|------|------|---------------|---------------|-----|
+| My Crypto Strategy | knowledge-note | CRYPTO/NOTES | INVESTMENTS/KNOWLEDGE/INFO | no CRYPTO here |
+| Some CLI | tool | AI/NOTES | AI/TOOLS | tool lives in TOOLS here |
 Approve? [yes / adjust]
 ```
+
+An incoming type this vault does not declare is written as it is; the report names it,
+and `/b:lint` then reports it as unknown, with the closest declared type.
 
 **Never `mkdir` a source-path folder absent from this vault's taxonomy without approval
 via this table.** The target brain owns its structure (set at onboarding). The user may
@@ -128,7 +138,8 @@ content/_outputs/reports/import-<YYYY-MM-DD>-<source>.md
 ```
 
 Contents: notes written (paths + bucket), triage verdicts as executed, folder mappings
-applied, broken links with counts, skipped/identical list.
+applied, incoming types this vault does not declare, broken links with counts,
+skipped/identical list.
 
 Then **log the run** in the operation log, one row:
 
@@ -143,7 +154,26 @@ row. When `oplog.py` is missing, skip the row and say so.
 zero prompts, zero vault writes, zero index changes, and a report line
 "bundle already fully imported — no-op".
 
+## Closing message
+
+```
+Imported <n> notes from <source>: <new> new, <merged> merged, <renamed> renamed, <skipped> skipped.
+Placed by folder mapping: <m> | none
+Types not declared here: <type> (<count>), … | none
+Broken links kept as they are: <k>
+Report: content/_outputs/reports/import-<YYYY-MM-DD>-<source>.md
+```
+
+## Calibration
+
+Import goes wrong when it copies the other brain's folders into this one (new top-level
+folders nobody approved, a tool note in a notes folder), when it asks per note, or when
+it "fixes" links to notes that did not come along. Right: every note lands where this
+vault's topics and `schema.yml` say its type lives, or in a row the owner approved;
+two questions at most; broken links kept and counted.
+
 ## Scripts
 
 Uses `/b:export`'s bundle tool: `.claude/skills/brain-export/scripts/bundle.py`
-(`unpack` = extract + verify, `same` = newline-normalized equality).
+(`unpack` = extract + verify, `same` = newline-normalized equality). Types and the
+folders they accept: `.claude/skills/brain-lint/scripts/note_types.py show`.
