@@ -52,11 +52,11 @@ titles or paths from any real base.
 - [x] 7.2 Same copy: a false gap (the answer is in a note under other words) → the gap check finds the note, the answer uses it, no research offer
 - [x] 7.3 Same copy: a query with an Always-cut term from `_privacy.local.md` is not sent; a cancelled plan leaves the research file in the inbox and `gaps.py` lists it under `research_pending`; `/b:ingest --batch` leaves it there and names it
 - [x] 7.4 Same copy: `/b:enhance` on a note with a `[!research]` callout; record whether the callout survives (D5). If it does not, tell Paweł before the PR: the follow-up rule for `brain-enhance` and `brain-compile` is his call
-- [ ] 7.5 Record the results (counts and outcomes only, no note text) in `review.md` of this change, in the PR description and in the report under PL-996
+- [x] 7.5 Record the results (counts and outcomes only, no note text) in `review.md` of this change, in the PR description and in the report under PL-996
 
 ## 8. Pull request
 
-- [ ] 8.1 PR to `main` with the trial results; Paweł merges
+- [x] 8.1 PR to `main` with the trial results; Paweł merges
 
 ## Workflow follow-up
 
