@@ -9,7 +9,7 @@ change D4 implies is outside the template.
 Order (D13): group 1 starts now. Groups 2 to 4 start only after PL-996's PR is merged
 and this branch is rebased on `origin/main`. Rebase again if PL-997 lands first. After
 the rebase, derive the `answer-capture` delta again from the merged spec, keeping its two
-MODIFIED requirements whole as they then read. Never edit files on another change's branch or in its worktree.
+MODIFIED requirements whole as they then read. *Rebased on PL-996's merge on 2026-12-07:* PL-996 left both requirements as they were (it modifies two others and adds one), so the delta stands, and both changes validate. Never edit files on another change's branch or in its worktree.
 Commit by path, never `git add -A`. The public-repo rule applies to every file, commit
 and the PR: aggregate numbers only. No question text, note titles, paths or folder names
 from any real base, and no figures from real traces.
@@ -23,14 +23,14 @@ from any real base, and no figures from real traces.
 
 ## 2. Question log in `oplog.py` (D1, D2) — after PL-996 is merged
 
-- [ ] 2.1 Tests first in `brain-reindex/scripts/test_oplog.py`. `append --log questions --op qa` with the four counts creates `content/_outputs/questions.md` with its header, then only appends. It refuses `--note`, an unknown key, a missing key and `saved` other than 0 or 1, and appends nothing. Keys are written in the fixed order. `read --log questions` returns only question rows, sorted, with `--since`/`--until`. `--log` absent or `operations` behaves exactly as before. The existing tests still pass.
-- [ ] 2.2 `oplog.py`: `--log operations|questions` on `append` and `read`, with the question header and the key rules. The docstring is updated. `python -m unittest` from `.claude/skills/brain-reindex/scripts/` passes.
-- [ ] 2.3 `.gitattributes`: `content/_outputs/questions.md merge=union` next to `log.md`, with the comment extended. `test_log_merge.py` covers the new file the way it covers `log.md`.
+- [x] 2.1 Tests first in `brain-reindex/scripts/test_oplog.py`. `append --log questions --op qa` with the four counts creates `content/_outputs/questions.md` with its header, then only appends. It refuses `--note`, an unknown key, a missing key and `saved` other than 0 or 1, and appends nothing. Keys are written in the fixed order. `read --log questions` returns only question rows, sorted, with `--since`/`--until`. `--log` absent or `operations` behaves exactly as before. The existing tests still pass.
+- [x] 2.2 `oplog.py`: `--log operations|questions` on `append` and `read`, with the question header and the key rules. The docstring is updated. `python -m unittest` from `.claude/skills/brain-reindex/scripts/` passes.
+- [x] 2.3 `.gitattributes`: `content/_outputs/questions.md merge=union` next to `log.md`, with the comment extended. `test_log_merge.py` covers the new file the way it covers `log.md`. *Also:* `AGENTS.template.md` lists the file in its `_outputs/` table, and `oplog.py` refuses an operation other than `qa` in the question log.
 
 ## 3. `brain-qa` logs every question (D3–D5)
 
 - [ ] 3.1 `brain-qa/SKILL.md`: one new step after the save decision and the save, before the follow-up offers. It runs on every path, with the `oplog.py` command and the counts as D2 defines them. When the script cannot run, the output ends with the `question-log:` line of D4. Measured steps 1 to 7 keep their wording. In PL-996's numbering the step goes between step 10 (save) and step 11 (offers), and `false_gaps` is step 8's count. The re-answer that `gap-research.md` makes after its ingest appends no row (D5): say so in that step of `gap-research.md`.
-- [ ] 3.2 Step 8 and the `/b:qa` command text: `--no-save` writes no answer file but the question row. The description reads "answers without saving the answer", stays within 500 characters and keeps the shape PL-996 gave it.
+- [ ] 3.2 Step 9 (the save decision in PL-996's numbering) and the `/b:qa` command text: `--no-save` writes no answer file but the question row. The description reads "answers without saving the answer", stays within 500 characters and keeps the shape PL-996 gave it.
 - [ ] 3.3 `ENVIRONMENTS.md`: the paragraph for callers with read-only tools. They get the `question-log:` line and append it with `oplog.py --root <base> append --log questions --op qa …`.
 
 ## 4. `/b:review` shows the numbers (D12)

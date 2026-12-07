@@ -382,6 +382,122 @@ class TestRead(VaultCase):
         self.assertEqual(self.read()[0]["notes"], ["PODRÓŻE/Kraków — plan.md"])
 
 
+QUESTION_HEADER = (b"# Question log\n\n| When (UTC) | Operation | What | Notes |\n"
+                   b"|---|---|---|---|\n")
+FOUR = ["--count", "notes=3", "--count", "gaps=1", "--count", "false_gaps=1", "--count", "saved=1"]
+
+
+class TestQuestionLog(VaultCase):
+    """--log questions: content/_outputs/questions.md, one counts-only row per question."""
+
+    def setUp(self):
+        super().setUp()
+        self.qlog = self.root / "content" / "_outputs" / "questions.md"
+
+    def ask(self, *args, at="2026-12-07T10:31"):
+        return self.append("--log", "questions", "--op", "qa", *args, at=at)
+
+    def test_creates_file_with_its_header(self):
+        code, out, err = self.ask(*FOUR)
+        self.assertEqual(code, 0, err)
+        row = b"| 2026-12-07 10:31 | qa | notes=3 gaps=1 false_gaps=1 saved=1 | - |\n"
+        self.assertEqual(self.qlog.read_bytes(), QUESTION_HEADER + row)
+        self.assertEqual(out.rstrip("\r\n"), row.decode("utf-8").rstrip("\n"))
+        self.assertEqual(err, "")  # no note to mask, so no privacy notice either
+        self.assertFalse(self.log.exists())
+
+    def test_header_is_the_documented_one(self):
+        self.assertEqual(oplog.QUESTION_HEADER.encode("utf-8"), QUESTION_HEADER)
+
+    def test_keys_written_in_fixed_order(self):
+        code, _, err = self.ask("--count", "saved=0", "--count", "false_gaps=2",
+                                "--count", "notes=0", "--count", "gaps=4")
+        self.assertEqual(code, 0, err)
+        self.assertTrue(self.qlog.read_bytes().endswith(
+            b"| qa | notes=0 gaps=4 false_gaps=2 saved=0 | - |\n"))
+
+    def test_then_only_appends(self):
+        self.ask(*FOUR)
+        before = self.qlog.read_bytes()
+        code, _, err = self.ask("--count", "notes=1", "--count", "gaps=0", "--count",
+                                "false_gaps=0", "--count", "saved=0", at="2026-12-07T11:02")
+        self.assertEqual(code, 0, err)
+        after = self.qlog.read_bytes()
+        self.assertEqual(after[:len(before)], before)
+        self.assertEqual(after[len(before):],
+                         b"| 2026-12-07 11:02 | qa | notes=1 gaps=0 false_gaps=0 saved=0 | - |\n")
+        self.assertEqual(after.count(b"# Question log"), 1)
+
+    def test_refused_input_writes_nothing(self):
+        three = FOUR[:6]
+        bad = [
+            FOUR + ["--note", "AI/Agents.md"],         # never a path
+            FOUR + ["--count", "topic=1"],             # never another key
+            three,                                     # a key missing
+            three + ["--count", "saved=2"],            # saved is 0 or 1
+            FOUR + ["--count", "gaps=2"],              # a key twice
+            [],
+        ]
+        for args in bad:
+            with self.subTest(args=args):
+                code, out, err = run_here(self.root, "append", "--log", "questions",
+                                          "--op", "qa", *args)
+                self.assertEqual(code, 2, err)
+                self.assertEqual(out, "")
+                self.assertIn("error", err)
+                self.assertFalse((self.root / "content" / "_outputs").exists())
+        code, _, err = run_here(self.root, "append", "--log", "questions", "--op", "ingest", *FOUR)
+        self.assertEqual(code, 2, err)  # the question log takes qa rows only
+        self.ask(*FOUR)
+        before = self.qlog.read_bytes()
+        for args in bad:
+            with self.subTest(existing=args):
+                code, _, _ = run_here(self.root, "append", "--log", "questions", "--op", "qa", *args)
+                self.assertEqual(code, 2)
+                self.assertEqual(self.qlog.read_bytes(), before)
+
+    def test_unknown_log_refused(self):
+        code, out, err = run_here(self.root, "append", "--log", "answers", "--op", "qa", *FOUR)
+        self.assertEqual((code, out), (2, ""))
+        self.assertFalse((self.root / "content" / "_outputs").exists())
+
+    def test_root_before_the_command_as_a_caller_runs_it(self):
+        # The read-only caller's line, appended from another folder (design D4).
+        code, out, err = run(self.root / "content", "append", "--log", "questions",
+                             "--op", "qa", *FOUR, root=self.root)
+        self.assertEqual(code, 0, err)
+        self.assertRegex(out, r"^\| [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} \| qa \| "
+                              r"notes=3 gaps=1 false_gaps=1 saved=1 \| - \|")
+
+    def test_read_takes_one_log_only(self):
+        self.qlog.parent.mkdir()
+        self.log.write_bytes(HEADER + b"| 2026-12-05 09:00 | ingest | sources=1 | `A.md` |\n")
+        self.qlog.write_bytes(QUESTION_HEADER + (
+            b"| 2026-12-06 12:00 | qa | notes=2 gaps=0 false_gaps=0 saved=1 | - |\n"
+            b"| 2026-12-01 08:00 | qa | notes=1 gaps=1 false_gaps=0 saved=0 | - |\n"
+            b"| 2026-12-07 10:31 | qa | notes=3 gaps=1 false_gaps=1 saved=1 | - |"))
+        rows = self.read("--log", "questions")
+        self.assertEqual([r["time"] for r in rows],
+                         ["2026-12-01 08:00", "2026-12-06 12:00", "2026-12-07 10:31"])
+        self.assertEqual(rows[2]["counts"], {"notes": 3, "gaps": 1, "false_gaps": 1, "saved": 1})
+        self.assertEqual({r["op"] for r in rows}, {"qa"})
+        window = self.read("--log", "questions", "--since", "2026-12-02", "--until", "2026-12-06")
+        self.assertEqual([r["time"] for r in window], ["2026-12-06 12:00"])
+        self.assertEqual([r["op"] for r in self.read()], ["ingest"])
+        self.assertEqual(self.read("--log", "operations"), self.read())
+
+    def test_missing_question_log_reads_empty(self):
+        self.assertEqual(self.read("--log", "questions"), [])
+
+    def test_operations_log_unchanged(self):
+        code, _, err = self.append("--log", "operations", "--op", "ingest", "--count", "sources=1",
+                                   "--note", "A.md")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.log.read_bytes(),
+                         HEADER + b"| 2026-11-27 14:03 | ingest | sources=1 | `A.md` |\n")
+        self.assertFalse(self.qlog.exists())
+
+
 class TestSlug(VaultCase):
     def slug(self, text):
         code, out, err = run(self.root, "slug", text)

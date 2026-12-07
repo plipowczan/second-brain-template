@@ -139,8 +139,8 @@ written is not possible.
 `--no-save` comes to mean "write no answer file". The question row is written anyway,
 because it holds no part of the answer. A one-line lookup is treated the same way. Both
 `answer-capture` requirements change wording. The `brain-qa` description changes too
-("`--no-save` answers without saving the answer"), and so do step 8 and the `/b:qa`
-command text.
+("`--no-save` answers without saving the answer"), and so do the save decision (step 9
+with PL-996 merged) and the `/b:qa` command text.
 
 Trade-off: in a git base every question now changes a tracked file, so `git status`
 shows `questions.md` after a session of questions. The file merges by union across

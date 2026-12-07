@@ -36,6 +36,7 @@ Primary language: **{{PRIMARY_LANGUAGE}}** (keep established technical terms in 
 | `/content/_outputs/reports/` | Lint, health and review reports | No |
 | `/content/_outputs/learning/` | `/b:learn` sessions: explanations, quiz answers, gaps | No |
 | `/content/_outputs/log.md` | Operation log: one row per run that wrote notes (append-only) | No |
+| `/content/_outputs/questions.md` | Question log: one row of counts per `/b:qa` question, no text (append-only) | No |
 | `/content/_outputs/metrics.md` | Link metrics over time, one row per day `/b:review` ran | No |
 | `/content/_outputs/watch/` | `/b:watch` snapshot: the baseline the next run compares with | No |
 | `/content/_graveyard/` | Retired notes (reversible; excluded from indexes) | No |
