@@ -56,7 +56,7 @@ from any real base, and no figures from real traces.
 
 ## 7. Pull request
 
-- [ ] 7.1 Push and PR to `main` after Paweł says so, with the trial results; Paweł merges
+- [x] 7.1 Push and PR to `main` after Paweł says so, with the trial results; Paweł merges
 
 ## Workflow follow-up
 
