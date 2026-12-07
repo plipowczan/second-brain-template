@@ -1,4 +1,5 @@
-"""The operation log and the metrics file merge without a conflict (`.gitattributes`).
+"""The operation log, the question log and the metrics file merge without a conflict
+(`.gitattributes`).
 
 Run: python -m unittest test_log_merge (from this folder). Uses the `.gitattributes` of
 the base this skill lives in; skipped when that file has no union rule for the log."""
@@ -12,10 +13,13 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[4]
 ATTRIBUTES = BASE / ".gitattributes"
-FILES = ("content/_outputs/log.md", "content/_outputs/metrics.md")
+FILES = ("content/_outputs/log.md", "content/_outputs/questions.md",
+         "content/_outputs/metrics.md")
 HEADERS = {
     "content/_outputs/log.md": "# Operation log\n\n| When (UTC) | Operation | What | Notes |\n"
                                "|---|---|---|---|\n",
+    "content/_outputs/questions.md": "# Question log\n\n| When (UTC) | Operation | What | Notes |\n"
+                                     "|---|---|---|---|\n",
     "content/_outputs/metrics.md": "# Metrics\n\n| Date (UTC) | Basis | Notes |\n|---|---|---|\n",
 }
 

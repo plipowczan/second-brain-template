@@ -1,7 +1,7 @@
 # Gap research
 
 Read this only when the owner has chosen research of one or more gaps: from the `brain-qa`
-offer (step 11), or from `brain-gaps`. It turns a gap into a marked research source in the
+offer (step 12), or from `brain-gaps`. It turns a gap into a marked research source in the
 inbox, ingests it with the plan, and saves a new answer that supersedes the old one.
 
 You start with:
@@ -131,7 +131,8 @@ The ingest writes its own operation-log row; write no other row for the research
 ## 5. Answer again
 
 After an ingest that wrote at least one note, answer the original question again with the
-`brain-qa` workflow, steps 1 to 10, the gap check of step 8 included. Save it as a new
+`brain-qa` workflow, steps 1 to 10, the gap check of step 8 included. Skip its step 11:
+the research is not a new question, so it adds no question-log row. Save it as a new
 answer under step 10's naming rule; never overwrite the old one, and leave the old file
 exactly as it is. The new answer:
 

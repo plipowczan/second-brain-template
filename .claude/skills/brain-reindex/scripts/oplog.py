@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """The operation log of a base: content/_outputs/log.md, one table row per run of a
 skill that wrote, moved or retired notes, so the record of what the agent did survives
-without git. Skills write it only through this script, so the format cannot drift.
+without git. And the question log, content/_outputs/questions.md: one row of counts per
+question brain-qa answered, never its text. Skills write both only through this script,
+so the format cannot drift.
 
 Usage (run from the vault root, or pass --root <vault root> before or after the command):
-    python oplog.py append --op <name> [--count key=N]... [--note <path>]... [--at YYYY-MM-DDTHH:MM]
-    python oplog.py read [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+    python oplog.py append [--log operations|questions] --op <name> [--count key=N]...
+                           [--note <path>]... [--at YYYY-MM-DDTHH:MM]
+    python oplog.py read [--log operations|questions] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
     python oplog.py slug <text>
+
+--log   Which log: operations (log.md, the default) or questions (questions.md). Both
+        have the same row format, append rule and reader; each has its own header.
 
 append  Adds one row and prints it:
             | YYYY-MM-DD HH:MM | <op> | key=N key=N | `path`, `path` and N more |
@@ -19,6 +25,9 @@ append  Adds one row and prints it:
         content/_privacy.local.md (matched by brain-export/scripts/privacy_sweep.py) is
         written as [private]. Without that script the row is written unmasked and one
         notice goes to stderr.
+        The question log takes --op qa and exactly the counts notes, gaps, false_gaps
+        and saved (0 or 1), each once, written in that order, and no --note: anything
+        else is refused. Its rows hold no path, so nothing is masked.
         A missing file is created with its header. Otherwise the file is only appended
         to: a final newline first when it lacks one, then the row as UTF-8 bytes with an
         LF ending, in one write. Nothing is ever rewritten, reordered or truncated.
@@ -45,6 +54,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 LOG = Path("content") / "_outputs" / "log.md"
+QUESTION_LOG = Path("content") / "_outputs" / "questions.md"
 # brain-export's privacy sweep, the one reader of the private terms. A module-level
 # path so the tests can point it at a folder without the script.
 PRIVACY_DIR = Path(__file__).resolve().parents[2] / "brain-export" / "scripts"
@@ -58,6 +68,15 @@ HEADER = ("# Operation log\n"
           "\n"
           "| When (UTC) | Operation | What | Notes |\n"
           "|---|---|---|---|\n")
+QUESTION_HEADER = ("# Question log\n"
+                   "\n"
+                   "| When (UTC) | Operation | What | Notes |\n"
+                   "|---|---|---|---|\n")
+# --log name -> (file under the root, header). Only these two.
+LOGS = {"operations": (LOG, HEADER), "questions": (QUESTION_LOG, QUESTION_HEADER)}
+# A question row: these counts, in this order, and nothing else.
+QUESTION_OP = "qa"
+QUESTION_KEYS = ("notes", "gaps", "false_gaps", "saved")
 MAX_NOTES = 10
 SLUG_MAX = 60
 PRIVATE = "[private]"
@@ -180,13 +199,13 @@ def write_all(f, data):
         view = view[f.write(view):]
 
 
-def append_row(log, row):
+def append_row(log, row, header=HEADER):
     """Create log with the header and row, or append row (after a newline the file
     lacks). Never rewrites what is there."""
     log.parent.mkdir(parents=True, exist_ok=True)
     try:
         with open(log, "xb", buffering=0) as f:
-            write_all(f, (HEADER + row).encode("utf-8"))
+            write_all(f, (header + row).encode("utf-8"))
         return
     except FileExistsError:
         pass
@@ -198,11 +217,30 @@ def append_row(log, row):
             last = f.read(1)
     data = row.encode("utf-8")
     if size == 0:
-        data = HEADER.encode("utf-8") + data
+        data = header.encode("utf-8") + data
     elif last != b"\n":
         data = b"\n" + data
     with open(log, "ab", buffering=0) as f:
         write_all(f, data)
+
+
+def question_counts(op, counts, notes):
+    """The counts of a question row in their fixed order, or Refused: --op qa, the four
+    keys each once, saved 0 or 1, and no path."""
+    if op != QUESTION_OP:
+        raise Refused(f"the question log takes --op {QUESTION_OP} only, not {op!r}")
+    if notes:
+        raise Refused("the question log takes no --note: its rows hold counts only")
+    given = dict(counts)
+    if len(given) != len(counts):
+        raise Refused("the question log takes each count once")
+    if set(given) != set(QUESTION_KEYS):
+        raise Refused("the question log takes exactly the counts "
+                      + ", ".join(f"{k}=N" for k in QUESTION_KEYS)
+                      + f", not {', '.join(sorted(given)) or 'none'}")
+    if given["saved"] not in (0, 1):
+        raise Refused(f"saved takes 0 or 1, not {given['saved']}")
+    return [(key, given[key]) for key in QUESTION_KEYS]
 
 
 def cmd_append(args, root):
@@ -211,13 +249,17 @@ def cmd_append(args, root):
     counts = parse_counts(args.count or [])
     notes = parse_notes(args.note or [])
     when = parse_at(args.at)
-    hit = private_check(root)
-    if hit is None:
-        print(NOTICE, file=sys.stderr)
+    log, header = LOGS[args.log]
+    if args.log == "questions":
+        counts = question_counts(args.op, counts, notes)
     else:
-        notes = [mask_path(p, hit) for p in notes]
+        hit = private_check(root)
+        if hit is None:
+            print(NOTICE, file=sys.stderr)
+        else:
+            notes = [mask_path(p, hit) for p in notes]
     row = build_row(when, args.op, counts, notes)
-    append_row(root / LOG, row)
+    append_row(root / log, row, header)
     print(row, end="")
     return 0
 
@@ -279,7 +321,7 @@ def parse_day(value, flag):
 def cmd_read(args, root):
     since = parse_day(args.since, "--since") if args.since else None
     until = parse_day(args.until, "--until") if args.until else None
-    rows = [r for r in read_rows(root / LOG)
+    rows = [r for r in read_rows(root / LOGS[args.log][0])
             if (since is None or r["time"][:10] >= since)
             and (until is None or r["time"][:10] <= until)]
     print(json.dumps(rows, ensure_ascii=False, indent=2))
@@ -317,7 +359,8 @@ def cmd_slug(args, root):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="oplog.py", allow_abbrev=False,
-        description="Append to and read the operation log content/_outputs/log.md.")
+        description="Append to and read the operation log content/_outputs/log.md and "
+                    "the question log content/_outputs/questions.md.")
     root_help = "the vault root, the folder that holds content/ (default: the current folder)"
     parser.add_argument("--root", default=".", help=root_help)
     sub = parser.add_subparsers(dest="command", metavar="{append,read,slug}")
@@ -336,6 +379,10 @@ def build_parser():
     r.add_argument("--since", metavar="YYYY-MM-DD", help="first UTC date, inclusive")
     r.add_argument("--until", metavar="YYYY-MM-DD", help="last UTC date, inclusive")
     r.set_defaults(run=cmd_read)
+
+    log_help = "operations (log.md, the default) or questions (questions.md)"
+    for p in (a, r):
+        p.add_argument("--log", choices=tuple(LOGS), default="operations", help=log_help)
 
     s = sub.add_parser("slug", allow_abbrev=False, help="print a topic slug")
     s.add_argument("text", nargs="+", help="the topic")

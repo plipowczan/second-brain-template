@@ -36,6 +36,7 @@ Primary language: **{{PRIMARY_LANGUAGE}}** (keep established technical terms in 
 | `/content/_outputs/reports/` | Lint, health and review reports | No |
 | `/content/_outputs/learning/` | `/b:learn` sessions: explanations, quiz answers, gaps | No |
 | `/content/_outputs/log.md` | Operation log: one row per run that wrote notes (append-only) | No |
+| `/content/_outputs/questions.md` | Question log: one row of counts per `/b:qa` question, no text (append-only) | No |
 | `/content/_outputs/metrics.md` | Link metrics over time, one row per day `/b:review` ran | No |
 | `/content/_outputs/watch/` | `/b:watch` snapshot: the baseline the next run compares with | No |
 | `/content/_graveyard/` | Retired notes (reversible; excluded from indexes) | No |
@@ -126,7 +127,7 @@ Each workflow is a skill with a matching slash command:
 - **LINT** (`/b:lint`) — audit vault health.
 - **OUTPUT** (`/b:output`) — generate a report/summary.
 - **REFACTOR** (`/b:refactor`) — rename/move/merge/split notes with automatic wikilink + index repair.
-- **REVIEW** (`/b:review`) — periodic review since the last one: what came in, open contradictions, thin places, unanswered questions, link metrics against the previous snapshot and one at least four weeks old, and three moves; writes a report to `_outputs/reports/`, never a note, asks nothing. Weekly is a good cadence.
+- **REVIEW** (`/b:review`) — periodic review since the last one: what came in, open contradictions, thin places, unanswered questions, link metrics against the previous snapshot and one at least four weeks old, use and cost from the session traces on this computer, and three moves; writes a report to `_outputs/reports/`, never a note, asks nothing. Weekly is a good cadence.
 - **LEARN** (`/b:learn`) — learn a topic from the vault: the agent explains it, you explain it back, it names the gaps (the base lacks it, its sources lack it, you missed it); `--quiz` asks graded questions. Saves the session to `_outputs/learning/`; changes no note.
 - **GAPS** (`/b:gaps`) — coverage analysis: weakly-connected notes, missing topics, thin areas.
 - **CURATE** (`/b:curate`) — staleness/relevance hygiene: scores notes (age, isolation, dead links, duplication), proposes archive/merge/refresh, retires confirmed notes to `_graveyard/` (reversible, gated on confirmation).

@@ -1,6 +1,6 @@
 ---
 name: brain-review
-description: 'Use when the user says "review", "weekly review", "what changed in my vault", "przegląd", or a schedule runs `/b:review`. Reports what came in since the last review, open contradictions, thin places, unanswered questions and the metrics with their trend, and ends with three moves; writes one report to `_outputs/reports/` and one log row, never a note. Do NOT use for a health audit (use `/b:lint`) or coverage analysis (use `/b:gaps`).'
+description: 'Use when the user says "review", "weekly review", "what changed in my vault", "przegląd", or a schedule runs `/b:review`. Reports what came in since the last review, open contradictions, thin places, unanswered questions, the metrics with their trend, and use and cost, and ends with three moves; writes one report to `_outputs/reports/` and one log row, never a note. Do NOT use for a health audit (use `/b:lint`) or coverage analysis (use `/b:gaps`).'
 ---
 
 # REVIEW
@@ -24,9 +24,9 @@ them the period starts at the last review.
    python .claude/skills/brain-review/scripts/review_data.py [--since YYYY-MM-DD | --days N]
    ```
 
-   It prints one JSON object: `period`, `notes`, `too_young`, `log`, `recent_changes`,
-   `answers`, `learning`, `git`, `inbox`, `contradictions`, `metrics`, `thin`,
-   `unavailable` and `report_path`. It also records today's metrics in
+   It prints one JSON object: `period`, `notes`, `too_young`, `log`, `questions`,
+   `recent_changes`, `answers`, `learning`, `git`, `inbox`, `contradictions`, `metrics`,
+   `thin`, `sessions`, `unavailable` and `report_path`. It also records today's metrics in
    `content/_outputs/metrics.md` (one row per day; a second run on the same day
    replaces it). Work from this JSON; do not search the vault for the same facts.
 2. **Too young.** When `too_young` is true, tell the user the base has `notes` notes,
@@ -71,13 +71,16 @@ agent-created: true
 ## Thin places
 ## Questions the base could not answer
 ## Metrics
+## Use
 ## Three moves
 ```
 
 The headings are in the vault language. What each section holds:
 
 - **What came in.** From `log.by_op`: runs and counts per operation (`ingest: 2 runs,
-  5 sources, 3 notes created, 7 updated`). From `recent_changes`: the entries dated in
+  5 sources, 3 notes created, 7 updated`). `corrected` in the `ingest` counts is the
+  number of plan corrections the owner made: write it as "N plan corrections". Without
+  that key, say nothing about corrections. From `recent_changes`: the entries dated in
   the period, at most five (say how many more). From `git`: commits in the period and
   the number of notes they created or changed (`git.created_count`,
   `git.changed_count`); `git.uncommitted` as "new or changed, not committed yet". When
@@ -97,7 +100,13 @@ The headings are in the vault language. What each section holds:
 - **Thin places.** First `thin.in_touched_folders` (orphans, isolated and weak notes in
   the folders of this period), then the totals from `metrics.snapshot` and the number of
   `islands`. At most five notes by name.
-- **Questions the base could not answer.** Every saved answer in `answers` and every
+- **Questions the base could not answer.** Open with one line from `questions`: "N
+  questions (M saved), K with gaps, G gaps stated, F found in the notes by the check"
+  (`questions`, `saved`, `with_gaps`, `gaps`, `false_gaps`). With zero questions, say
+  that the question log has no rows for the period (it starts with the first question
+  after the upgrade). The counts start right after the last review's row, so `answers`
+  may list an answer from earlier that day: do not reconcile the two. Then every saved
+  answer in `answers` and every
   learning session in `learning` with `gaps` above zero (for a session, `gaps` counts
   what the base or its sources lack): its title, the count and a wikilink to the file.
   A session whose `missed` is above zero but whose `gaps` is zero goes here only as one
@@ -113,11 +122,23 @@ The headings are in the vault language. What each section holds:
   With `metrics.previous` null, say that this is the first measurement and the trend
   starts at the next review. Never call a metric good or bad by its value alone: only a
   callout says that something got worse.
+- **Use.** From `sessions`, the session digest of the period: the window it covers
+  (`coverage.first` to `coverage.last`); the sessions, interactive and headless; per
+  operation (`operations`) the runs, input tokens (`input_tokens`, `cache_read_tokens`,
+  `cache_write_tokens`), `output_tokens` and time (`seconds`), at most five operations;
+  the cost as `cost.usd` with `cost.note`, or "not recorded"; at most five notes of
+  `reads.most_read`; and `reads.not_read_count` of `reads.notes_in_vault` notes "not read
+  in the sessions found", with at most five of `reads.not_read`. Add `retention_note` and
+  each of `possible_earlier_paths` when present. When `sessions.status` is not `ok`, write
+  one line with `sessions.reason`. State the numbers and judge none of them: no section
+  calls a cost high, a note unused or a gap count a problem, and these numbers do not
+  change the moves.
 - **Three moves.** See below.
 
 An empty section says in one line that nothing happened there. A part listed in
 `unavailable` says so in its section, with the reason (for example, the metrics script
-is missing because the owner deleted `brain-lint`).
+is missing because the owner deleted `brain-lint`); `questions` belongs to the questions
+section, `sessions` to Use.
 
 ## Three moves
 
@@ -156,6 +177,7 @@ Moves:
 3. <move>
 <one line per callout; "No metric got worse." when there are none; "First
 measurement: the trend starts at the next review." when metrics.previous is null>
+Use: <questions.questions> questions, <sessions.sessions.total> sessions, cost <sessions.cost.usd> USD | cost not recorded | <sessions.reason>
 <one line per unavailable part, if any>
 ```
 

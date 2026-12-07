@@ -11,13 +11,20 @@ again. Without such a row the period starts at the date of the newest
 `content/_outputs/reports/*_review.md` before today, else 7 days ago. `--since` (a UTC
 date) and `--days` override it. Dates are UTC.
 
-Reads the log, `## Recent Changes` of `vault-map.md`, saved answers and learning sessions,
-git history and uncommitted changes, and the inbox; runs `oplog.py`, `lint_scan.py`,
-`inbox_order.py` and `metrics.py --record` (the metrics only when the base has at least 10
-notes) as subprocesses with this interpreter. A script that is missing or fails is listed
-in `unavailable` and the rest is still gathered. So is git in a shallow clone: its history
-stops at the graft, and every older note would look created there. Writes nothing itself;
-`metrics.py --record` writes today's row of `content/_outputs/metrics.md`.
+Reads the log, the question log (`content/_outputs/questions.md`), `## Recent Changes` of
+`vault-map.md`, saved answers and learning sessions, git history and uncommitted changes,
+and the inbox; runs `oplog.py` (both logs), `lint_scan.py`, `inbox_order.py`,
+`session_digest.py` for the period and `metrics.py --record` (the metrics only when the
+base has at least 10 notes) as subprocesses with this interpreter. A script that is
+missing or fails is listed in `unavailable` and the rest is still gathered. So is git in a
+shallow clone: its history stops at the graft, and every older note would look created
+there. Writes nothing itself; `metrics.py --record` writes today's row of
+`content/_outputs/metrics.md`.
+
+`questions` sums the period's question-log rows: questions, saved, with gaps, gaps,
+false gaps. `sessions` is the digest's JSON as it printed it, its reason included when it
+found no traces. `answers` leaves out an answer that another answer names in
+`supersedes:`, as `gaps.py` does: the newer one carries the gaps still open.
 """
 
 from __future__ import annotations
@@ -37,6 +44,7 @@ SCRIPTS = {
     "lint_scan": SKILLS / "brain-lint" / "scripts" / "lint_scan.py",
     "metrics": SKILLS / "brain-lint" / "scripts" / "metrics.py",
     "inbox_order": SKILLS / "brain-ingest" / "scripts" / "inbox_order.py",
+    "session_digest": SKILLS / "brain-review" / "scripts" / "session_digest.py",
 }
 DEFAULT_DAYS = 7
 MIN_NOTES = 10  # the floor of /b:lint
@@ -44,7 +52,8 @@ LIST_CAP = 20
 REPORT = re.compile(r"^(\d{4}-\d{2}-\d{2})_review(?:-\d+)?\.md$")
 DATED = re.compile(r"^- (\d{4}-\d{2}-\d{2})\s+(.*)$")
 CONTRADICTION = re.compile(r"^(.*) \((\d+) markers?\)$")
-FM_FIELD = re.compile(r"^(title|date|gaps|missed|mode|score)\s*:\s*(.*?)\s*$")
+FM_FIELD = re.compile(r"^(title|date|gaps|missed|mode|score|supersedes)\s*:\s*(.*?)\s*$")
+QUESTION_KEYS = ("notes", "gaps", "false_gaps", "saved")
 EXCLUDE_TOP = {"_raw", "_indexes", "_outputs", "_graveyard", "templates", "ATTACHMENTS"}
 EXCLUDE_FILES = {"WRITING_STYLE.md", "WRITING_STYLE_ANALYSIS.md", "_index.md"}
 SHALLOW = ("a shallow clone: its history stops at the graft, so every older note would "
@@ -221,6 +230,30 @@ def log_part(rows: list[dict], period: dict) -> dict:
     return {"rows": keep, "by_op": by_op, "folders": ranked(folders)}
 
 
+def questions_part(rows: list[dict], period: dict) -> dict:
+    """The period's question-log rows, summed. The question log is its own file, so a row
+    cannot be placed before or after the last review row within its minute: a row of
+    that minute belongs to that review."""
+    since, until, after = period["since"], period["until"], period["after"]
+    keep = [r for r in rows if r.get("op") == "qa"
+            and since <= str(r.get("time", ""))[:10] <= until
+            and (after is None or str(r.get("time", "")) > after)]
+    counts = [{k: (r.get("counts") or {}).get(k, 0) for k in QUESTION_KEYS} for r in keep]
+    return {"questions": len(keep),
+            "saved": sum(1 for c in counts if c["saved"]),
+            "with_gaps": sum(1 for c in counts if c["gaps"] > 0),
+            "gaps": sum(c["gaps"] for c in counts),
+            "false_gaps": sum(c["false_gaps"] for c in counts)}
+
+
+def answer_key(value: str) -> str:
+    """The file name a `supersedes:` value points to (the rule of `gaps.py`): answers
+    live in one folder, so `_outputs/answers/x.md`, `content/_outputs/answers/x.md` and
+    `x` are the same."""
+    name = value.replace("\\", "/").strip().rsplit("/", 1)[-1]
+    return name if name.endswith(".md") else name + ".md"
+
+
 def recent_changes(root: Path, period: dict) -> list[dict]:
     path = root / "content" / "_indexes" / "vault-map.md"
     try:
@@ -263,11 +296,13 @@ def frontmatter(path: Path) -> dict:
 
 def dated_outputs(root: Path, folder: str, period: dict) -> list[dict]:
     base = root / "content" / "_outputs" / folder
-    out = []
+    out, superseded = [], set()
     if not base.is_dir():
         return out
     for p in sorted(base.glob("*.md")):
         fm = frontmatter(p)
+        if fm.get("supersedes") and answer_key(fm["supersedes"]) != p.name:
+            superseded.add(answer_key(fm["supersedes"]))
         day = parse_date(fm.get("date")) or parse_date(p.name)
         if day is None or not (period["since"] <= day.isoformat() <= period["until"]):
             continue
@@ -281,6 +316,8 @@ def dated_outputs(root: Path, folder: str, period: dict) -> list[dict]:
             missed = fm.get("missed")
             item["missed"] = int(missed) if missed and missed.isdigit() else None
         out.append(item)
+    if folder == "answers":
+        out = [i for i in out if i["path"].rsplit("/", 1)[-1] not in superseded]
     out.sort(key=lambda i: (i["date"], i["path"]), reverse=True)
     return out
 
@@ -374,6 +411,12 @@ def gather(root: Path, today: dt.date, since: dt.date | None = None,
     if not isinstance(rows, list):
         rows = []
     period = find_period(root, today, rows, since, days)
+    qrows = run("questions", "oplog", ["read", "--log", "questions"])
+    questions = questions_part(qrows, period) if isinstance(qrows, list) else None
+    sessions = run("sessions", "session_digest",
+                   ["--since", period["since"], "--until", period["until"]])
+    if not isinstance(sessions, dict):
+        sessions = None
 
     scan = run("contradictions", "lint_scan", [])
     notes = scan.get("total") if isinstance(scan, dict) else None
@@ -435,6 +478,7 @@ def gather(root: Path, today: dt.date, since: dt.date | None = None,
         "notes": notes,
         "too_young": too_young,
         "log": log,
+        "questions": questions,
         "recent_changes": recent_changes(root, period),
         "answers": dated_outputs(root, "answers", period),
         "learning": dated_outputs(root, "learning", period),
@@ -443,6 +487,7 @@ def gather(root: Path, today: dt.date, since: dt.date | None = None,
         "contradictions": contradictions,
         "metrics": metrics,
         "thin": thin,
+        "sessions": sessions,
         "unavailable": unavailable,
         "report_path": report_path(root, today),
     }
