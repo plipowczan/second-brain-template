@@ -396,8 +396,9 @@ reply stops after this message and writes nothing: compile has no batch mode.
 This holds from the upgrade on, declaration or not, and it changes one use: a scripted,
 unattended compile (`claude -p "/b:compile …"`) used to write and now stops before
 writing. The proposal lists it under `Changed`, not **BREAKING**, because no file or
-commit an owner keeps is affected. *Alternative for the maintainer:* mark it
-**BREAKING**, with the migration step "run `/b:compile` in a session where you can reply".
+commit an owner keeps is affected; the entry says the effect in one sentence. Paweł
+chose `Changed` on 2026-12-07 (the alternative was **BREAKING**, with the migration step
+"run `/b:compile` in a session where you can reply").
 
 ### D10. Import proposes folders from the declaration
 
@@ -503,7 +504,7 @@ follows it; its description stays as PL-996 leaves it.
   `Changed` (`schema.yml` belongs to the base and the upgrade plan no longer changes it;
   onboarding writes types there; `AGENTS.md` no longer lists types; the ingest plan shows
   folder and type; `/b:compile` asks before writing, so an unattended compile writes
-  nothing, unless the maintainer has it marked **BREAKING** (D9)), each with what an existing base does: run
+  nothing (D9)), each with what an existing base does: run
   `/b:upgrade` and accept the declaration, then `/b:lint` to see the outliers.
 - **Rollback:** revert the commits. A format-2 `schema.yml` read by the `0.5.1` lint
   still gives its types and required fields (the extra keys are ignored), so a rollback

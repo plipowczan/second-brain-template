@@ -14,7 +14,7 @@ Design accepted by Paweł on 2026-12-07, in particular:
 - D8: one correction = one note whose folder, type or existence the reply changed; no
   `corrected` key in batch mode;
 - D9: `/b:compile` waits for a reply before writing, so an unattended compile writes
-  nothing (`Changed`, or **BREAKING** if Paweł prefers);
+  nothing (`Changed`, Paweł's choice of 2026-12-07);
 - D11: `NOTE_TYPES` and `{{NOTE_TYPES}}` go; D12: the starter notes move.
 
 The rules of `CONTRIBUTING.md` apply: every commit that changes behaviour carries its
