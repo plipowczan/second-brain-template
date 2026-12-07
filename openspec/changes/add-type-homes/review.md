@@ -85,8 +85,8 @@ the merged ingest skill and one fictional source in the inbox:
 only the version in `.kb-manifest.json` raised to `0.6.0`, tagged `v0.6.0` in that clone.
 Each skill ran by `claude -p` in a copy of its own, and each reply was a `--continue` turn.
 
-- **9.1** `/b:onboard` on a fresh copy of that clone, 8 turns, one question per turn. The
-  type question showed the declaration as one table: type, template → folder, required
+- **9.1** `/b:onboard` on a fresh copy of that clone, 8 turns, the six interview questions
+  one per turn. The type question showed the declaration as one table: type, template → folder, required
   fields. The answers dropped two built-in types, cleared the folder of a third, and
   added an own type with no template, kept in the topic folder. Result:
   - `schema.yml` kept `format: 2` and its header;
@@ -99,8 +99,8 @@ Each skill ran by `claude -p` in a copy of its own, and each reply was a `--cont
   required fields, and 3 notes sat in subfolders. The copy's own `0.5.1` skill ran the
   upgrade, as it would on a real first upgrade to this release.
   - It asked for consent to use a local source before running anything.
-  - The dry run had 32 rows, and `schema.yml` was not among them. It was approved with one
-    file kept.
+  - The dry run had 32 rows, none of them writing `schema.yml`, and said the file now
+    belongs to the base. It was approved with one file kept.
   - After the upgrade commit, `schema.yml` was byte for byte the same.
   - The `0.5.1` skill then ran `note_types.py init` because the `CHANGELOG.md` entry asks
     for it. It showed the declaration built from the base (the own type with its five
@@ -116,7 +116,8 @@ Each skill ran by `claude -p` in a copy of its own, and each reply was a `--cont
   topic.
   - It asked for consent first.
   - The adoption dry run matched `0.6.0` and wrote only the stamp. It listed `schema.yml`
-    as the base's own, and the adoption commit left it byte for byte the same.
+    as the base's own, and the adoption commit left it byte for byte the same. The
+    stamp lists it among the seeded files, not the owned ones.
   - The upgrade dry run found nothing newer, so the adoption commit was the run's last.
     The offer came right after it.
   - The offer showed the declaration (the own type with the topic folder and the
@@ -135,6 +136,11 @@ Each skill ran by `claude -p` in a copy of its own, and each reply was a `--cont
 **Not run:**
 
 - `/b:import` as a skill. Its folder prompt was checked by reading only.
+- A "no" to the offer. Both skill trials answered yes.
+- The offer of this branch's skill after an upgrade cycle, and after an adoption onto an
+  older release followed by an upgrade. The first can only happen on an upgrade from this
+  release to a later one. The second ran at script level only (9.6 above). 9.5 ran the
+  `0.5.1` skill, which reached `init` through the `CHANGELOG.md` entry.
 - `init --write` in a base without git (the backup copy) and `init` without PyYAML (the
   refusal) were not run by a skill. Unit tests of `note_types.py` cover both.
 - Upgrades from releases before `0.5.1` were checked by reading their skills, not run
