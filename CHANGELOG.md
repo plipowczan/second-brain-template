@@ -5,7 +5,14 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-07
+
+Each note type has one declared place in your base's own `schema.yml`: its templates, its
+folders inside a topic and its required fields, read by ingest, compile, import, lint and
+onboarding, and `/b:upgrade` offers to write one from your notes. A gap `/b:qa` could not
+answer can be closed by light web research, marked wherever it lands, and `/b:review`
+shows how the base was used: how many questions end in a gap, and what your Claude Code
+sessions in the base cost and read.
 
 ### Added
 - **Note types are declared in one place, `schema.yml`.** For each type it now holds,
