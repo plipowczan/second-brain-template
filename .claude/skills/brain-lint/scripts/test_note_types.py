@@ -241,6 +241,20 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(data["types"]["odd #type"]["required"], [])
         self.assertTrue(text.startswith(nt.HEADER))
 
+    def test_names_yaml_reads_as_numbers_or_dates_are_quoted(self):
+        # YAML 1.1 reads these unquoted as 255, 2, 0.0015, 15, 1000 and a date.
+        tricky = ["0xFF", "0b10", "1.5e-3", "017", "1_000", "2024-01-02"]
+        plain = ["3D Prints", "12 Rules", "x1.5e-3"]
+        types = {"0x1F": {"required": [], "templates": [("0b1.md", "0xFF")],
+                          "folders": tricky + plain}}
+        text = nt.render(types)
+        data = yaml.safe_load(text)
+        self.assertEqual(list(data["types"]), ["0x1F"])
+        self.assertEqual(data["types"]["0x1F"]["templates"], {"0b1.md": "0xFF"})
+        self.assertEqual(data["types"]["0x1F"]["folders"], tricky + plain)
+        for name in plain:
+            self.assertNotIn(f'"{name}"', text)
+
 
 @unittest.skipIf((REPO / ".kb-template.json").exists(),
                  "a base's own schema.yml may differ from the template's")

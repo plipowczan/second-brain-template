@@ -348,9 +348,19 @@ class InitRefused(Exception):
 
 
 def _plain(s):
-    return (re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./ -]*", s) is not None
-            and s == s.strip() and s.lower() not in YAML_WORDS
-            and not re.fullmatch(r"[0-9][0-9._-]*", s) and "  " not in s)
+    """True when s can be written unquoted and reads back as the same string."""
+    if not (re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./ -]*", s) and s == s.strip()
+            and "  " not in s and s.lower() not in YAML_WORDS):
+        return False
+    if not s[0].isdigit():
+        return True
+    # YAML 1.1 reads many words that start with a digit as numbers or dates (`2024`,
+    # `0xFF`, `0b10`, `1.5e-3`, `2024-01-02`): plain only when PyYAML gives back s.
+    try:
+        import yaml
+        return yaml.safe_load(s) == s
+    except Exception:
+        return False
 
 
 def yq(s):
