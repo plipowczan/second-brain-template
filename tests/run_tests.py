@@ -30,6 +30,9 @@ NOTE_A = ('---\ntitle: "Alpha"\ndate: 2026-01-01\ntags: ["x"]\ntype: knowledge-n
           '`[[NotARealLink]]`.\n' + PAD)
 NOTE_B = ('---\ntitle: "Beta"\ndate: 2026-01-01\ntags: ["x"]\ntype: knowledge-note\n'
           'summary: "Beta note."\n---\n# Beta\nLinks back to [[Alpha]].\n' + PAD)
+# A declaration of its own: schema.yml belongs to the base, so a test never reads it.
+SCHEMA = ("format: 2\ntypes:\n  knowledge-note:\n"
+          "    required: [title, date, type, tags, summary]\n    folders: [KNOWLEDGE/INFO]\n")
 
 
 TEMP_PREFIX = "kb-upgrade-"  # brain-upgrade's temporary folders (sources.private_dir)
@@ -146,8 +149,7 @@ def lint_warnings_case():
             NOTE_A.replace('summary: "Alpha note."',
                            'summary: "Alpha note."\nsource: "_raw/inbox/talk.md"'),
             encoding="utf-8")
-        (Path(d) / "schema.yml").write_text((ROOT / "schema.yml").read_text(encoding="utf-8"),
-                                            encoding="utf-8")
+        (Path(d) / "schema.yml").write_text(SCHEMA, encoding="utf-8")
         r = run(LINT_SCAN, cwd=d)
         scan = json.loads(r.stdout)
         found = scan["issues"]["missing_source_file"]
@@ -177,9 +179,9 @@ def hook_placement_case():
         (base / lint_dir).mkdir(parents=True)
         for name in ("lint_scan.py", "note_types.py"):
             shutil.copy(ROOT / lint_dir / name, base / lint_dir / name)
-        shutil.copy(ROOT / "schema.yml", base / "schema.yml")
+        (base / "schema.yml").write_text(SCHEMA, encoding="utf-8")
         fx.git(base, "config", "core.hooksPath", ".githooks")
-        # knowledge-note lives in KNOWLEDGE/INFO or KNOWLEDGE/HOWTO; this one is in BOOKS.
+        # knowledge-note lives in KNOWLEDGE/INFO; this one is in BOOKS.
         note = base / "content" / "AI" / "BOOKS" / "Alpha.md"
         note.parent.mkdir(parents=True)
         note.write_text(NOTE_A, encoding="utf-8")

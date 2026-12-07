@@ -19,14 +19,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   it had: the keys of `schema.yml` or the built-in list, plus `NOTE_TYPES` of
   `.kb-onboard.json`.
 
-  Existing bases: after its commit, `/b:upgrade` offers a declaration built from your
-  base as it is: the types it accepts today, their required fields unchanged, their
-  templates, and the folders where at least two notes of a type already sit. You see it
-  and the notes lint would then warn about before anything is written; on a yes it is one
-  commit of its own (`chore: declare note types`). Every note the pre-commit hook passed
-  before still passes. To do it later, run
-  `python .claude/skills/brain-lint/scripts/note_types.py init`, then the same with
-  `--write`.
+  Existing bases: after the upgrade commit, run
+  `python .claude/skills/brain-lint/scripts/note_types.py init`. It writes nothing and
+  shows a declaration built from your base as it is: the types it accepts today, their
+  required fields unchanged, their templates, and the folders where at least two notes of
+  a type already sit, with the notes lint would then warn about. If you want it, run the
+  same with `--write` and commit `schema.yml` alone (`chore: declare note types`). Every
+  note the pre-commit hook passed before still passes. The upgrade to this release runs
+  the upgrade skill of your current version, which does not know the declaration yet;
+  later upgrades offer it themselves while `schema.yml` has none.
 - **`/b:lint` warns about a note outside its type's folders** (`outside_type_folder`),
   grouped in the report by type and folder, so a folder of your own is one line and one
   edit: move the notes with `/b:refactor`, or add the folder to that type's `folders:`.

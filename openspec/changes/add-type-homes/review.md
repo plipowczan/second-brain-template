@@ -2,15 +2,18 @@
 
 ## Design review 1 — 2026-12-07 — reviewed 6c7233f (`design.md`)
 
-One independent reviewer, before Paweł's review. Five findings, all taken in f313d3f:
+A reviewer model that saw the whole session that wrote the design, so not an
+independent read. Its findings were taken in f313d3f, whose message records the changes:
 
-| # | Finding | Resolution |
-|---|---|---|
-| 1 | The seeded rule and the `init` write were not told apart: the declaration looked like a second write path of the upgrade | The seeded rule binds the upgrade plan; the declaration offered after the run is named as the one write of a seeded file outside it, on the owner's yes |
-| 2 | An adoption onto the newest release has no upgrade after it, so an offer tied to the upgrade never comes | The offer follows the run's last commit: an upgrade, or an adoption no upgrade follows |
-| 3 | The proposal did not say what an upgraded base sees before it has a declaration | Listed: compile asks before writing, an unattended compile writes nothing, the lint report says places are not checked |
-| 4 | `closest=` under a fallback source would change finding strings existing tests compare | `closest=` only under a format-2 declaration; fallback findings keep their exact strings |
-| 5 | Without PyYAML a newly onboarded base loses its own types | Named as a risk, with the lint report line that says to install PyYAML |
+- The seeded rule binds the upgrade plan; the declaration offered after the run is named
+  as the one write outside it, on the owner's yes.
+- The offer follows the run's last commit, so an adoption onto the newest release gets
+  it too.
+- The proposal lists what an upgraded base sees before it has a declaration (compile
+  asks before writing, an unattended compile writes nothing).
+- `closest=` only under a format-2 declaration; fallback findings keep their exact
+  strings.
+- Risk: without PyYAML a newly onboarded base loses its own types.
 
 Paweł accepted the design on 2026-12-07.
 
@@ -52,9 +55,13 @@ outcomes only.
 - **9.4** `/b:compile zupy` run by `claude -p`, where nobody can reply: it showed the plan
   (title, type `compiled-note`, folder `RECIPES/` from `schema.yml`, 3 notes drawn on, no
   contradiction) and stopped. It also named the misplaced note it drew on. A second run
-  with "cancel" wrote no article, no link back and no log row; HEAD unchanged. The only
-  writes were the three index files, rebuilt before the plan because the trial had added
-  notes without a reindex (the navigation protocol rebuilds stale indexes before any operation).
+  with "cancel" wrote no article, no link back and no log row; HEAD unchanged.
+- **Open, for Paweł:** the unattended run did write: it rebuilt the three index files
+  before the plan, because the trial had added notes without a reindex and the
+  navigation protocol rebuilds stale indexes first. The spec says an unattended compile
+  "writes nothing"; whether that covers the index rebuild is for Paweł to rule on (narrow
+  the wording to the article and the log, or keep compile from reindexing before the
+  reply).
 
 **Not run:**
 
@@ -62,5 +69,9 @@ outcomes only.
   checked by reading only.
 - 9.5 and 9.6 at skill level: the Phase 7 offer of `/b:upgrade` (shown after the last
   commit, asked once, its wording) was not run by a skill; `init` and `init --write` were
-  run by hand where the skill would run them.
+  run by hand where the skill would run them. Found while checking this: the upgrade
+  *to* this release runs the base's own `0.5.1` skill, which has no offer, so for that
+  first upgrade the `CHANGELOG.md` entry asks for `init` (the `0.5.1` skill runs what the
+  entries ask for); the skill's own offer starts with the upgrade after it. Fixed in the
+  entry, `design.md` (Migration Plan) and the `note-types` spec.
 - 9.2: ingest is group B and waits for PL-996.

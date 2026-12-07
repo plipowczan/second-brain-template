@@ -494,6 +494,10 @@ follows it; its description stays as PL-996 leaves it.
   lint keeps the types and fields of `0.5.1` and checks no placement; compile already
   asks before writing (the proposal lists what changes at once). To do it later:
   `python .claude/skills/brain-lint/scripts/note_types.py init`, then `--write`.
+  The upgrade *to* this release runs the base's own `0.5.1` skill, which has no offer;
+  its Phase 7 runs what the changelog entries ask for, so the `Added` entry asks for
+  `init` and, on the owner's yes, `--write` and the commit. The skill's own offer starts
+  with the upgrade after it.
 - **`CHANGELOG.md`** under `[Unreleased]`: `Added` (the declaration in `schema.yml`, the
   `outside_type_folder` warning and the closest-type hint, the `corrected` count),
   `Changed` (`schema.yml` belongs to the base and the upgrade plan no longer changes it;

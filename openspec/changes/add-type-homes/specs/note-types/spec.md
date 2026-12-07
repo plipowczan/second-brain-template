@@ -108,6 +108,10 @@ previous file into `.kb-upgrade-backup/`.
 - **WHEN** a base without a stamp is adopted onto the newest release, so no upgrade cycle follows
 - **THEN** the offer comes after the adoption commit
 
+#### Scenario: Upgrade from 0.5.1
+- **WHEN** a `0.5.1` base is upgraded to this release by its own `0.5.1` skill, which has no offer
+- **THEN** the changelog entry of the declaration asks for `note_types.py init` after the upgrade commit, and for `--write` and a commit of `schema.yml` alone on the owner's yes
+
 #### Scenario: Owner declines
 - **WHEN** the owner answers no to the offer
 - **THEN** `schema.yml` is unchanged, no commit is made, and lint runs on the fallback
