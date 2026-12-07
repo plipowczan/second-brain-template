@@ -2,9 +2,11 @@
 
 ### Requirement: Seeded files belong to the instance
 
-The seeded class SHALL contain `content/**`, `README.md` and `schema.yml`. brain-upgrade
-SHALL NOT create, change or delete seeded files. When the new version changes or adds
-seeded files, the dry run SHALL list them as information only.
+The seeded class SHALL contain `content/**`, `README.md` and `schema.yml`. The upgrade
+plan SHALL NOT create, change or delete seeded files. When the new version changes or
+adds seeded files, the dry run SHALL list them as information only. The one write
+outside the plan is the declaration in `schema.yml` that brain-upgrade offers a base
+without one, written only on the owner's yes and in a commit of its own.
 
 #### Scenario: Starter template changed upstream
 - **WHEN** the new version changes `content/templates/book.md`

@@ -90,7 +90,7 @@ uses. The options:
 | Option | Owner's types in it | Upgrade keeps owner's edits | Existing base gets one | Verdict |
 |---|---|---|---|---|
 | A. `schema.yml` grows, stays **owned** | only by editing an owned file | no: every later template change to it is a conflict (bug 11) | yes for pristine copies, without the owner's types | rejected |
-| B. `schema.yml` grows, moves to **seeded** | yes | yes: upgrade never writes it | generated from the base after the upgrade (D5) | **chosen** |
+| B. `schema.yml` grows, moves to **seeded** | yes | yes: the upgrade plan never writes it | generated from the base after the upgrade (D5) | **chosen** |
 | C. a new seeded root file (`note-types.yml`), `schema.yml` retired | yes | yes | generated, but the upgrade deletes a pristine `schema.yml` first, so the generator has to recover the old required fields from history or a backup | rejected |
 | D. a file under `content/` (next to the templates, like `_privacy.md`) | yes | yes | no: an upgrade never writes under `content/`; it would need an exception to "Notes are never touched" | rejected |
 | E. a key in `.kb-onboard.json` | yes | yes | adoption can create the file, but not the rows | rejected: a render-values file, JSON without comments, not a place an owner opens |
@@ -124,7 +124,7 @@ template ships:
 # The note types of this base. For each type: the fields every note of that type must
 # have, the templates a new note starts from, and where its notes live inside a topic
 # folder. /b:ingest, /b:compile, /b:import, /b:lint and /b:onboard read this file; no
-# skill keeps a list of its own. It belongs to your base: /b:upgrade never changes it.
+# skill keeps a list of its own. It belongs to your base: /b:upgrade never overwrites it.
 #
 # required:  fields /b:lint checks; the optional pre-commit hook blocks a note without one.
 # templates: files in content/templates/, each with the folder inside a topic where a
@@ -196,10 +196,13 @@ pairing by position breaks silently when an owner edits one list. A list of obje
 3. No `schema.yml`, or PyYAML missing → `DEFAULT_TYPES` plus `NOTE_TYPES`, no fields, no
    templates, no folders.
 
-Cases 2 and 3 are exactly the `0.5.1` behaviour, and with no folders lint never warns
-about a place. Ingest and compile then choose the folder as they do today, by judgment
-within the topic, and say in their plan that the base has no declaration. The lint report
-says that placement is not checked and names the command that writes a declaration (D5).
+Case 2, and case 3 in a base that has `NOTE_TYPES`, give lint exactly the types and
+fields of `0.5.1`, and with no folders lint never warns about a place. A base onboarded
+after this change has no `NOTE_TYPES` (D11), so in case 3 its own types are unknown
+(Risks). Ingest and compile then choose the folder by judgment within the topic and say in
+their plan that the base has no declaration. The lint report says that placement is not
+checked and names the command that writes a declaration (D5). What else an upgraded base
+sees before it has a declaration is listed in the proposal; it is more than lint.
 
 A `schema.yml` that is not valid YAML makes `note_types.py` and `lint_scan.py` fail with
 the file and line, as `lint_scan.py` does today; the hook then blocks with that error. A
@@ -226,14 +229,22 @@ the fallback would drift between them.
 ### D5. An existing base gets a declaration built from its own notes
 
 `/b:upgrade` delivers the new `schema.yml` to fresh clones only (seeded). An existing base
-keeps its file; its new behaviour starts when it has a format-2 declaration. So, after the
-upgrade commit (Phase 7), when `schema.yml` is missing or has no `format: 2`, the skill
-runs `note_types.py init`, shows the declaration and the number of notes lint would
-then warn about, and on the owner's yes runs `init --write` and commits `schema.yml` alone
-(`chore: declare note types`). Without git, `init --write` first copies the previous
-`schema.yml` to `.kb-upgrade-backup/schema-<UTC timestamp>.yml`. An adoption is followed
-by an upgrade cycle (existing rule), so an adopted base gets the same offer. An owner who
-declines keeps the fallback; `init` can be run any time later.
+keeps its file; placement checks start when it has a format-2 declaration. So, once per
+run, after the commit of the last cycle (Phase 7: the upgrade, or an adoption that no
+upgrade follows, as when the base is adopted onto the newest release or the owner
+declines the upgrade cycle), when the base then has `note_types.py` and `schema.yml` is
+missing or has no `format: 2`, the skill runs `note_types.py init`, shows the declaration
+and the number of notes lint would then warn about, and on the owner's yes runs
+`init --write` and commits `schema.yml` alone (`chore: declare note types`). Without git,
+`init --write` first copies the previous `schema.yml` to
+`.kb-upgrade-backup/schema-<UTC timestamp>.yml`. A base adopted onto an older release has
+no `note_types.py` yet and gets the offer after its upgrade. An owner who declines keeps
+the fallback; `init` can be run any time later.
+
+This write is the one exception to "the upgrade never writes a seeded file": it is not
+part of the plan, it is built from the base rather than copied from the template, it
+needs the owner's yes, and it has a commit of its own, as the `.gitignore` follow-up of
+Phase 7 has today. The `template-manifest` delta names it.
 
 `init` describes the base, it imposes nothing:
 
@@ -277,7 +288,8 @@ for a note of a declared type that has accepted folders (D2) and lies in a topic
 all of them. A type without folders, an unknown type and a note outside any topic are
 never in it. Being a warning, it never blocks: the hook reads only `missing_frontmatter`
 and `schema_violation`, and stays as it is. The scanner's output also gains a `types`
-field (`source` and `problems` from D4); every existing class and field stays unchanged.
+field (`source` and `problems` from D4); every existing class and field keeps its name,
+and under a fallback source every finding reads as in `0.5.1`.
 
 **How the owner's own subfolders stay out of the way:**
 
@@ -294,9 +306,12 @@ misses a note in the topic folder and in any folder nobody declared, which is wh
 misplaced notes land. A per-folder ignore list: a second list next to `folders:` that says
 the same thing.
 
-**The closest type.** A `bad_type` finding gets `closest=<type>`: the declared type whose
-name is closest (`difflib.get_close_matches`, cutoff 0.6), or, when no name is close, the
-one declared type whose non-root accepted folder holds the note. The report says "unknown
+**The closest type.** With a format-2 declaration, a `bad_type` finding gets
+`, closest=<type>` inside its parentheses (`… (type=recipe-notes, closest=recipe-note)`):
+the declared type whose name is closest (`difflib.get_close_matches`, cutoff 0.6), or,
+when no name is close, the one declared type whose non-root accepted folder holds the
+note. Under a fallback source (D3) the finding stays as in `0.5.1`, so the existing tests,
+which use no format-2 file, keep their exact strings. The report says "unknown
 type `recipe-notes`: did you mean `recipe-note`?" and the existing next step (declare it
 in `schema.yml`). Two declared types used for one kind of note (the drift the brief
 mentions) are not unknown; the `outside_type_folder` line shows them when one type's notes
@@ -376,6 +391,12 @@ The topic is the one most of the drawn-on notes share. It writes as confirmed or
 corrected; on "cancel" it writes nothing and appends no log row. A run where nobody can
 reply stops after this message and writes nothing: compile has no batch mode.
 
+This holds from the upgrade on, declaration or not, and it changes one use: a scripted,
+unattended compile (`claude -p "/b:compile …"`) used to write and now stops before
+writing. The proposal lists it under `Changed`, not **BREAKING**, because no file or
+commit an owner keeps is affected. *Alternative for the maintainer:* mark it
+**BREAKING**, with the migration step "run `/b:compile` in a session where you can reply".
+
 ### D10. Import proposes folders from the declaration
 
 Prompt B proposes, for an incoming note whose folder does not exist here, the closest
@@ -398,7 +419,10 @@ unknown, with the closest type).
   the declaration names no deleted template.
 - `NOTE_TYPES` is no longer written. `AGENTS.template.md` loses `{{NOTE_TYPES}}` (its
   frontmatter example says `type: <a type declared in schema.yml>`) and the "Sub-patterns
-  within topics" sentence, which becomes a pointer to `schema.yml`. An existing base keeps
+  within topics" sentence, which becomes a pointer that holds in both cases: the types and
+  their folders are what `note_types.py show` prints (it lists the fallback types too);
+  a type with no folder, or a base with no declaration, keeps its notes in the topic
+  folder or a subfolder chosen within the topic. An existing base keeps
   `NOTE_TYPES` in its `.kb-onboard.json`; only the fallback reads it. An untouched
   `AGENTS.md` is re-rendered by the upgrade as usual (an extra value in `.kb-onboard.json`
   is harmless to `render.py`).
@@ -451,20 +475,29 @@ follows it; its description stays as PL-996 leaves it.
 - [Case-insensitive matching on a case-sensitive file system] → two folders that differ
   only in case are taken as one; rare, and only a warning depends on it.
 - [Compile now waits for a reply] → one more message per compile; the plan is where a
-  wrong folder is cheapest to fix, as in ingest.
+  wrong folder is cheapest to fix, as in ingest. An unattended compile writes nothing
+  (D9).
+- [PyYAML missing in a base onboarded after this change] → its own types live only in
+  `schema.yml`, which the fallback cannot read, so lint reports their notes as
+  `bad_type` (a warning; the hook does not block on it). `show` names the source as the
+  built-in list for lack of PyYAML, and the lint report says to install it
+  (`requirements.txt`). Bases onboarded before keep `NOTE_TYPES` and behave as in
+  `0.5.1`.
 
 ## Migration Plan
 
 - **Fresh clones** get the format-2 `schema.yml`; onboarding edits it.
 - **Existing bases:** `/b:upgrade` brings the scripts and skills, keeps `schema.yml` as it
   is, and offers the declaration (D5) in a commit of its own. Until the owner accepts,
-  every skill behaves as in `0.5.1`. To do it later:
+  lint keeps the types and fields of `0.5.1` and checks no placement; compile already
+  asks before writing (the proposal lists what changes at once). To do it later:
   `python .claude/skills/brain-lint/scripts/note_types.py init`, then `--write`.
 - **`CHANGELOG.md`** under `[Unreleased]`: `Added` (the declaration in `schema.yml`, the
-  `outside_type_folder` warning and the closest-type hint, compile's plan, the
-  `corrected` count), `Changed` (`schema.yml` belongs to the base and the upgrade no
-  longer changes it; onboarding writes types there; `AGENTS.md` no longer lists types;
-  the ingest plan shows folder and type), each with what an existing base does: run
+  `outside_type_folder` warning and the closest-type hint, the `corrected` count),
+  `Changed` (`schema.yml` belongs to the base and the upgrade plan no longer changes it;
+  onboarding writes types there; `AGENTS.md` no longer lists types; the ingest plan shows
+  folder and type; `/b:compile` asks before writing, so an unattended compile writes
+  nothing, unless the maintainer has it marked **BREAKING** (D9)), each with what an existing base does: run
   `/b:upgrade` and accept the declaration, then `/b:lint` to see the outliers.
 - **Rollback:** revert the commits. A format-2 `schema.yml` read by the `0.5.1` lint
   still gives its types and required fields (the extra keys are ignored), so a rollback

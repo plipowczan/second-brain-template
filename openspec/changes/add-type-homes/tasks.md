@@ -7,13 +7,15 @@ accepts `design.md`, in particular:
   planner rule so the upgrade keeps it (alternative: a new file, option C);
 - D5: what `note_types.py init` declares for an existing base (folders where at least two
   notes of a type sit and no other type has more; required fields carried over, none
-  when the base had no `schema.yml`), offered after the upgrade commit in a commit of
-  its own;
+  when the base had no `schema.yml`), offered after the run's last commit (an upgrade,
+  or an adoption no upgrade follows) in a commit of its own, the one write of a seeded
+  file outside the upgrade plan;
 - D6: the `outside_type_folder` warning, grouped by type and folder, silenced by
   `folders:`; the closest-type hint;
 - D8: one correction = one note whose folder, type or existence the reply changed; no
   `corrected` key in batch mode;
-- D9: `/b:compile` waits for a reply before writing;
+- D9: `/b:compile` waits for a reply before writing, so an unattended compile writes
+  nothing (`Changed`, or **BREAKING** if Paweł prefers);
 - D11: `NOTE_TYPES` and `{{NOTE_TYPES}}` go; D12: the starter notes move.
 
 The rules of `CONTRIBUTING.md` apply: every commit that changes behaviour carries its
@@ -36,9 +38,9 @@ Group A (sections 1 to 6) can be implemented as soon as the design is accepted. 
 
 ## 2. Lint (D6)
 
-- [ ] 2.1 Tests first in `test_lint_scan.py`: `outside_type_folder` for a note in another folder and for a note in the topic folder when `.` is not accepted; none for a type without folders, an unknown type, a note directly under `content/`, or a fallback source; the class is in `warnings`; the `types` field (source, problems); `bad_type` with `closest=` by name and by folder, and without it when nothing is close; every existing test still passes and every existing class keeps its name and content
+- [ ] 2.1 Tests first in `test_lint_scan.py`: `outside_type_folder` for a note in another folder and for a note in the topic folder when `.` is not accepted; none for a type without folders, an unknown type, a note directly under `content/`, or a fallback source; the class is in `warnings`; the `types` field (source, problems); `bad_type` with `closest=` by name and by folder under a format-2 declaration, without it when nothing is close, and never under a fallback source; every existing test still passes unchanged, every existing class keeps its name, and under a fallback source every finding keeps its exact string
 - [ ] 2.2 `lint_scan.py`: types and required fields through `note_types.py`; `DEFAULT_TYPES` and `load_onboard_types()` stay as the fallback; docstring updated
-- [ ] 2.3 `brain-lint/SKILL.md`: class 10 reads types from `schema.yml`; the grouped warning lines with both next steps; the closest-type wording in the `bad_type` example; the line for a fallback source naming `note_types.py init`; description pattern, `## Calibration` and the report shape (D13)
+- [ ] 2.3 `brain-lint/SKILL.md`: class 10 reads types from `schema.yml`; with the built-in fallback for lack of PyYAML, the report says to install it; the grouped warning lines with both next steps; the closest-type wording in the `bad_type` example; the line for a fallback source naming `note_types.py init`; description pattern, `## Calibration` and the report shape (D13)
 - [ ] 2.4 `.githooks/pre-commit` unchanged; `tests/run_tests.py` checks that a note outside its type's folder does not block a commit
 
 ## 3. Upgrade: the hand-over and the offer (D1, D5)
@@ -46,7 +48,7 @@ Group A (sections 1 to 6) can be implemented as soon as the design is accepted. 
 - [ ] 3.1 Tests first in `test_planner.py` and `test_adopt.py`: a path with a baseline that the source ships as seeded is neither updated nor deleted, pristine, edited or absent; it leaves the stamp's owned files; the dry run lists it as handed over; an adoption followed by the upgrade ends the same way
 - [ ] 3.2 `planner.py`: the rule of 3.1, and `seeded_info` naming such a path as handed over rather than added upstream
 - [ ] 3.3 `.kb-manifest.json`: `schema.yml` from `owned` to `seeded`; `test_kbtemplate.py` and any other test that reads the real manifest; `python dev/check_manifest.py` passes; the class table in `CONTRIBUTING.md`
-- [ ] 3.4 `brain-upgrade/SKILL.md` Phase 7: when `schema.yml` is missing or not format 2, run `note_types.py init`, show the preview, and on a yes run `init --write` and commit `schema.yml` alone (`chore: declare note types`); without git name the backup copy; on a no say how to do it later; Phase 4 names `schema.yml` among the seeded information; description pattern (D13)
+- [ ] 3.4 `brain-upgrade/SKILL.md` Phase 7: once per run, after the last cycle's commit (an upgrade, or an adoption no upgrade follows), when the base then has `note_types.py` and `schema.yml` is missing or not format 2, run `note_types.py init`, show the preview, and on a yes run `init --write` and commit `schema.yml` alone (`chore: declare note types`); without git name the backup copy; on a no say how to do it later; Phase 4 names `schema.yml` among the seeded information; description pattern (D13)
 
 ## 4. Onboarding and AGENTS.md (D11)
 
@@ -86,7 +88,8 @@ folder, where `CLAUDE.md` is not loaded.
 - [ ] 9.3 A note placed on purpose in a wrong subfolder gives one `outside_type_folder` warning, and a commit with the hook enabled goes through
 - [ ] 9.4 `/b:compile` shows title, type and folder before writing; a "cancel" writes nothing
 - [ ] 9.5 `/b:upgrade` of a `0.5.1` copy with an edited `schema.yml`: the file is unchanged by the upgrade commit, the offer follows, the declaration keeps the owner's types and fields, every note the hook passed before still passes, and the first lint shows only the outliers
-- [ ] 9.6 Record the results (counts and outcomes only) in `review.md` of this change, in the PR description and in the report under PL-997
+- [ ] 9.6 Adoption of a copy without a stamp onto the newest release: the offer follows the adoption commit
+- [ ] 9.7 Record the results (counts and outcomes only) in `review.md` of this change, in the PR description and in the report under PL-997
 
 ## 10. Pull request
 

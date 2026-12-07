@@ -74,7 +74,7 @@ the topic folder itself. A note directly under `content/` SHALL never be checked
 - **WHEN** `knowledge-note` accepts only `.` and a knowledge note lies in `content/AI/KNOWLEDGE/`
 - **THEN** the note is outside its accepted folders
 
-### Requirement: A base without a declaration keeps the 0.5.1 behaviour
+### Requirement: Without a declaration, types come from the 0.5.1 sources
 
 When `schema.yml` has no `format: 2`, the types SHALL be its keys with their required
 fields plus `NOTE_TYPES` of `.kb-onboard.json`, without templates or folders. Without
@@ -97,11 +97,16 @@ with an error that names the file and the line.
 
 ### Requirement: An upgraded base is offered a declaration
 
-After an upgrade commit, when `schema.yml` is missing or has no `format: 2`, brain-upgrade
-SHALL show the declaration `note_types.py init` builds and the number of notes lint would
-then warn about. On the owner's yes it SHALL write it and, in a git base, commit
-`schema.yml` alone; without git it SHALL first copy the previous file into
-`.kb-upgrade-backup/`. An adopted base SHALL get the same offer.
+Once per run, after the commit of its last cycle (an upgrade, or an adoption that no
+upgrade follows), when the base then has `note_types.py` and `schema.yml` is missing or
+has no `format: 2`, brain-upgrade SHALL show the declaration `note_types.py init` builds
+and the number of notes lint would then warn about. On the owner's yes it SHALL write it
+and, in a git base, commit `schema.yml` alone; without git it SHALL first copy the
+previous file into `.kb-upgrade-backup/`.
+
+#### Scenario: Adoption onto the newest release
+- **WHEN** a base without a stamp is adopted onto the newest release, so no upgrade cycle follows
+- **THEN** the offer comes after the adoption commit
 
 #### Scenario: Owner declines
 - **WHEN** the owner answers no to the offer

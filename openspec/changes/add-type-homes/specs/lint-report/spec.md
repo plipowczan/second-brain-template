@@ -28,11 +28,12 @@ notes with `/b:refactor`, or add the folder to that type's `folders` in `schema.
 
 ### Requirement: An unknown type names the closest declared type
 
-A `bad_type` finding SHALL carry the closest declared type when there is one: the
-declared type whose name is closest to the unknown one, or, when no name is close, the
-one declared type whose accepted folder, other than the topic folder itself, holds the
-note. The report SHALL offer it as the likely intended type, next to the existing step
-of declaring the type in `schema.yml`.
+With a format-2 declaration, a `bad_type` finding SHALL carry the closest declared type
+when there is one: the type whose name is closest to the unknown one, or, when no name
+is close, the one type whose accepted folder, other than the topic folder itself, holds
+the note. The report SHALL offer it as the likely intended type, next to the step of
+declaring the type in `schema.yml`. Under a fallback source the finding SHALL stay as in
+`0.5.1`.
 
 #### Scenario: A plural spelling
 - **WHEN** a note has `type: recipe-notes` and the declaration has `recipe-note`
@@ -41,3 +42,7 @@ of declaring the type in `schema.yml`.
 #### Scenario: Nothing close
 - **WHEN** a note has `type: zzz` in a topic folder itself, and no declared name is close
 - **THEN** the finding carries no closest type
+
+#### Scenario: No declaration yet
+- **WHEN** the types come from a `schema.yml` without `format: 2` and a note has `type: recipe-notes`
+- **THEN** the finding reads as in `0.5.1`, with no closest type

@@ -35,15 +35,17 @@ place, a soft gate.)
   go into the same file. Ingest, compile, import, lint and onboarding read it through one
   script (`note_types.py show`); no skill keeps its own list.
 - **`schema.yml` becomes the base's own file.** It moves from the owned to the seeded
-  class: a fresh clone gets the template's declaration, onboarding edits it, and
-  `/b:upgrade` never writes it again. An upgrade keeps an existing `schema.yml` as it is,
-  edited or not.
-- **An existing base gets a declaration built from its own notes.** After the upgrade
-  commit, `/b:upgrade` offers to write the declaration: the types the base uses and
-  accepts today, their required fields as the base has them, their templates, and the
-  folders where their notes already live. One commit of its own, on the owner's yes.
+  class: a fresh clone gets the template's declaration, onboarding edits it, and the
+  upgrade plan never writes it again. An upgrade keeps an existing `schema.yml` as it is,
+  edited, pristine or deleted. The one write left is the declaration of the next point,
+  on the owner's yes.
+- **An existing base gets a declaration built from its own notes.** After the last commit
+  of the run (the upgrade, or an adoption no upgrade follows), `/b:upgrade` offers to
+  write the declaration: the types the base uses and accepts today, their required fields
+  as the base has them, their templates, and the folders where their notes already live.
+  One commit of its own, on the owner's yes.
 - **A named fallback.** A base without a declaration (no `schema.yml`, or one in the old
-  shape) behaves exactly as in `0.5.1`, and nobody warns about folders.
+  shape) keeps the types and required fields of `0.5.1`, and nobody warns about folders.
 - **The dead reference goes.** Ingest and `AGENTS.template.md` point to the declaration;
   the `«Templates» table` reference, the hard-coded subfolder lists and the
   `{{NOTE_TYPES}}` placeholder go.
@@ -59,8 +61,20 @@ place, a soft gate.)
 - **The ingest log row counts plan corrections:** `corrected=N`, the number of notes whose
   folder, type or existence the owner's reply changed.
 
-Nothing here is **BREAKING**. Until a base has a declaration, every skill behaves as in
-`0.5.1`.
+**What an upgraded base sees before it has a declaration.** Lint accepts the same types,
+enforces the same fields and blocks the same commits as in `0.5.1`. These change at once:
+
+- `/b:compile` shows its target and waits for a reply. A run nobody can answer (a
+  scripted `claude -p "/b:compile …"`) now stops before writing.
+- The ingest plan names folder and type and says that the base has no declaration.
+- An untouched `AGENTS.md`, re-rendered by the upgrade, points to `schema.yml` and
+  `note_types.py show` instead of listing types and subfolders.
+- The lint report says that placement is not checked and how to declare it.
+
+Folders and the `outside_type_folder` warning start only once the owner accepts a
+declaration. No entry is marked **BREAKING**: no file the owner keeps changes and no
+commit is blocked that passed before. The unattended compile is the exception the
+maintainer may want marked (D9).
 
 ## Capabilities
 
@@ -102,5 +116,6 @@ Nothing here is **BREAKING**. Until a base has a declaration, every skill behave
   modifies none of the requirements that one modifies. The `brain-ingest` part of the
   implementation waits until PL-996 is merged.
 - **Dependencies:** none new (PyYAML, as today).
-- **Instances:** nothing until their owner upgrades; then nothing changes in behaviour
-  until the owner accepts the declaration.
+- **Instances:** nothing until their owner upgrades; then the changes listed under "What
+  an upgraded base sees before it has a declaration", and placement checks only after
+  the owner accepts the declaration.
