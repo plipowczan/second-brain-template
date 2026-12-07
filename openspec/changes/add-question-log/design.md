@@ -238,7 +238,9 @@ For the period, by record time (UTC):
   `-p`).
 - **Operations:** a turn belongs to the slash command that opened it, else to the first
   skill it called, else to "other". For each operation: runs, input tokens (uncached,
-  cache read, cache write, kept apart), output tokens and time.
+  cache read, cache write, kept apart), output tokens and time. A skill is written with a
+  leading `/`, as it is invoked: the trial (6.3) found `claude -p "/b:review"` reaching the
+  command through the Skill tool with no `<command-name>`, and it shares the command's row.
 - **Tokens:** counted once per `message.id`, because one API response repeats its `usage`
   on every content-block line. A subagent's tokens and reads count toward its session.
   They also count toward the turn that started it, if task 1.3 finds how the trace links

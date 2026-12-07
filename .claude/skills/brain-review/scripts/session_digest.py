@@ -21,7 +21,9 @@ under `possible_earlier_paths` and not read. A trace file last modified before t
 is skipped unread.
 
 What it counts. A turn starts at a prompt (the `promptId` of the user records) and belongs
-to the slash command that opened it, else to the first skill it called, else to "other";
+to the slash command that opened it, else to the first skill it called (written with a
+leading "/", as it is invoked, so `/b:review` reached through the Skill tool shares the
+command's row), else to "other";
 a turn without a response (/clear) is no operation. A session is headless when its
 `entrypoint` starts with "sdk-", or when a prompt carries `turnOrigin` "sdk": a `claude -p`
 started from inside another session inherits that session's entrypoint. Tokens come from `message.usage` of the
@@ -312,7 +314,7 @@ class Reader:
             elif block.get("name") == "Skill" and may_name and turn.op is None:
                 skill = args.get("skill")
                 if isinstance(skill, str) and NAME.fullmatch(skill.lstrip("/")):
-                    turn.op = skill.lstrip("/")
+                    turn.op = "/" + skill.lstrip("/")  # as it is invoked, like a command
 
     def usage(self, turn: Turn, msg: dict):
         mid = msg.get("id")

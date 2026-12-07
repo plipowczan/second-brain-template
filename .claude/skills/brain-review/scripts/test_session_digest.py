@@ -208,7 +208,7 @@ class TestCounting(DigestCase):
         self.session(t)
         out = self.digest(worktrees=[])
         ops = {o["operation"]: o for o in out["operations"]}
-        self.assertEqual(set(ops), {"/b:qa", "brain-ingest", "other"})
+        self.assertEqual(set(ops), {"/b:qa", "/brain-ingest", "other"})
         qa = ops["/b:qa"]
         self.assertEqual(qa["runs"], 1)
         self.assertEqual((qa["input_tokens"], qa["output_tokens"], qa["cache_read_tokens"],
@@ -231,6 +231,17 @@ class TestCounting(DigestCase):
         self.assertEqual(qa["input_tokens"], 51)
         read_notes = {r["note"] for r in out["reads"]["most_read"]}
         self.assertEqual(read_notes, {"FOOD/Soup", "FOOD/Cake"})
+
+    def test_command_and_skill_call_of_one_name_share_a_row(self):
+        # `claude -p "/b:review"` can reach the command through the Skill tool, with no
+        # <command-name> in the prompt (seen in the trial, task 6.3).
+        self.session(Trace("s1", self.root).command(ts("2026-12-02"), "p1", "/b:review")
+                     .answer(ts("2026-12-02", "10:00:01"), "m1"))
+        self.session(Trace("s2", self.root, "sdk-cli").prompt(ts("2026-12-02"), "p2")
+                     .answer(ts("2026-12-02", "10:00:01"), "m2",
+                             tools=[("Skill", {"skill": "b:review"})]))
+        ops = {o["operation"]: o["runs"] for o in self.digest(worktrees=[])["operations"]}
+        self.assertEqual(ops, {"/b:review": 2})
 
     def test_interactive_and_headless(self):
         self.session(Trace("s1", self.root, "cli").prompt(ts("2026-12-02"), "p1")
