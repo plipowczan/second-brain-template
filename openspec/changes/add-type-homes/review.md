@@ -1,9 +1,9 @@
 # Review record — add-type-homes
 
-## Design review 1 — 2026-12-07 — reviewed 6c7233f (`design.md`)
+## Design review 1 — 2026-12-07 — reviewed 4e7740c (`design.md`)
 
 A reviewer model that saw the whole session that wrote the design, so not an
-independent read. Its findings were taken in f313d3f, whose message records the changes:
+independent read. Its findings were taken in 17febc9, whose message records the changes:
 
 - The seeded rule binds the upgrade plan; the declaration offered after the run is named
   as the one write outside it, on the owner's yes.
@@ -46,10 +46,11 @@ outcomes only.
   release `0.4.0`, `schema.yml` classified as the base's own and left out of the stamp;
   the upgrade to `0.6.0` that follows leaves it byte for byte the same and only reports
   it as changed upstream; `init` then previews a declaration with no outlier.
-- `tests/run_tests.py` and `tests/run_skill_tests.py` pass under Python 3.11.9 (on
-  3710067) and 3.13 (on 6579814), 2 tests skipped on Windows as before; brain-lint has 153
-  unit tests, planner and adoption 63. The hook check of `run_tests.py` also passes in
-  the adopted copy, whose `schema.yml` has no declaration.
+- `tests/run_tests.py` and `tests/run_skill_tests.py` pass under Python 3.11.9 on the
+  branch rebased onto PL-996 with group B, and under 3.13 on group A before the rebase;
+  2 tests skipped on Windows as before. brain-lint has 153 unit tests, planner and
+  adoption 63. The hook check of `run_tests.py` also passes in the adopted copy, whose
+  `schema.yml` has no declaration.
 
 **Skill level** (a skill run by `claude -p` in the copy):
 
@@ -64,6 +65,16 @@ outcomes only.
   the wording to the article and the log, or keep compile from reindexing before the
   reply).
 
+**Group B, after the rebase onto PL-996** (`c251d38`), skill level in the same copy, with
+the merged ingest skill and one fictional source in the inbox:
+
+- **9.2** `/b:ingest` run by `claude -p`: the plan named the new note's folder and type
+  (`→ RECIPES/, recipe-note`, the type's default folder from `schema.yml`) and wrote
+  nothing. A second run with a reply that moved the note to `RECIPES/SOUPS/`: the note
+  was written there only, the source archived, the indexes rebuilt, and the log row
+  carries `created=1 corrected=1`. (A `.gitignore` line and an `.ignore` file that
+  appeared in the copy come from a graft hook of the machine, not from the skill.)
+
 **Not run:**
 
 - 9.1 at skill level: `/b:onboard` (an interview) was not run; the onboarding text was
@@ -75,4 +86,3 @@ outcomes only.
   first upgrade the `CHANGELOG.md` entry asks for `init` (the `0.5.1` skill runs what the
   entries ask for); the skill's own offer starts with the upgrade after it. Fixed in the
   entry, `design.md` (Migration Plan) and the `note-types` spec.
-- 9.2: ingest is group B and waits for PL-996.

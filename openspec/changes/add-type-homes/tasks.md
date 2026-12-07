@@ -25,7 +25,7 @@ figures of the proposal, no type, folder, note or path from any real base.
 
 Group A (sections 1 to 6) can be implemented as soon as the design is accepted. Group B
 (section 7) waits until PL-996 (`add-gap-research`) is merged; then rebase onto the new
-`origin/main` first.
+`origin/main` first. PL-996 was merged on 2026-12-07 as `c251d38`; the branch is rebased onto it.
 
 ## 1. The declaration and its reader (D2–D5)
 
@@ -65,11 +65,11 @@ Group A (sections 1 to 6) can be implemented as soon as the design is accepted. 
 
 ## 7. Ingest, after PL-996 is merged (D7, D8, D14)
 
-- [ ] 7.1 Rebase onto the `origin/main` that contains PL-996; re-read its `brain-ingest/SKILL.md`
-- [ ] 7.2 Phase 2 step 1: type, template and folder from `note_types.py show`; the hard-coded subfolder list goes; YouTube sources keep `knowledge-note` when it is declared, with its default template and folder, otherwise are classified like any source
-- [ ] 7.3 Phase 2 step 4 and "See also" point to `schema.yml` instead of the «Templates» table
-- [ ] 7.4 The plan block: `→ <TOPIC>/<folder>/, <type>` for every note created; the fallback line when there is no format-2 declaration; the reply may correct folder and type
-- [ ] 7.5 Phase 3 step 5: `--count corrected=<C>` counted as D8 defines, no `corrected` in batch mode; one line in `## Calibration` about a note in a guessed folder; the description stays as PL-996 leaves it
+- [x] 7.1 Rebase onto the `origin/main` that contains PL-996; re-read its `brain-ingest/SKILL.md`
+- [x] 7.2 Phase 2 step 1: type, template and folder from `note_types.py show`; the hard-coded subfolder list goes; YouTube sources keep `knowledge-note` when it is declared, with its default template and folder, otherwise are classified like any source
+- [x] 7.3 Phase 2 step 4 and "See also" point to `schema.yml` instead of the «Templates» table
+- [x] 7.4 The plan block: `→ <TOPIC>/<folder>/, <type>` for every note created; the fallback line when there is no format-2 declaration; the reply may correct folder and type
+- [x] 7.5 Phase 3 step 5: `--count corrected=<C>` counted as D8 defines, no `corrected` in batch mode; one line in `## Calibration` about a note in a guessed folder; the description stays as PL-996 leaves it
 
 ## 8. Changelog, generated files and the full suite
 
@@ -83,7 +83,7 @@ Copies of `second-brain-demo-recipes` (fictional notes) outside Claude Code's te
 folder, where `CLAUDE.md` is not loaded.
 
 - [ ] 9.1 Onboarding on a fresh copy of the template writes a format-2 `schema.yml` with an own type, and `note_types.py show` reports no problem
-- [ ] 9.2 An ingest takes the template and folder from the declaration, and its plan shows them; correcting one note's folder in the reply writes it there and the log row has `corrected=1`
+- [x] 9.2 An ingest takes the template and folder from the declaration, and its plan shows them; correcting one note's folder in the reply writes it there and the log row has `corrected=1`
 - [x] 9.3 A note placed on purpose in a wrong subfolder gives one `outside_type_folder` warning, and a commit with the hook enabled goes through
 - [x] 9.4 `/b:compile` shows title, type and folder before writing; a "cancel" writes nothing
 - [ ] 9.5 `/b:upgrade` of a `0.5.1` copy with an edited `schema.yml`: the file is unchanged by the upgrade commit, the offer follows, the declaration keeps the owner's types and fields, every note the hook passed before still passes, and the first lint shows only the outliers

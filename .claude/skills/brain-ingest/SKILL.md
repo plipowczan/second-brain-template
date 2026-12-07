@@ -85,6 +85,8 @@ The transcripts Phase 0 archives into `content/_raw/processed/` are the only fil
    - **New notes** — subjects the source covers in enough depth to stand alone, that have no note yet.
 
    A note the source only *mentions* is not an addition and is not in the map (Phase 2 step 8 says how it is linked). There is no quota: a source that adds to no other note is fine, and the report says why.
+
+   **Where each new note goes.** Run `python .claude/skills/brain-lint/scripts/note_types.py show` once per run. For every note to create, choose the topic per CLAUDE.md rules and a type the declaration lists; the note goes to that type's `new_note_folder` in the topic (`.` is the topic folder itself) and starts from its `default_template`. When another template of the same type fits better, use it and the folder it declares. YouTube sources take `knowledge-note` with its default template and folder when the declaration has that type; otherwise classify them like any source, from `title + description + channel + chapter titles + first ~2000 chars of transcript`. When `show` reports no declaration (its `source` is not `declaration`), choose the type from the types it lists and the folder within the topic yourself, and the plan says so (step 8).
 7. **Check for contradictions.** For the main note (if it exists) and every existing note in the map, compare what the source says with what the note claims. List every conflict: the note, its claim, and the source's claim.
 8. **Send the user one message** for the whole run. It holds the cluster block (only if clusters exist), then one plan block per source:
 
@@ -100,15 +102,15 @@ The transcripts Phase 0 archives into `content/_raw/processed/` are the only fil
 
    1. <source file name or video title>
       Claims:      <what the source argues, one sentence>
-      Create:      [[<Main note>]] (main), [[<New note>]]
+      Create:      [[<Main note>]] (main) → <TOPIC>/<folder>/, <type>; [[<New note>]] → <TOPIC>/<folder>/, <type>
       Add to:      [[<Existing note>]] — <what it gains>; [[<Other note>]] — <what it gains>
       Contradicts: [[<Existing note>]]: "<its claim>" vs "<the source's claim>"   (or: none found)
    2. ...
 
-   Reply OK to write this, or correct it: a different reading, a note to leave alone, a cluster choice. Reply "cancel" to stop.
+   Reply OK to write this, or correct it: a different reading, a note's folder or type, a note to leave alone, a cluster choice. Reply "cancel" to stop.
    ```
 
-   Mark an existing main note as `(main, update)` instead of `(main)`. Write the block in the vault language.
+   Mark an existing main note as `(main, update)` instead of `(main)`; a note that exists keeps its place and gets no folder or type. `<folder>` is the folder inside the topic from step 6 (`<TOPIC>/` alone when it is the topic folder). Write the block in the vault language. When the base has no declaration (step 6), the message starts with one line saying that `schema.yml` does not declare where each type lives, so the folders below are your choice.
 
    For a source whose frontmatter has `origin: agent-research`, add one line after `Claims:`: `Origin:      web research by an agent, <n> sources, for <its answer: path>`. When the map finds an existing note that already answers the source's `question:`, say so on that line (`— [[<Note>]] already answers this`): the gap behind the research may not be real, and the owner can cancel or skip it.
 
@@ -120,7 +122,7 @@ The transcripts Phase 0 archives into `content/_raw/processed/` are the only fil
    ```
 
    A source with a `duplicate_of` is proposed as a skip, not planned, and is not one of the N. The owner may confirm, plan it after all, or mark other sources to skip in the reply. A confirmed skip moves to `content/_raw/skipped/` (Phase 2 step 10), so the next batch does not offer it again; the owner can move it back to the inbox.
-9. **Wait for the reply**, then write according to the plan as confirmed or corrected. If the user cancels: write no note and no index, leave every inbox file where it is, and report that nothing was ingested (name any transcripts Phase 0 already archived).
+9. **Wait for the reply**, then write according to the plan as confirmed or corrected: a note the reply moves or retypes is written where the reply puts it, and nowhere else. Count the corrections for the log row (Phase 3 step 5). If the user cancels: write no note and no index, leave every inbox file where it is, and report that nothing was ingested (name any transcripts Phase 0 already archived).
 
 **In batch mode** skip steps 8–9: resolve every cluster with option A (separate notes) and go straight to Phase 2 with the plan you built.
 
@@ -128,7 +130,7 @@ The transcripts Phase 0 archives into `content/_raw/processed/` are the only fil
 
 For each source (cluster handling per the user's choice from Phase 1), following the plan:
 
-1. Determine topic folder and note type per CLAUDE.md rules (sub-patterns: `BOOKS/`, `TOOLS/`, `KNOWLEDGE/INFO/`, `KNOWLEDGE/HOWTO/`, `NOTES/`, `HABITS/`). For YT-origin sources, classification input is `title + description + channel + chapter titles + first ~2000 chars of transcript`. YT-origin sources always use `type: knowledge-note` with template `templates/knowledge_note_info.md`.
+1. **Type, template and folder** of every new note are the ones the plan settled (Phase 1 step 6, as the reply confirmed or corrected them); in batch mode, the ones step 6 chose.
 
    **Language enforcement:** The canonical vault language is whatever this vault's writing-style document declares as its primary language — `content/WRITING_STYLE.md`, or `content/WRITING_STYLE_ANALYSIS.md` in vaults that predate the onboarding template (AGENTS.md "Writing Style" points at whichever this vault uses). Read whichever exists before writing — never assume a language. If the source content is in another language, **translate it into the vault language while ingesting**. This applies to: body prose, frontmatter `title` / `summary` / `tags`, and any quoted material. Preserve verbatim: proper nouns (vendor/product/person/place names), established technical terms, code blocks, URLs, dates, wikilinks, emoji.
 2. **Choose the archive path before writing anything.** File sources: `_raw/processed/YYYY-MM-DD_<originalname>.<ext>` (today's date). If that name is taken, add `-2`, `-3`, … before the extension. YT sources: the `archive_path` from Phase 0. This path, relative to `content/`, is the source reference for every note this source touches. Never write a `_raw/inbox/` path into a note: the file will not be there after this run.
@@ -151,7 +153,7 @@ For each source (cluster handling per the user's choice from Phase 1), following
    ```
 
    The date is the research date (the source's `date:`). Link only the pages the content rests on, from the source's list. A new note made only from research sources opens with one such callout under its title, saying in the vault language that the note was written from an agent's web research, not from a source the owner chose, and that each claim links its page; each claim in its body then links the page it rests on. Never take content out of a `[!research]` callout into the note's own text, in this run or when adding to a note that already holds one: only the owner removes the callout, after checking the claims. A `[!contradiction]` callout whose new claim comes from research needs nothing more: its source path (`_raw/processed/…_research-…`) already shows it.
-4. **Write the main note.** New: create it from the appropriate template under `content/templates/` (per CLAUDE.md "Templates" table). Existing: merge into it, preserving all user-authored content. Fill frontmatter: `title`, `date` (today, new notes only), `tags`, `type`, the source fields from step 3, `agent-created: true` (new notes), `summary:` (one line).
+4. **Write the main note.** New: create it in the folder from step 1, from the template step 1 names under `content/templates/`, and fill every field `schema.yml` requires for its type. Existing: merge into it, preserving all user-authored content. Fill frontmatter: `title`, `date` (today, new notes only), `tags`, `type`, the source fields from step 3, `agent-created: true` (new notes), `summary:` (one line).
 
    For YT-origin notes, the following YT-specific fields are appended:
 
@@ -233,10 +235,12 @@ Phase 2 is autonomous. No per-file confirmation. The plan and the cluster decisi
 5. **Log the run** in the operation log, one row (a cancelled run writes none):
 
    ```bash
-   python .claude/skills/brain-reindex/scripts/oplog.py append --op ingest --count sources=<n> --count created=<N> --count updated=<M> --count contradictions=<K> --count skipped=<S> --count remaining=<m> --note <each note created or updated>
+   python .claude/skills/brain-reindex/scripts/oplog.py append --op ingest --count sources=<n> --count created=<N> --count updated=<M> --count contradictions=<K> --count skipped=<S> --count remaining=<m> --count corrected=<C> --note <each note created or updated>
    ```
 
    Note paths are relative to `content/`, without `.md`. When `oplog.py` is missing, skip the row and say so.
+
+   `corrected=<C>` counts the planned new notes the owner's reply changed: one it put in another folder or gave another type (both at once count once), one it added (a note split off, a subject the plan missed), one it removed (a note dropped, or merged into another planned note). A plan confirmed as it was gives `corrected=0`. A different reading (`Claims`), a new title, a change to `Add to` or `Contradicts`, a cluster option chosen from those offered, and a skip confirmed or reversed are not corrections. **Batch mode** writes no `corrected` key: nobody reviewed a plan.
 
    The "Only one note changed" line appears only when it applies. **In batch mode**, replace the per-source blocks with a table — `| Source | Main note | Other notes changed | Status |` — followed by the totals.
 
@@ -244,7 +248,7 @@ If the checklist fails, surface the discrepancy and offer to fix before reportin
 
 ## Calibration
 
-Ingest goes wrong when a source becomes one summary note and nothing else, when a large inbox is read in one go and the later sources get a line each, or when a conflict is settled by rewriting the older claim. Right: each source reaches every note it adds to, a run stays small enough to read each source end to end, and every conflict is a callout the owner decides. Web research written into a note as plain text is wrong the same way: right is a `[!research]` callout around everything it adds.
+Ingest goes wrong when a source becomes one summary note and nothing else, when a large inbox is read in one go and the later sources get a line each, or when a conflict is settled by rewriting the older claim. Right: each source reaches every note it adds to, a run stays small enough to read each source end to end, and every conflict is a callout the owner decides. Web research written into a note as plain text is wrong the same way: right is a `[!research]` callout around everything it adds. A new note in a folder the owner never saw is wrong too: right is a plan that names the folder and type of every note it creates, from `schema.yml`, so the reply can move it.
 
 ## Failure Handling
 
@@ -259,7 +263,7 @@ Ingest goes wrong when a source becomes one summary note and nothing else, when 
 | No captions AND Whisper fallback fails | Skip that URL. Final report names which step failed. |
 | Captions 429 / per-language failure | `yt_fetch.py` iterates languages individually with 15s back-off retry on HTTP 429, so a rate-limited or missing language no longer aborts the whole captions step. |
 | User cancels the plan | Nothing written, inbox untouched; report "nothing ingested" and any transcripts already archived. |
-| Classification ambiguous | Best-guess folder + `#todo/classification` tag (existing fallback). |
+| Classification ambiguous | Best-guess type and folder in the plan + `#todo/classification` tag (existing fallback). |
 | Archive name already taken | Add `-2`, `-3`, … before the extension; write that name into the notes. |
 | A written source path does not exist at the checklist | Fix it before reporting; if impossible, list it under Failures. |
 | `build_indexes.py` fails in step 11 | Do not edit the indexes by hand; list the error under Failures and tell the owner to run `/b:reindex` once it is fixed (often `pip install -r requirements.txt`). |
@@ -275,5 +279,5 @@ Ingest goes wrong when a source becomes one summary note and nothing else, when 
 ## See also
 
 CLAUDE.md "Navigation Protocol" — read on every operation before this workflow.
-CLAUDE.md "Templates" table — for the type → template mapping used in Phase 2.
+`schema.yml` — the note types, their templates and the folders each lives in; `note_types.py show` prints them.
 `LIMITS.md` — why the plan step exists, and what batch mode costs.

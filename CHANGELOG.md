@@ -38,6 +38,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   problems of the declaration).
 
   Existing bases: nothing is checked until you accept a declaration; the report says so.
+- **The ingest row of the operation log counts your corrections of the plan**
+  (`corrected=N`): the planned new notes your reply moved to another folder, gave another
+  type, added or removed. A plan you confirm as it was gives `corrected=0`; a corrected
+  reading of a source, a new title or a cluster choice does not count. Batch mode writes
+  no such key, since nobody reviewed a plan. The ingest that gap research starts counts
+  like any other.
 - **`/b:review` shows how the base was used.** Its questions section opens with the
   period's counts from the question log: questions, saved answers, questions with gaps,
   gaps stated and gaps the check found in the notes. A new "Use" section, between the
@@ -126,6 +132,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   `claude -p "/b:compile …"`, now stops before writing.
 
   Existing bases: run `/b:compile` where you can reply.
+- **The `/b:ingest` plan says where each new note goes.** Its `Create` line names the
+  folder and the type of every note it creates, taken from `schema.yml`, and your reply
+  can move a note or change its type before anything is written. The ingest skill no
+  longer keeps its own list of subfolders, nor points to a "Templates" table that no base
+  had: the template and folder come from the declaration.
+
+  Existing bases: without a declaration the plan says that the folders it shows are the
+  agent's choice; `note_types.py init` (above) gives you one.
 - **Onboarding writes the note types into `schema.yml`.** It shows the template's
   declaration and lets you remove types, change their folders and add your own, then
   writes them there. It no longer writes `NOTE_TYPES`, and `AGENTS.md` points to

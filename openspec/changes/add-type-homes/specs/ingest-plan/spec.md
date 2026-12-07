@@ -13,6 +13,10 @@ folder is the agent's choice.
 - **WHEN** a source leads to a new `tool` note in the `AI` topic, and `tool.md` maps to `TOOLS`
 - **THEN** the plan's `Create` line shows the note with `AI/TOOLS/` and `tool`
 
+#### Scenario: Base without a declaration
+- **WHEN** `schema.yml` has no `format: 2`
+- **THEN** the plan says that the base declares no folders for its types and that the folders it shows are the agent's choice
+
 #### Scenario: The owner moves a note in the reply
 - **WHEN** the owner replies that the new note belongs in `DEV/TOOLS/`
 - **THEN** brain-ingest writes it to `content/DEV/TOOLS/` and nowhere else

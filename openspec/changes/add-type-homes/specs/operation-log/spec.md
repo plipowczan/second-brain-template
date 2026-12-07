@@ -16,6 +16,10 @@ dropped, a note merged into another planned note). A plan confirmed as it was SH
 - **WHEN** the owner's reply gives one planned note another type and folder, and drops another planned note
 - **THEN** the row carries `corrected=2`
 
+#### Scenario: Ingest started by gap research
+- **WHEN** the owner confirms as it was the plan of the ingest that gap research starts for one research source
+- **THEN** its `ingest` row carries `corrected=0`, like any ingest with a reviewed plan
+
 ### Requirement: Only placement counts as a correction
 
 A corrected reading of a source, a new title, a change to the notes the plan adds to or
