@@ -43,16 +43,16 @@ from any real base, and no figures from real traces.
 
 ## 5. Changelog, generated files, full suite
 
-- [ ] 5.1 `CHANGELOG.md` under `[Unreleased]`, newest first in each section, each entry in the commit of its group (`CONTRIBUTING.md`); the session digest's `Added` entry went in with group 1. `Added`: the question log, the session digest, the "Use" section of `/b:review`. `Changed`: `--no-save` and one-line lookups now append the question row, with one sentence on the effect (in a git base each question changes `content/_outputs/questions.md`), not marked **BREAKING**; a read-only caller gets the `question-log:` line. Each says an existing base gets it with `/b:upgrade` and needs nothing else.
-- [ ] 5.2 `python dev/build_codex_files.py`, then `python dev/build_codex_files.py --check` passes. Only the `brain-qa` and `brain-review` stubs change.
-- [ ] 5.3 `python tests/run_tests.py` ends with `ALL PASS`, `python tests/run_skill_tests.py` passes, and `python dev/check_manifest.py` passes (the new script falls under `.claude/**`, owned).
+- [x] 5.1 `CHANGELOG.md` under `[Unreleased]`, newest first in each section, each entry in the commit of its group (`CONTRIBUTING.md`); the session digest's `Added` entry went in with group 1. `Added`: the question log, the session digest, the "Use" section of `/b:review`. `Changed`: `--no-save` and one-line lookups now append the question row, with one sentence on the effect (in a git base each question changes `content/_outputs/questions.md`), not marked **BREAKING**; a read-only caller gets the `question-log:` line. Each says an existing base gets it with `/b:upgrade` and needs nothing else.
+- [x] 5.2 `python dev/build_codex_files.py`, then `python dev/build_codex_files.py --check` passes. Only the `brain-qa` and `brain-review` stubs change.
+- [x] 5.3 `python tests/run_tests.py` ends with `ALL PASS`, `python tests/run_skill_tests.py` passes, and `python dev/check_manifest.py` passes (the new script falls under `.claude/**`, owned).
 
 ## 6. Trial on a demo base
 
-- [ ] 6.1 On a copy of `second-brain-demo-recipes` (fictional notes), outside Claude Code's temporary folder, with this branch's files, ask four questions: one saved, one one-line lookup, one `--no-save`, one with a gap. Expect four `qa` rows with the right `saved` and gap counts, and nothing else in them. Then one `claude -p` question with read-only tools: it ends with the `question-log:` line, and appending it gives a fifth row.
-- [ ] 6.2 Same copy: `session_digest.py --days 1` shows those sessions (interactive and headless), their operations, tokens and time, the notes read, and the coverage window. A run with `--projects-dir` pointing to an empty folder gives its reason and exits 0.
-- [ ] 6.3 Same copy: `/b:review` shows the question counts and the "Use" section, and its three moves follow the usual priority.
-- [ ] 6.4 Record the results (counts and outcomes only, no note text and no trace figures) in `review.md` of this change, in the PR description and in the report under PL-998.
+- [x] 6.1 On a copy of `second-brain-demo-recipes` (fictional notes), outside Claude Code's temporary folder, with this branch's files, ask four questions: one saved, one one-line lookup, one `--no-save`, one with a gap. Expect four `qa` rows with the right `saved` and gap counts, and nothing else in them. Then one `claude -p` question with read-only tools: it ends with the `question-log:` line, and appending it gives a fifth row.
+- [x] 6.2 Same copy: `session_digest.py --days 1` shows those sessions (interactive and headless), their operations, tokens and time, the notes read, and the coverage window. A run with `--projects-dir` pointing to an empty folder gives its reason and exits 0.
+- [x] 6.3 Same copy: `/b:review` shows the question counts and the "Use" section, and its three moves follow the usual priority.
+- [x] 6.4 Record the results (counts and outcomes only, no note text and no trace figures) in `review.md` of this change, in the PR description and in the report under PL-998. *Done 2026-12-07* (`review.md`): all cases pass. The trial found two digest faults, both fixed with a test: a `claude -p` started inside another session counted as interactive (`70d4b95`), and a command reached through the Skill tool got a row of its own (`0f329d5`). For 6.3 the copy got five more fictional notes (the review needs 10) and two `ingest` rows with `corrected`.
 
 ## 7. Pull request
 
