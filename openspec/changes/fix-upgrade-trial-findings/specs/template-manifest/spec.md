@@ -22,5 +22,5 @@ The template's `.gitignore` SHALL end with the lines graft appends when it finds
 for its folder: a blank line, graft's comment and `/graft/`.
 
 #### Scenario: Base whose .gitignore got graft's lines
-- **WHEN** a base on `0.4.0` or newer, whose `.gitignore` graft extended with its lines, plans the upgrade to the release with this rule
+- **WHEN** a base on `0.4.0` or newer, whose `.gitignore` is otherwise unedited and which graft extended with its lines, plans the upgrade to the release with this rule
 - **THEN** `.gitignore` counts as already current and no question is asked about it

@@ -42,27 +42,32 @@ maintainer's own base, which also has no `.kb-onboard.json`) has to work around 
 - **`fetch` reports the tag a clone holds** (point 2): `v<version>` when that tag names the
   commit it read, `null` otherwise. The source stays unverified: it still needs
   `--allow-repository`, and the warning lists the tag among the claims nothing proves.
-- **A plan for a base without `.kb-onboard.json` says what lags behind and how to refresh
-  it** (point 3). For each instruction file it lists the values its template needs. A
-  warning, printed also when the plan is up to date, names the files whose template
-  changed since they were rendered and the route: save the values to `.kb-onboard.json`
-  and plan again, then take each file's proposal whole or merge it by hand.
+- **A plan for a base without `.kb-onboard.json` says which instruction files cannot be
+  re-rendered and how to refresh them** (point 3). For each instruction file it lists
+  the values its template needs. A warning, printed also when the plan is up to date,
+  names these files, marks those whose template changed since the stamp recorded it (an
+  unmarked file may be just as old), and gives the route: save the values to
+  `.kb-onboard.json` and plan again, then take each file's proposal whole or merge it by
+  hand.
 - **The plan names removed paths and commands that an instruction file still mentions**
-  (point 3): paths and slash commands the template once shipped and this release no
-  longer does, with the new name when the template only renamed them.
+  (point 3): full file paths and slash commands the template once shipped and this
+  release no longer does, with the new name when the template only renamed them.
 - **A fresh rendering the stamp does not record keeps the plan from being up to date**
   (point 3). Today a base already on the newest release can take a proposal whole, and
   `apply` never records its output hash, because the plan says "up to date" and `apply`
   stops there. Now `apply` writes the stamp with that hash, so later template changes
-  re-render the file by default.
+  re-render the file by default. Likewise, in a git base an untracked `.kb-onboard.json`
+  keeps the plan from being up to date, so the commit that adds it, which the plan
+  already promised, happens (found by the design review).
 - **The template's `.gitignore` ignores `/graft/`, with the lines graft itself would add**
   (point 4). A base on `0.4.0` or newer whose `.gitignore` already got graft's lines now
   matches the new file and needs no question. The release check (`dev/check_manifest.py`)
   fails when a folder the manifest excludes is not ignored by a rule of the template's own
   `.gitignore`.
 - The skill: Phase 1 and Phase 3 carry the version of a clone (`--to`) from `fetch` to
-  `plan`; Bootstrap exports the tag of a clone instead of using its working tree; Phase 4
-  walks the owner through the route of point 3.
+  `plan`; Bootstrap exports the tag of a clone instead of using its working tree; Phase 3
+  relays the warnings of an up-to-date plan; Phase 4 walks the owner through the route of
+  point 3; Phase 7 offers to replace stale names, item by item, on the owner's yes.
 
 ## Capabilities
 
@@ -73,7 +78,8 @@ None.
 ### Modified Capabilities
 
 - `template-upgrade`: the engine and the tag of a clone source come from the tag `fetch`
-  read; a base without render inputs is told what lags behind and how to refresh it;
+  read; a base without render inputs is told what cannot be re-rendered and how to
+  refresh it;
   instruction files that name removed paths or commands are called out; the
   up-to-date rule waits until the stamp records every current instruction file.
 - `template-manifest`: every folder the manifest excludes is ignored by the template's
@@ -82,10 +88,10 @@ None.
 ## Impact
 
 - `.claude/skills/brain-upgrade/scripts/upgrade.py` (`cmd_fetch`, `provenance`,
-  `provenance_warnings`), `planner.py` (`plan_rendered`, `plan_upgrade`, `plan_adopt`,
-  `summary`, `render_note`, new helpers), their tests (`test_safety.py`,
-  `test_planner.py`, `test_apply.py`, `test_temp_folders.py`).
-- `.claude/skills/brain-upgrade/SKILL.md`: Phase 1, Phase 3, Phase 4, Bootstrap.
+  `provenance_warnings`, `cmd_commit`), `planner.py` (`plan_rendered`, `plan_upgrade`,
+  `plan_adopt`, `finish`, `summary`, `render_note`, new helpers), their tests (`test_safety.py`,
+  `test_planner.py`, `test_apply.py`, `test_adopt.py`).
+- `.claude/skills/brain-upgrade/SKILL.md`: Phase 1, Phase 3, Phase 4, Phase 7, Bootstrap.
 - `.gitignore`, `dev/check_manifest.py`, `dev/test_check_manifest.py`, `CONTRIBUTING.md`
   (the release check's list).
 - `CHANGELOG.md`: an `[Unreleased]` section with the fixes and what existing bases do.
