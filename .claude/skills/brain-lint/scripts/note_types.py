@@ -408,7 +408,11 @@ def build(base="."):
                           "read. Install it (pip install -r requirements.txt) and run "
                           "init again. Nothing was written.")
     root = os.path.join(base, lint_scan.ROOT)
-    notes = list(lint_scan.iter_notes(root)) if os.path.isdir(root) else []
+    # Sorted, so a tie between two spellings of a folder resolves the same on every
+    # file system (os.walk order differs).
+    notes = sorted(lint_scan.iter_notes(root),
+                   key=lambda n: _sort_key(n["path"].replace("\\", "/"))
+                   ) if os.path.isdir(root) else []
     used = Counter((n["fm"].get("type") or "") for n in notes if n["has_fm"])
 
     if info["source"] == SCHEMA_V1:
@@ -517,7 +521,17 @@ def group(details, root_prefix="content/"):
         if topic not in g["topics"]:
             g["topics"].append(topic)
         g["paths"].append(m["path"])
+    # Notes arrive in os.walk order, which differs between file systems: sort, so the
+    # preview and the report read the same everywhere.
+    for g in groups.values():
+        g["topics"].sort(key=_sort_key)
+        g["paths"].sort(key=_sort_key)
     return sorted(groups.values(), key=lambda g: (-len(g["paths"]), g["type"], g["folder"]))
+
+
+def _sort_key(s):
+    """Case-insensitive order, ties broken by the exact spelling."""
+    return (s.casefold(), s)
 
 
 def preview(result):

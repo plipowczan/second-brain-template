@@ -509,7 +509,7 @@ follows it; its description stays as PL-996 leaves it.
   `Changed` (`schema.yml` belongs to the base and the upgrade plan no longer changes it;
   onboarding writes types there; `AGENTS.md` no longer lists types; the ingest plan shows
   folder and type; `/b:compile` asks before writing, so an unattended compile writes
-  nothing (D9)), each with what an existing base does: run
+  no article and no log row (D9)), each with what an existing base does: run
   `/b:upgrade` and accept the declaration, then `/b:lint` to see the outliers.
 - **Rollback:** revert the commits. A format-2 `schema.yml` read by the `0.5.1` lint
   still gives its types and required fields (the extra keys are ignored), so a rollback

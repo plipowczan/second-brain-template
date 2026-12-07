@@ -349,6 +349,29 @@ class InitTest(unittest.TestCase):
         _, r = self.build(files)
         self.assertIn("tool in K/ (2, topics: A, B; accepted: TOOLS)", nt.preview(r))
 
+    def test_folder_spelling_tie_same_in_any_disk_order(self):
+        files = {"schema.yml": "types:\n  recipe-note: {}\n"}
+        for i in range(2):
+            files[f"content/A/Soups/S{i}.md"] = note("recipe-note")
+            files[f"content/B/SOUPS/S{i}.md"] = note("recipe-note")
+        base, first = self.build(files)
+        walk = nt.lint_scan.iter_notes
+        with mock.patch.object(nt.lint_scan, "iter_notes",
+                               lambda root: list(walk(root))[::-1]):
+            second = nt.build(base)
+        self.assertEqual(first["types"]["recipe-note"]["folders"], ["Soups"])
+        self.assertEqual(second["types"]["recipe-note"]["folders"], ["Soups"])
+
+    def test_group_sorts_topics_and_paths_whatever_the_disk_order(self):
+        """os.walk order differs between file systems; the preview must not."""
+        details = [f"content/{t}/K/{n}.md (type=tool, folder=K, accepted=TOOLS)"
+                   for t, n in (("b", "T7"), ("B", "T8"), ("A", "T9"), ("A", "T1"))]
+        for given in (details, details[::-1]):
+            [g] = nt.group(given)
+            self.assertEqual(g["topics"], ["A", "B", "b"])
+            self.assertEqual(g["paths"], ["content/A/K/T1.md", "content/A/K/T9.md",
+                                          "content/b/K/T7.md", "content/B/K/T8.md"])
+
 
 class InitCommandTest(unittest.TestCase):
     """init on disk, and the hook check: what the pre-commit hook blocks on (and the
