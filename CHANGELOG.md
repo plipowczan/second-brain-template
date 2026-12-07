@@ -43,9 +43,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   `git -C <clone> archive --format=zip -o <zip outside the base> vX.Y.Z`, unpack it, and
   use its `.claude/skills/brain-upgrade/scripts/upgrade.py`.
 - **`graft/` is ignored by the template's `.gitignore`.** The folder where graft keeps its
-  code index was excluded by the manifest but not ignored by `.gitignore`, so a base
-  showed it as untracked. `.gitignore` now ends with graft's own three lines, so a base
-  where graft already added them gets no question about the file. The release check
+  code index was excluded by the manifest but not ignored by `.gitignore`, so graft
+  appended its own lines to a base's `.gitignore`, and the next release that changes the
+  file would ask about them. `.gitignore` now ends with graft's own three lines: graft
+  leaves the file alone in a new base, and a base where graft already added them now has
+  the template's file, so later changes reach it without a question. The release check
   (`dev/check_manifest.py`) now fails when a folder the manifest excludes is not ignored by
   the root `.gitignore`.
 

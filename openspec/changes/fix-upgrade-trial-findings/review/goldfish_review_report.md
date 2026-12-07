@@ -8,7 +8,7 @@ reason). Counts and the full matrix are in `consolidated_review_report.md`.
 
 Deviations from the skill's order, each stated in its stage report:
 
-- Stage 9 ran in parallel with stages 7 and 8, on the plan as frozen after stage 5.
+- Stage 9 ran in parallel with stages 7 and 8, on the plan as proposed in `8d73b47`.
 - Stage 8 read the design revised after stages 6-7 (the skill's intent: the mitigations).
 - The code existed before the review: the maintainer allowed it into a draft pull request
   before the design is accepted. Code findings were fixed with a test that failed first.
@@ -112,7 +112,7 @@ Design:
   scans the file again (Risks).
 - **DE-N6 FIX.** "Re-rendered if the stamp proves it untouched, and otherwise a proposal."
 - **DE-N7 FIX.** A plan on the stamp's own version commits as `chore(template): refresh
-  <repo> <version>`. Test first.
+  <repo> <version>` (test first), and the skill's closing message says "Refreshed".
 - **DE-N8 FIX.** The Migration Plan says the skill text arrives one upgrade later and the
   plan's warning carries the route meanwhile.
 - **DE-N9 FIX.** Bootstrap keeps the clone as `SOURCE` with `--to VERSION`; the zip only

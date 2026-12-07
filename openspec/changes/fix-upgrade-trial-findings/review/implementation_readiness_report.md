@@ -1,7 +1,7 @@
 # Stage 9: Implementation Readiness (EGM)
 
 Target: `tasks.md` of this change with `design.md`, `proposal.md` and the spec deltas, as
-frozen after the stage 5 resolution (before the stage 7 revision). Three reviewers in
+proposed in `8d73b47` (before any revision). Three reviewers in
 parallel: implementation readiness (`egm-implementation-readiness`, against the
 implementation-plan standard), codebase details (`egm-codebase-details`, technical accuracy
 and reuse, with the baseline at `8d73b47` and the implementation in the worktree) and style

@@ -291,7 +291,7 @@ engine is older than `0.5.0` has no `cleanup`: use `ENGINE`'s.
 ## Closing message
 
 ```
-<Adopted <repo> <R> | Upgraded to <repo> <version>>: <commit or backup folder>
+<Adopted <repo> <R> | Upgraded to <repo> <version> | Refreshed <repo> <version> (same version: only the stamp or .kb-onboard.json)>: <commit or backup folder>
 Changed: <n> files (<added> added, <updated> updated, <deleted> deleted); kept yours: <k>
 Now your base's own: <paths> | —
 Note types: <declared in schema.yml (commit <sha>) | not declared: placement not checked; run note_types.py init later | already declared>
