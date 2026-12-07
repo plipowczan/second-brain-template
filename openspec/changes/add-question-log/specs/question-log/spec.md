@@ -34,11 +34,16 @@ decision and before the follow-up offers. A question asked again is a new row.
 
 When gap research answers the original question again after its ingest, that answer
 SHALL append no question row. It is part of the research the owner chose, not a new
-question, and the ingest records it in the operation log.
+question, and the ingest records it in the operation log. The same SHALL hold when
+`/b:gaps` finds a listed gap answered in the notes and answers the question again.
 
 #### Scenario: Gap researched and answered again
 - **WHEN** the owner asks a question, chooses research of its one gap, confirms the ingest, and brain-qa saves a superseding answer
 - **THEN** the question log holds one row for that question, the one with `gaps=1`
+
+#### Scenario: Gap found answered in `/b:gaps`
+- **WHEN** `/b:gaps` checks a listed gap, finds a note that answers it, and saves a superseding answer
+- **THEN** no question row is appended
 
 ### Requirement: A question row holds four counts and nothing else
 

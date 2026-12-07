@@ -177,6 +177,30 @@ the template does not: set it in your shell or your user settings. See
 [Monitoring](https://code.claude.com/docs/en/monitoring-usage) and
 [Data usage](https://code.claude.com/docs/en/data-usage).
 
+## Questions asked from another tool
+
+Every `/b:qa` question adds one row of counts to `content/_outputs/questions.md`: the
+notes the answer cites, the gaps it states, the gaps its check found answered, and
+whether the answer was saved. The row never holds the question or the answer. In a git
+base the file changes with every question, and it merges across clones without a
+conflict.
+
+A tool that asks the base with read-only tools, such as `claude -p "/b:qa --no-save …"`
+without a shell, cannot write that row. The answer then ends with one line instead:
+
+```
+question-log: notes=3 gaps=1 false_gaps=1 saved=0
+```
+
+The calling tool appends it to the base, and the script adds the current UTC time:
+
+```bash
+python <base>/.claude/skills/brain-reindex/scripts/oplog.py --root <base> append --log questions --op qa --count notes=3 --count gaps=1 --count false_gaps=1 --count saved=0
+```
+
+A caller that skips the line leaves no row. The session digest still counts its session
+when Claude Code kept a trace of it in the base's folder.
+
 ## Updating the template without a terminal
 
 `/b:upgrade` is a set of Python commands the agent runs for you, so it works wherever

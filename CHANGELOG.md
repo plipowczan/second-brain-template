@@ -8,6 +8,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Added
+- **A question log: how many questions end in a gap.** Every `/b:qa` question now adds one
+  row to `content/_outputs/questions.md`: how many notes the answer cites, the gaps it
+  states, the gaps its check found answered, and whether the answer was saved. The row
+  never holds the question, the answer, a note title or a path. `oplog.py read --log
+  questions` reads it, and the file merges across clones without a conflict, as the
+  operation log does. When gap research or `/b:gaps` answers a question again, no row is
+  added. A tool that asks with read-only tools gets a `question-log:` line at the end of
+  the answer to append itself; `ENVIRONMENTS.md` shows the command.
+
+  Existing bases: `/b:upgrade` brings `brain-qa`, `brain-gaps`, `oplog.py`,
+  `.gitattributes`, `ENVIRONMENTS.md` and the Codex stub; the first question creates the
+  file. An `AGENTS.md` you never edited is re-rendered with the file in its table, an
+  edited one gets the change as a proposal.
 - **A session digest: what your Claude Code sessions in this base cost and read.**
   `python .claude/skills/brain-review/scripts/session_digest.py --days 30 --format table`
   reads the session traces Claude Code keeps on your computer for this base, its git
@@ -55,14 +68,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   in Codex); without them nothing is written and the gap stays listed.
 
 ### Changed
+- **`--no-save` and one-line lookups add the question row.** `--no-save` now means "save
+  no answer file": the question still adds its row of counts to the question log, and so
+  does a one-line lookup. In a git base every question changes
+  `content/_outputs/questions.md`, so `git status` shows it after a session of questions.
+  A run that cannot write prints the row as a `question-log:` line for its caller instead.
+
+  Existing bases: nothing to do; `/b:upgrade` brings it.
 - **`/b:qa` checks every gap before it states it.** Answers often said the notes do not
   cover something a note covered under other words. Before an answer lists a gap, brain-qa
   now searches for the gap on its own words, in the catalog and in the note text, and
   uses a note it finds instead of stating the gap. This also keeps false gaps out of
   saved answers and `/b:gaps`. A saved answer now records how many proposed gaps the
   check found answered, as `false-gaps:` next to `gaps:`. An answer that is not saved
-  (`--no-save`, for example a question asked from another tool) keeps no count and gets
-  no research offer: its gaps end with the run.
+  (`--no-save`, for example a question asked from another tool) gets no answer file and
+  no research offer: only the question log counts its gaps.
 - **`/b:ingest` takes inbox file paths.** `/b:ingest content/_raw/inbox/<file> …` ingests
   only the named files and leaves the rest of the inbox where it is. Batch mode
   (`--batch`) never ingests a research source: it stays in the inbox and the report

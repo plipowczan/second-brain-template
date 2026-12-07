@@ -195,7 +195,9 @@ The log counts questions the owner asked, not answers. Gap research answers the 
 question again after its ingest and saves a superseding answer, from `/b:qa` or `/b:gaps`.
 That answer adds no row. It is part of the research the owner chose, and the ingest
 already has its row in the operation log. The superseding answer's `gaps:` shows whether
-the gap closed, and the review reads it with the other answers. *Rejected:* a row for the
+the gap closed, and the review reads it with the other answers. The same holds when
+`/b:gaps` finds a listed gap answered in the notes and answers the question again without
+research. *Rejected:* a row for the
 re-answer. One question would count twice, once with the gap and once without, and the
 share of questions ending in a gap would drift with every research.
 

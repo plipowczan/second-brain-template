@@ -50,9 +50,9 @@ issues (that is `/b:lint`), but *knowledge* gaps.
       (`.claude/skills/brain-qa/SKILL.md`): saved gaps may be older than that check, and
       the base has grown since. Found → research nothing for it; answer the question
       again with the `brain-qa` workflow and save it as a new answer with `supersedes:`
-      naming the old one, as `gap-research.md` step 5 describes.
+      naming the old one, as `gap-research.md` step 5 describes (no question-log row).
    3. **Otherwise** it goes to research. Take the original question from the old
-      answer's title and body, write the web query by `brain-qa` step 11's rules, and
+      answer's title and body, write the web query by `brain-qa` step 12's rules, and
       show both to the owner in one message for correction. Then read
       `.claude/skills/brain-qa/gap-research.md` and follow it from step 1, once per
       answer, with that answer, its chosen gaps and their queries.

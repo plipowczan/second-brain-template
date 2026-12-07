@@ -29,9 +29,10 @@ from any real base, and no figures from real traces.
 
 ## 3. `brain-qa` logs every question (D3–D5)
 
-- [ ] 3.1 `brain-qa/SKILL.md`: one new step after the save decision and the save, before the follow-up offers. It runs on every path, with the `oplog.py` command and the counts as D2 defines them. When the script cannot run, the output ends with the `question-log:` line of D4. Measured steps 1 to 7 keep their wording. In PL-996's numbering the step goes between step 10 (save) and step 11 (offers), and `false_gaps` is step 8's count. The re-answer that `gap-research.md` makes after its ingest appends no row (D5): say so in that step of `gap-research.md`.
-- [ ] 3.2 Step 9 (the save decision in PL-996's numbering) and the `/b:qa` command text: `--no-save` writes no answer file but the question row. The description reads "answers without saving the answer", stays within 500 characters and keeps the shape PL-996 gave it.
-- [ ] 3.3 `ENVIRONMENTS.md`: the paragraph for callers with read-only tools. They get the `question-log:` line and append it with `oplog.py --root <base> append --log questions --op qa …`.
+- [x] 3.1 `brain-qa/SKILL.md`: one new step after the save decision and the save, before the follow-up offers. It runs on every path, with the `oplog.py` command and the counts as D2 defines them. When the script cannot run, the output ends with the `question-log:` line of D4. Measured steps 1 to 7 keep their wording. In PL-996's numbering the step goes between step 10 (save) and step 11 (offers), and `false_gaps` is step 8's count. The re-answer that `gap-research.md` makes after its ingest appends no row (D5): say so in that step of `gap-research.md`.
+- [x] 3.2 Step 9 (the save decision in PL-996's numbering) and the `/b:qa` command text: `--no-save` writes no answer file but the question row. The description reads "answers without saving the answer", stays within 500 characters and keeps the shape PL-996 gave it.
+- [x] 3.3 `ENVIRONMENTS.md`: the paragraph for callers with read-only tools. They get the `question-log:` line and append it with `oplog.py --root <base> append --log questions --op qa …`.
+- [x] 3.4 *Added in implementation:* the log step is step 11 and the offers move to step 12; every reference to the offer step (`brain-qa`, `gap-research.md`, `brain-gaps`) follows. `/b:gaps`, when it finds a listed gap answered and answers again, adds no row either (D5, `question-log` spec). PL-996's `CHANGELOG` sentence that an unsaved answer "keeps no count" now says only the question log counts its gaps.
 
 ## 4. `/b:review` shows the numbers (D12)
 
