@@ -95,7 +95,7 @@ folder, where `CLAUDE.md` is not loaded.
 
 ## 10. Pull request
 
-- [ ] 10.1 Push and open a PR to `main` after Paweł's word, with the trial results; Paweł merges
+- [x] 10.1 Push and open a PR to `main` after Paweł's word, with the trial results; Paweł merges
 
 ## Follow-up
 

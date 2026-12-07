@@ -42,8 +42,8 @@ template version it names. It SHALL do so even when the owner kept a local versi
 that file.
 
 #### Scenario: A kept local edit stays visible
-- **WHEN** the owner keeps a locally edited `schema.yml` during an upgrade
-- **THEN** the stamp records the new template's hash for `schema.yml`, and the next upgrade still reports the file as locally edited
+- **WHEN** the owner keeps a locally edited `.gitignore` during an upgrade
+- **THEN** the stamp records the new template's hash for `.gitignore`, and the next upgrade still reports the file as locally edited
 
 ### Requirement: The commit is recorded only when the source proves it
 
