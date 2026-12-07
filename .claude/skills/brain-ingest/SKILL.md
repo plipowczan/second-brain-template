@@ -1,6 +1,6 @@
 ---
 name: brain-ingest
-description: 'Use when user says "ingest", "process inbox", "przetworz nowe pliki", or when files appear in `content/_raw/inbox/`. Turns raw sources into wiki notes across every note they touch: shows one plan before writing, marks contradictions instead of overwriting, records the archive path as the source, updates all 3 indexes and the log. `--backlog [N]` takes the N oldest sources (10 by default) and stops, for a large inbox; `--batch` skips the plan.'
+description: 'Use when user says "ingest", "process inbox", "przetworz nowe pliki", or when files appear in `content/_raw/inbox/`. Turns raw sources into wiki notes across every note they touch: shows one plan before writing, marks contradictions instead of overwriting, records the archive path as the source, updates all 3 indexes and the log. `--backlog [N]` takes the N oldest sources (10 by default) and stops, for a large inbox; `--batch` skips the plan; inbox file paths take only those files.'
 ---
 
 # INGEST
@@ -17,6 +17,10 @@ Trigger phrases: "ingest", "process inbox", "przetworz nowe pliki". Files have a
 
 **Without either flag, an inbox of more than 10 sources is taken as `--backlog 10`**, and the plan message says so: a plan over dozens of sources is too long to correct, and reading them all in one go is where the reading gets shallow.
 
+**Named files:** `/b:ingest content/_raw/inbox/<file> …` takes only the named inbox files (and the attachments they reference); every other inbox file stays where it is. The named files are this run's inbox: the rules above apply to them alone. Gap research (`/b:qa`, `/b:gaps`) uses this to ingest the sources it wrote.
+
+**Web research sources:** a source whose frontmatter has `origin: agent-research` is an agent's web research for a gap, not a source the owner chose. It is ingested only with the plan: batch mode leaves it in the inbox. What you write from it is marked (Phase 2 step 3).
+
 Cluster detection runs within one batch. Two related sources that fall into different batches become two notes linked as usual; the owner can merge them with `/b:refactor`.
 
 ## Workflow
@@ -27,7 +31,7 @@ A source does not become one summary note. It becomes a main note plus an additi
 
 ### Phase 0 — Arguments and YouTube fetch
 
-1. Validate args. `--batch` switches on batch mode. `--backlog` switches on backlog mode, and a whole number of 1 or more right after it is N. Any token matching `^https?://(www\.|m\.)?(youtube\.com|youtu\.be)/` is a YT URL. Any other non-empty argument (a number not right after `--backlog` included) aborts the whole call with a clear error naming it, before any work begins.
+1. Validate args. `--batch` switches on batch mode. `--backlog` switches on backlog mode, and a whole number of 1 or more right after it is N. Any token matching `^https?://(www\.|m\.)?(youtube\.com|youtu\.be)/` is a YT URL. A path that starts with `content/_raw/inbox/` (written from the repository root, `\` read as `/`) and names an existing file there is a named file. Any other non-empty argument (a number not right after `--backlog`, a bare file name, a path outside the inbox or to a missing file included) aborts the whole call with a clear error naming it, before any work begins.
 
 The rest of Phase 0 is skipped entirely when there are no URLs.
 
@@ -67,7 +71,7 @@ The transcripts Phase 0 archives into `content/_raw/processed/` are the only fil
 
    Its JSON has `sources` (oldest first: a `YYYY-MM-DD` date in the file name, else the frontmatter `date:`, else the modification time; ties by name), `attachments` (image and media files: never a source, they move with the source that references them in Phase 2 step 9), `unusable` (empty or unreadable files) and, per source, `duplicate_of` (a file in `_raw/processed/` with the same content, or null). If there are no sources and no URLs, report "Inbox empty and no URLs provided, nothing to process" (naming any unusable files) and exit.
 
-   **Which sources this run takes.** In backlog mode, or with more than 10 sources and neither `--backlog` nor `--batch` (then N is 10): every URL, then the first `sources` until the run holds N; with more URLs than N, every URL and no inbox file. Otherwise every source. Unusable files never count and stay in the inbox. A source with a `duplicate_of` does not count either, so the run still holds N sources to ingest: an interactive run proposes it as a skip (below); batch mode leaves it in the inbox and names it in the report. A file that a source in this run references (a `.pdf` it embeds, say) is that source's attachment, not a source of its own.
+   **Which sources this run takes.** With named files, keep only the `sources` and `unusable` entries that are named files, and the `attachments` a named file references; the rest of the inbox is not part of this run, and every rule below applies to what is left. In backlog mode, or with more than 10 sources and neither `--backlog` nor `--batch` (then N is 10): every URL, then the first `sources` until the run holds N; with more URLs than N, every URL and no inbox file. Otherwise every source. In batch mode a source whose frontmatter has `origin: agent-research` does not count and stays in the inbox; the report names it. Unusable files never count and stay in the inbox. A source with a `duplicate_of` does not count either, so the run still holds N sources to ingest: an interactive run proposes it as a skip (below); batch mode leaves it in the inbox and names it in the report. A file that a source in this run references (a `.pdf` it embeds, say) is that source's attachment, not a source of its own.
 3. **Batch mode only:** before touching the first source, tell the user that batch mode runs without the plan review and that its notes come out thinner than reviewed ones, because nobody corrects your reading of the sources.
 4. **Read each source end to end** before forming a view of it. Note what it is (article, transcript, thread, notes) and who wrote it.
 5. **Cluster detection.** For each pair of sources (file or YT):
@@ -106,6 +110,8 @@ The transcripts Phase 0 archives into `content/_raw/processed/` are the only fil
 
    Mark an existing main note as `(main, update)` instead of `(main)`. Write the block in the vault language.
 
+   For a source whose frontmatter has `origin: agent-research`, add one line after `Claims:`: `Origin:      web research by an agent, <n> sources, for <its answer: path>`. When the map finds an existing note that already answers the source's `question:`, say so on that line (`— [[<Note>]] already answers this`): the gap behind the research may not be real, and the owner can cancel or skip it.
+
    **When this run takes a part of the inbox** (backlog mode, or more than 10 sources), the message starts with one line: `Batch: <n> of <total> sources, oldest first; <m> wait for the next run.`, followed by `(more than 10 sources in the inbox: taking 10)` when you switched to batches yourself. Add, when there are any:
 
    ```
@@ -135,6 +141,16 @@ For each source (cluster handling per the user's choice from Phase 1), following
    Other values (URLs, a description such as "Call with the vendor") stay as they are.
 
    On every note type these fields hold where the note's content came from, never its subject: on a book note the book is the title and the `Author:` line, and `sources:` holds what you read. When a new note about a work (a book, a film, a talk) is written from a text about that work rather than from the work itself, the first line under its title says so in the vault language, for example "Notes from an article about this book, not from the book.", so that nobody reads `sources:` as the work.
+
+   **Web research is marked where it lands.** Everything you write from a source whose frontmatter has `origin: agent-research` goes in a `> [!research]` callout, in every note, so that the agent's choice of web pages never reads as the owner's knowledge. The callout type is always the English word `research`; the title and the labels are in the vault language:
+
+   ```markdown
+   > [!research] <subject> — <"web research", vault language> YYYY-MM-DD
+   > <what the source adds, in the vault language>
+   > <"Sources", vault language>: [<title>](<url>) (<publication date>), [<title>](<url>)
+   ```
+
+   The date is the research date (the source's `date:`). Link only the pages the content rests on, from the source's list. A new note made only from research sources opens with one such callout under its title, saying in the vault language that the note was written from an agent's web research, not from a source the owner chose, and that each claim links its page; each claim in its body then links the page it rests on. Never take content out of a `[!research]` callout into the note's own text, in this run or when adding to a note that already holds one: only the owner removes the callout, after checking the claims. A `[!contradiction]` callout whose new claim comes from research needs nothing more: its source path (`_raw/processed/…_research-…`) already shows it.
 4. **Write the main note.** New: create it from the appropriate template under `content/templates/` (per CLAUDE.md "Templates" table). Existing: merge into it, preserving all user-authored content. Fill frontmatter: `title`, `date` (today, new notes only), `tags`, `type`, the source fields from step 3, `agent-created: true` (new notes), `summary:` (one line).
 
    For YT-origin notes, the following YT-specific fields are appended:
@@ -206,7 +222,7 @@ Phase 2 is autonomous. No per-file confirmation. The plan and the cluster decisi
    <source 2> → ...
 
    Skipped:   <file> → _raw/skipped/<file>        (if any)
-   Left in the inbox, not ingested: <file> — empty | unreadable | same content as _raw/processed/<file>   (if any)
+   Left in the inbox, not ingested: <file> — empty | unreadable | same content as _raw/processed/<file> | web research, ingest it with its plan: /b:ingest content/_raw/inbox/<file>   (if any)
 
    Failures (if any):
      - <url or file> — <reason>
@@ -228,13 +244,14 @@ If the checklist fails, surface the discrepancy and offer to fix before reportin
 
 ## Calibration
 
-Ingest goes wrong when a source becomes one summary note and nothing else, when a large inbox is read in one go and the later sources get a line each, or when a conflict is settled by rewriting the older claim. Right: each source reaches every note it adds to, a run stays small enough to read each source end to end, and every conflict is a callout the owner decides.
+Ingest goes wrong when a source becomes one summary note and nothing else, when a large inbox is read in one go and the later sources get a line each, or when a conflict is settled by rewriting the older claim. Right: each source reaches every note it adds to, a run stays small enough to read each source end to end, and every conflict is a callout the owner decides. Web research written into a note as plain text is wrong the same way: right is a `[!research]` callout around everything it adds.
 
 ## Failure Handling
 
 | Failure | Behavior |
 |---|---|
-| Argument is neither `--batch`, `--backlog` (with an optional number of 1 or more right after it) nor a YT URL | Abort whole `/b:ingest` call before Phase 0; name the argument. |
+| Argument is neither `--batch`, `--backlog` (with an optional number of 1 or more right after it), a YT URL nor the path of an existing file under `content/_raw/inbox/` | Abort whole `/b:ingest` call before Phase 0; name the argument. |
+| A source with `origin: agent-research` in batch mode | Leave it in the inbox; it never counts towards N; name it in the report with `/b:ingest content/_raw/inbox/<file>`. |
 | A file in the inbox is empty or unreadable | Leave it in the inbox; it never counts towards N; name it in the plan and the report of every run. |
 | A run stops after the plan, before writing | Nothing moved: the next run takes the same batch. |
 | `yt-dlp` not found (`yt_fetch.py` exits 3: `yt-dlp not found`) | Abort whole call with install hint. |

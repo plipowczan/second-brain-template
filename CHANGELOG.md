@@ -5,6 +5,63 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
+## [Unreleased]
+
+### Added
+- **Research a gap your notes could not answer.** When `/b:qa` saves an answer that still
+  lists gaps, it now asks whether to research them on the web. You see each gap with the
+  exact search query, numbered, and pick some or none; nothing is searched or written
+  before you reply. Each chosen gap gets one search agent that brings back 3 to 5 sources,
+  each with its URL, date and the passage a claim rests on, and names where sources
+  disagree. The result is saved as `content/_raw/inbox/research-<slug>.md`, marked
+  `origin: agent-research`, and goes through `/b:ingest` with its usual plan, so you
+  approve what reaches your notes. Then `/b:qa` answers the question again and saves a
+  new answer with `supersedes:`, leaving the old one as it was; `/b:gaps` lists the new
+  answer instead of the old one. `/b:gaps` offers the same research for the unanswered
+  questions it lists, after checking each chosen gap against your notes as they are now,
+  and it names research that still waits in the inbox instead of repeating it.
+
+  Not offered: for `--no-save` or a run nobody can reply to (another tool or a
+  schedule), for an unresolved contradiction, for a part of the notes the answer did not
+  read, or for a gap only you can fill. Queries never carry text from your notes, and
+  they go through the `/b:export --public` privacy sweep first: a term from the "Always
+  cut" list in `content/_privacy.md` or `content/_privacy.local.md`, an email address,
+  a phone number or a key blocks the query, and you are asked to rephrase it. Light
+  research is the default; `/b:research` stays your own choice for a full study.
+- **Web knowledge is marked where it lands.** Everything `/b:ingest` writes from a
+  research source sits in a `> [!research]` callout that links the pages it rests on; a
+  note made only from research opens with one. `/b:qa` presents such a claim as an
+  agent's web research. Delete the callout once you have checked its claims.
+- **`LIMITS.md` section 6, "Knowledge from the web"**: why web research is one agent's
+  choice of pages, and what you and the agent do about it.
+
+  Existing bases: `/b:upgrade` brings `brain-qa` (with its new `gap-research.md`),
+  `brain-gaps`, `brain-ingest`, `LIMITS.md` and their Codex stubs; nothing else to do.
+  If you edited `LIMITS.md`, the upgrade asks what to keep. Research needs a network and
+  an agent that can search the web (`web-search-agent` in Claude Code, its own subagent
+  in Codex); without them nothing is written and the gap stays listed.
+
+### Changed
+- **`/b:qa` checks every gap before it states it.** Answers often said the notes do not
+  cover something a note covered under other words. Before an answer lists a gap, brain-qa
+  now searches for the gap on its own words, in the catalog and in the note text, and
+  uses a note it finds instead of stating the gap. This also keeps false gaps out of
+  saved answers and `/b:gaps`. A saved answer now records how many proposed gaps the
+  check found answered, as `false-gaps:` next to `gaps:`. An answer that is not saved
+  (`--no-save`, for example a question asked from another tool) keeps no count and gets
+  no research offer: its gaps end with the run.
+- **`/b:ingest` takes inbox file paths.** `/b:ingest content/_raw/inbox/<file> …` ingests
+  only the named files and leaves the rest of the inbox where it is. Batch mode
+  (`--batch`) never ingests a research source: it stays in the inbox and the report
+  names it with the command that ingests it with the plan. The ingest that gap research
+  starts writes its usual row to the operation log.
+- **`gaps.py` reads `supersedes:` and the inbox.** It leaves out an answer that a newer
+  answer supersedes, and lists research sources waiting in the inbox under
+  `research_pending`.
+
+  Existing bases: nothing to do; `/b:upgrade` brings the skills and the script. Answers
+  without `supersedes:` are listed as before.
+
 ## [0.5.1] - 2026-11-27
 
 A patch release. `/b:watch` and the `/b:export --public` sweep now find a private term
