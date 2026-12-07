@@ -2,7 +2,7 @@
 
 ## Checks — 2026-12-07
 
-On Windows 11, Python 3.13, the implementation on top of `c251d38` (PL-996 merged), at `0f329d5`.
+On Windows 11, Python 3.13, the implementation on top of `c251d38` (PL-996 merged), at `0f329d5`. `e847f0a` later changed only the digest's headless rule; its 23 tests pass.
 
 | check | result |
 |---|---|
