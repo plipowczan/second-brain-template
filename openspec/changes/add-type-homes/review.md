@@ -46,9 +46,10 @@ outcomes only.
   release `0.4.0`, `schema.yml` classified as the base's own and left out of the stamp;
   the upgrade to `0.6.0` that follows leaves it byte for byte the same and only reports
   it as changed upstream; `init` then previews a declaration with no outlier.
-- Unit suites under Python 3.11.9: brain-lint 153 tests, planner and adoption 63 tests,
-  all pass; `tests/run_tests.py` and `tests/run_skill_tests.py` pass under 3.13 (2 tests
-  skipped on Windows, as before).
+- `tests/run_tests.py` and `tests/run_skill_tests.py` pass under Python 3.11.9 (on
+  3710067) and 3.13 (on 6579814), 2 tests skipped on Windows as before; brain-lint has 153
+  unit tests, planner and adoption 63. The hook check of `run_tests.py` also passes in
+  the adopted copy, whose `schema.yml` has no declaration.
 
 **Skill level** (a skill run by `claude -p` in the copy):
 
