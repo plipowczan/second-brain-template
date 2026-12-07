@@ -43,15 +43,19 @@ SHALL write no note and SHALL append one `review` row to the log.
 ### Requirement: The review shows how the base was used, without conclusions
 
 The questions section SHALL open with the period's number of questions, saved answers,
-questions with gaps, gaps stated and false gaps. What came in SHALL name `corrected`
-counts of ingest rows as plan corrections. The use section SHALL give the digest's
-window, sessions, per-operation runs, tokens, time and recorded cost, the notes read most
-and the number not read in the sessions found. No section SHALL draw a conclusion from
-these numbers, and they SHALL NOT change the moves.
+questions with gaps, gaps stated and false gaps, and list no superseded answer. What
+came in SHALL name `corrected` in ingest rows as plan corrections. Use SHALL
+give the digest's window, sessions, per-operation runs, tokens, time and recorded cost,
+the notes read most and the number not read in the sessions found. No section SHALL draw
+a conclusion from these numbers, nor SHALL they change the moves.
 
 #### Scenario: Many false gaps
 - **WHEN** the period holds ten questions with six gaps stated and four false gaps
 - **THEN** the questions section states those numbers, and the three moves are chosen by their usual priority
+
+#### Scenario: Answer superseded after gap research
+- **WHEN** an answer with one gap and the answer that supersedes it are both dated in the period
+- **THEN** the counts line counts the question once, from its question-log row, and the list names only the newer answer
 
 #### Scenario: Ingest rows with corrections
 - **WHEN** two `ingest` rows of the period carry `corrected=1` and `corrected=2`

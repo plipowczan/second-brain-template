@@ -48,8 +48,12 @@ documentation, and a change that only measures. Facts checked on 2026-12-07 at
     The digest treats an entrypoint starting with `sdk-` as headless. The trial (6.1)
     found that a `claude -p` started from inside another session (a tool's shell in the
     desktop app) inherits that session's entrypoint, here `claude-desktop`, with
-    `entrypointInherited: true`; its prompts carry `turnOrigin: "sdk"`. So a session
-    with such a prompt is headless too.
+    `entrypointInherited: true`; its prompts carry `turnOrigin: "sdk"`. A desktop session
+    whose first message the app sent through the SDK (a session started from another
+    session) also has an `sdk` prompt, but no inherited entrypoint, and typed turns
+    follow. So a session is headless when its entrypoint is `sdk-*`, or when it is
+    inherited and a prompt has `turnOrigin: "sdk"`. Checked on every trace folder of this
+    repository and the demo base: no interactive session meets the second condition.
   - The session cost is a `cost-state` record with a running `totalCostUSD` that never
     decreases. It has no timestamp.
 - **Parallel changes,** as their branches stood on 2026-12-07, both not yet merged.

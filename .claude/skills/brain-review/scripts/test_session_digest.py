@@ -255,9 +255,16 @@ class TestCounting(DigestCase):
         self.session(Trace("s4", self.root, "claude-desktop")
                      .prompt(ts("2026-12-03"), "p4", turnOrigin="sdk", entrypointInherited=True)
                      .answer(ts("2026-12-03", "10:00:01"), "m4"))
+        # A desktop session whose first message the app sent through the SDK (a session
+        # started from another session), then typed turns: interactive.
+        self.session(Trace("s5", self.root, "claude-desktop")
+                     .prompt(ts("2026-12-03"), "p5", turnOrigin="sdk")
+                     .answer(ts("2026-12-03", "10:00:01"), "m5")
+                     .prompt(ts("2026-12-03", "10:05:00"), "p6", turnOrigin="human")
+                     .answer(ts("2026-12-03", "10:05:01"), "m6"))
         s = self.digest(worktrees=[])["sessions"]
-        self.assertEqual((s["total"], s["interactive"], s["headless"]), (4, 2, 2))
-        self.assertEqual(s["by_entrypoint"], {"claude-desktop": 2, "cli": 1, "sdk-cli": 1})
+        self.assertEqual((s["total"], s["interactive"], s["headless"]), (5, 3, 2))
+        self.assertEqual(s["by_entrypoint"], {"claude-desktop": 3, "cli": 1, "sdk-cli": 1})
 
     def test_cost_only_where_recorded(self):
         self.session(Trace("s1", self.root).prompt(ts("2026-12-02"), "p1")
