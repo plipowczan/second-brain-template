@@ -8,6 +8,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Added
+- **`/b:review` shows how the base was used.** Its questions section opens with the
+  period's counts from the question log: questions, saved answers, questions with gaps,
+  gaps stated and gaps the check found in the notes. A new "Use" section, between the
+  metrics and the three moves, gives the session digest for the period: sessions, runs,
+  tokens and time per command or skill, the cost where Claude Code recorded one, the
+  notes read most and how many were not read in the sessions found. "What came in" names
+  plan corrections when ingest rows record them. The review draws no conclusion from
+  these numbers, and they do not change the three moves. An answer that a newer answer
+  supersedes is no longer listed next to it.
+
+  Existing bases: `/b:upgrade` brings `brain-review` and its Codex stub; nothing else to
+  do. The counts start with the first question after the upgrade, and the "Use" section
+  needs Claude Code's traces on the computer that runs the review.
 - **A question log: how many questions end in a gap.** Every `/b:qa` question now adds one
   row to `content/_outputs/questions.md`: how many notes the answer cites, the gaps it
   states, the gaps its check found answered, and whether the answer was saved. The row

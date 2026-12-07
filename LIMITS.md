@@ -70,7 +70,7 @@ What to do:
   for reindexing and formatting.
 - **Owner:** `/b:ingest --batch` is cheaper and gives thinner notes, because nobody
   corrects the reading. Use it for a backlog, not for sources you care about.
-- **Owner:** `/b:qa --no-save` skips saving a question you will not need again.
+- **Owner:** `/b:qa --no-save` skips saving the answer to a question you will not need again.
 - **Owner:** each gap you choose to research on the web is one search agent's run.
 
 ## 5. One model's reading

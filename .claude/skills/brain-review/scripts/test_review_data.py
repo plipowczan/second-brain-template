@@ -1,6 +1,7 @@
 """Tests for review_data.py. Run: python -m unittest test_review_data (from this folder).
 
-The sibling scripts (oplog, lint_scan, metrics, inbox_order) are replaced by small fakes
+The sibling scripts (oplog, lint_scan, metrics, inbox_order, session_digest) are replaced
+by small fakes
 that print fixed JSON, so each part is tested on its own; one test at the end runs the
 real scripts on a small vault. Invented names only."""
 
@@ -39,6 +40,18 @@ def fake(folder: Path, name: str, output, code: int = 0) -> Path:
     return write(folder / f"{name}.py", body)
 
 
+def fake_oplog(folder: Path, rows, qrows) -> Path:
+    """oplog.py: prints `qrows` for `read --log questions`, else `rows`."""
+    calls = folder / "oplog.calls"
+    body = (
+        "import json, sys\n"
+        f"open({str(calls)!r}, 'a', encoding='utf-8').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+        "questions = '--log' in sys.argv and sys.argv[sys.argv.index('--log') + 1] == 'questions'\n"
+        f"sys.stdout.write({json.dumps(qrows)!r} if questions else {json.dumps(rows)!r})\n"
+    )
+    return write(folder / "oplog.py", body)
+
+
 def calls(folder: Path, name: str) -> list:
     path = folder / f"{name}.calls"
     if not path.is_file():
@@ -48,6 +61,11 @@ def calls(folder: Path, name: str) -> list:
 
 def row(time, op, counts=None, notes=None):
     return {"time": time, "op": op, "counts": counts or {}, "notes": notes or [], "more": 0}
+
+
+def qa(time, notes, gaps, false_gaps, saved):
+    return row(time, "qa", {"notes": notes, "gaps": gaps, "false_gaps": false_gaps,
+                            "saved": saved})
 
 
 SCAN = {"total": 12, "issues": {"contradiction": ["content/T/Claim.md (2 markers)",
@@ -64,6 +82,12 @@ INBOX = {"sources": [{"path": "content/_raw/inbox/a.md", "duplicate_of": None},
          "attachments": [], "unusable": [{"path": "content/_raw/inbox/e.md",
                                           "reason": "empty"}],
          "take": [], "remaining": 0}
+DIGEST = {"status": "ok", "reason": None,
+          "period": {"since": "2026-11-20", "until": "2026-11-27"},
+          "sessions": {"total": 2, "interactive": 1, "headless": 1, "by_entrypoint": {}},
+          "operations": [{"operation": "/b:qa", "runs": 2, "seconds": 90}],
+          "cost": {"usd": None, "note": "not recorded in the traces found"},
+          "reads": {"most_read": [{"note": "T/Claim", "reads": 3}], "not_read_count": 9}}
 
 
 class Vault(unittest.TestCase):
@@ -77,14 +101,17 @@ class Vault(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def scripts(self, rows=(), scan=SCAN, metrics=METRICS, inbox=INBOX):
-        return {"oplog": fake(self.fakes, "oplog", list(rows)),
+    def scripts(self, rows=(), scan=SCAN, metrics=METRICS, inbox=INBOX, qrows=(),
+                digest=DIGEST):
+        return {"oplog": fake_oplog(self.fakes, list(rows), list(qrows)),
                 "lint_scan": fake(self.fakes, "lint_scan", scan),
                 "metrics": fake(self.fakes, "metrics", metrics),
-                "inbox_order": fake(self.fakes, "inbox_order", inbox)}
+                "inbox_order": fake(self.fakes, "inbox_order", inbox),
+                "session_digest": fake(self.fakes, "session_digest", digest)}
 
-    def gather(self, rows=(), scan=SCAN, metrics=METRICS, inbox=INBOX, scripts=None, **kw):
-        scripts = scripts or self.scripts(rows, scan, metrics, inbox)
+    def gather(self, rows=(), scan=SCAN, metrics=METRICS, inbox=INBOX, scripts=None,
+               qrows=(), digest=DIGEST, **kw):
+        scripts = scripts or self.scripts(rows, scan, metrics, inbox, qrows, digest)
         return rd.gather(self.root, TODAY, scripts=scripts, **kw)
 
 
@@ -248,7 +275,8 @@ class TestScripts(Vault):
               "---\ndate: 2026-11-26\ngaps: 1\n---\n")
         data = rd.gather(self.root, TODAY, scripts=gone)
         self.assertEqual(sorted(u["part"] for u in data["unavailable"]),
-                         ["contradictions", "inbox", "log", "metrics"])
+                         ["contradictions", "inbox", "log", "metrics", "questions",
+                          "sessions"])
         self.assertTrue(all("is missing" in u["reason"] for u in data["unavailable"]))
         self.assertIsNone(data["notes"])
         self.assertFalse(data["too_young"])
@@ -257,6 +285,8 @@ class TestScripts(Vault):
                                          "files_only": True})
         self.assertEqual(len(data["answers"]), 1)
         self.assertEqual(data["period"]["basis"], "default")
+        self.assertIsNone(data["questions"])
+        self.assertIsNone(data["sessions"])
 
     def test_failing_script_is_unavailable(self):
         scripts = self.scripts()
@@ -266,6 +296,80 @@ class TestScripts(Vault):
         self.assertEqual(entry["part"], "inbox")
         self.assertIn("exit 3", entry["reason"])
         self.assertIn("boom", entry["reason"])
+
+
+class TestUse(Vault):
+    """The question log, the session digest and the plan corrections (design D12)."""
+
+    def test_questions_summed_in_the_period(self):
+        qrows = [qa("2026-11-26 10:00", 3, 1, 1, 1),
+                 qa("2026-11-25 09:00", 1, 0, 0, 0),
+                 qa("2026-11-24 18:00", 0, 2, 0, 0),
+                 qa("2026-11-23 12:00", 2, 0, 1, 1),
+                 qa("2026-11-21 08:00", 4, 1, 0, 0),
+                 qa("2026-11-10 08:00", 9, 9, 9, 1)]       # before the period
+        data = self.gather(qrows=qrows)
+        self.assertEqual(data["questions"], {"questions": 5, "saved": 2, "with_gaps": 3,
+                                             "gaps": 4, "false_gaps": 2})
+        self.assertIn(["read", "--log", "questions"], calls(self.fakes, "oplog"))
+
+    def test_questions_after_the_last_review_row(self):
+        rows = [row("2026-11-24 10:00", "review", {"days": 7})]
+        qrows = [qa("2026-11-24 09:00", 1, 1, 0, 1),      # counted by that review
+                 qa("2026-11-24 10:30", 1, 0, 0, 0)]
+        self.assertEqual(self.gather(rows=rows, qrows=qrows)["questions"]["questions"], 1)
+
+    def test_no_question_log_gives_zero_rows(self):
+        data = self.gather()
+        self.assertEqual(data["questions"], {"questions": 0, "saved": 0, "with_gaps": 0,
+                                             "gaps": 0, "false_gaps": 0})
+        self.assertEqual(data["unavailable"], [])
+
+    def test_counts_come_from_the_question_log_not_the_answers(self):
+        # An answer and the answer that supersedes it after gap research: one question.
+        out = self.root / "content" / "_outputs" / "answers"
+        write(out / "2026-11-25_bread.md", "---\ntitle: Bread\ndate: 2026-11-25\ngaps: 1\n"
+                                           "false-gaps: 0\n---\n")
+        write(out / "2026-11-26_bread.md", "---\ntitle: Bread\ndate: 2026-11-26\ngaps: 0\n"
+                                           "supersedes: \"_outputs/answers/2026-11-25_bread.md\"\n"
+                                           "---\n")
+        write(out / "2026-11-26_cake.md", "---\ntitle: Cake\ndate: 2026-11-26\ngaps: 2\n"
+                                          "supersedes: 2026-10-01_cake\n---\n")
+        data = self.gather(qrows=[qa("2026-11-25 10:00", 2, 1, 0, 1)])
+        self.assertEqual(data["questions"]["questions"], 1)
+        self.assertEqual(data["questions"]["gaps"], 1)
+        self.assertEqual([a["path"].rsplit("/", 1)[-1] for a in data["answers"]],
+                         ["2026-11-26_cake.md", "2026-11-26_bread.md"])
+
+    def test_sessions_carry_the_digest_for_the_period(self):
+        data = self.gather()
+        self.assertEqual(data["sessions"], DIGEST)
+        self.assertEqual(calls(self.fakes, "session_digest"),
+                         [["--since", "2026-11-20", "--until", "2026-11-27"]])
+
+    def test_digest_without_traces_is_not_unavailable(self):
+        reason = {**DIGEST, "status": "no_base_folder", "reason": "No trace folder."}
+        data = self.gather(digest=reason)
+        self.assertEqual(data["sessions"]["reason"], "No trace folder.")
+        self.assertEqual(data["unavailable"], [])
+
+    def test_missing_or_failing_digest_is_unavailable(self):
+        for script in (self.fakes / "gone.py",
+                       fake(self.fakes, "broken_digest", {}, code=3)):
+            with self.subTest(script=script.name):
+                scripts = self.scripts()
+                scripts["session_digest"] = script
+                data = self.gather(scripts=scripts)
+                self.assertIsNone(data["sessions"])
+                self.assertEqual([u["part"] for u in data["unavailable"]], ["sessions"])
+                self.assertEqual(data["questions"]["questions"], 0)
+
+    def test_plan_corrections_summed(self):
+        rows = [row("2026-11-25 10:00", "ingest", {"sources": 1, "corrected": 1}),
+                row("2026-11-26 10:00", "ingest", {"sources": 2, "corrected": 2}),
+                row("2026-11-26 11:00", "ingest", {"sources": 1})]
+        counts = self.gather(rows=rows)["log"]["by_op"]["ingest"]["counts"]
+        self.assertEqual(counts, {"sources": 4, "corrected": 3})
 
 
 def git(cwd, *args, date=None):
@@ -395,9 +499,15 @@ class TestWithRealScripts(unittest.TestCase):
             subprocess.run(oplog + ["--op", "ingest", "--count", "sources=1",
                                     "--note", "T/Note 1", "--at", "2026-11-25T10:00"],
                            cwd=root, check=True, capture_output=True)
+            subprocess.run(oplog + ["--log", "questions", "--op", "qa", "--count", "notes=2",
+                                    "--count", "gaps=1", "--count", "false_gaps=0",
+                                    "--count", "saved=0", "--at", "2026-11-26T09:00"],
+                           cwd=root, check=True, capture_output=True)
+            # The digest reads an empty Claude Code folder, never the real traces.
+            env = {**os.environ, "CLAUDE_CONFIG_DIR": str(root / "no-claude")}
             r = subprocess.run([sys.executable, str(HERE / "review_data.py"),
                                 "--today", "2026-11-27"], cwd=root, capture_output=True,
-                               text=True, encoding="utf-8")
+                               text=True, encoding="utf-8", env=env)
             self.assertEqual(r.returncode, 0, r.stderr)
             data = json.loads(r.stdout)
             self.assertEqual(data["unavailable"], [])
@@ -410,6 +520,9 @@ class TestWithRealScripts(unittest.TestCase):
             self.assertEqual(data["metrics"]["snapshot"]["notes"], 12)
             self.assertIn("T/Note 11", data["metrics"]["lists"]["orphans"])
             self.assertTrue((content / "_outputs" / "metrics.md").is_file())
+            self.assertEqual(data["questions"], {"questions": 1, "saved": 0, "with_gaps": 1,
+                                                 "gaps": 1, "false_gaps": 0})
+            self.assertEqual(data["sessions"]["status"], "no_projects_dir")
 
 
 if __name__ == "__main__":
