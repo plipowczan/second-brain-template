@@ -392,16 +392,21 @@ def render_inputs_warning(plan: dict) -> str | None:
     lagging = [e for e in plan["rendered"] if e["status"] == "no-values"]
     if not lagging:
         return None
-    files = ", ".join(e["path"] + (" (its template changed since it was rendered: it lags "
-                                   "behind)" if e["template_changed"] else "") for e in lagging)
+    # The only staleness the plan can know without values; an unmarked file may be as old.
+    changed = (f" (its template changed after release {plan['to_version']})"
+               if plan["mode"] == "adopt" else " (its template changed since the stamp recorded it)")
+    files = ", ".join(e["path"] + (changed if e["template_changed"] else "") for e in lagging)
     flags = {k for e in lagging for k in e["flags"]}
     keys = ", ".join(k + (" (true or false)" if k in flags else "")
                      for k in sorted({k for e in lagging for k in e["missing"]}))
     text = (f"{kt.ONBOARD_VALUES} is missing, so these instruction files cannot be "
-            f"re-rendered: {files}. To refresh them, save values for {keys or 'the onboarding'} "
-            f"to {kt.ONBOARD_VALUES} in the base root and run this dry run again. Each file "
-            "is then a proposal: review it with --diff, and take it whole (copy the plan's "
-            "payload/render/<path> over it, commit, plan again) or merge it by hand.")
+            f"re-rendered: {files}. Without values the plan cannot compare a file with its "
+            "template, so a file not marked may be just as old. To refresh them, save values "
+            f"for {keys or 'the onboarding'} to {kt.ONBOARD_VALUES} in the base root and run "
+            "this dry run again. Each file is then re-rendered if the stamp proves it "
+            "untouched, and otherwise a proposal: review it with --diff, and take it whole "
+            "(copy the plan's payload/render/<path> over it, commit, plan again) or merge it "
+            "by hand.")
     if plan["mode"] == "adopt":
         text += (f" Saved before this adoption is applied, they also let it record a file "
                  f"that equals release {plan['to_version']}'s rendering as untouched, so later "
@@ -631,8 +636,12 @@ def stale_warnings(instance: Path, entries: list[dict], known: set[str], target:
             continue
         items = stale_references(f.read_bytes().decode("utf-8", "replace"), known, target)
         if items:
+            # An edit by hand would end the proof that the file is untouched.
+            untouched = (". The file is untouched: re-render it (\"rerender\" in the "
+                         "decisions) rather than edit it, which would make it yours for good"
+                         if e["status"] == "writable" else "")
             warnings.append(f"{e['path']} names what this release no longer ships: "
-                            + ", ".join(items))
+                            + ", ".join(items) + untouched)
     return warnings
 
 
@@ -775,7 +784,11 @@ def plan_adopt(instance: Path, source: sources.Source, *, base: str | None = Non
     payload.update(rpayload)
     plan["rendered"], plan["questions"] = entries, []
     plan["render_py"] = kt.content_hash(rpayload["render.py"]) if "render.py" in rpayload else None
-    plan["warnings"] += stale_warnings(instance, entries, owned_paths(index.files, man),
+    # Once shipped means up to R: the index also holds later states, and a path R does not
+    # ship yet was not removed.
+    in_history = {p for p, hashes in index.files.items()
+                  if any(older(s) for states in hashes.values() for s in states)}
+    plan["warnings"] += stale_warnings(instance, entries, owned_paths(in_history, man),
                                        shipped_paths(rtree.files, man), lambda e: True)
     plan["stamp"] = {
         "repository": man.repository,

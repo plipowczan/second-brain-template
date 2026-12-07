@@ -21,7 +21,7 @@ Subcommands:
           Deletes author-class files from a fresh clone (used by /b:onboard).
   fetch   [--source DIR|ZIP] [--to VERSION]
           Run with the base's own copy of this script. Resolves a source (downloading if
-          needed), unpacks archives to the temp directory, and prints its provenance
+          needed), unpacks an archive or a clone's tag to the temp directory, and prints its provenance
           (repository, version, tag, commit, where it came from, whether it matches the
           stamp's repository) and where that version's engine is, so the owner can agree
           before any code from it runs.
@@ -690,7 +690,10 @@ def cmd_commit(args) -> int:
     contents = read_for_commit(instance, paths)
     refuse_if_changed(expected, contents)
     repo, version = plan["repository"], plan["stamp"]["version"]
+    # A plan on the stamp's own version only refreshes it (design D4): not an upgrade.
     subject = (f"chore(template): adopt {repo} {version}" if plan["mode"] == "adopt"
+               else f"chore(template): refresh {repo} {version}"
+               if plan.get("from_version") == version
                else f"chore(template): upgrade to {repo} {version}")
     src = plan["source"]
     body = (f"Source: {src['kind']} {source_label(src)}"

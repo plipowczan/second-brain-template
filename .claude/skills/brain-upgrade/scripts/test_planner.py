@@ -261,7 +261,7 @@ class RenderedTest(PlannerCase):
         text = planner.summary(p)
         self.assertIn("Up to date", text)
         self.assertIn("WARNING: .kb-onboard.json is missing", text)
-        self.assertIn("AGENTS.md (its template changed since it was rendered: it lags behind)", text)
+        self.assertIn("AGENTS.md (its template changed since the stamp recorded it)", text)
 
     def test_missing_render_inputs_lists_the_values_and_the_route(self):
         (self.base / kt.ONBOARD_VALUES).unlink()
@@ -276,9 +276,13 @@ class RenderedTest(PlannerCase):
                           "CLAUDE.md": ("no-values", ["HAS_TEAM", "TEAM_NAME"]),
                           kt.WRITING_STYLE: ("no-values", ["PRIMARY_LANGUAGE"])})
         warning = next(w for w in p["warnings"] if w.startswith(".kb-onboard.json is missing"))
-        self.assertIn("AGENTS.md (its template changed since it was rendered: it lags behind)", warning)
+        self.assertIn("AGENTS.md (its template changed since the stamp recorded it)", warning)
         self.assertIn(kt.WRITING_STYLE, warning)
         self.assertNotIn(f"{kt.WRITING_STYLE} (its template", warning)  # template unchanged
+        # Without values nothing shows that an unmarked file is current (design D3).
+        self.assertIn("a file not marked may be just as old", warning)
+        self.assertIn("re-rendered if the stamp proves it untouched, and otherwise a "
+                      "proposal", warning)
         self.assertEqual(e["CLAUDE.md"]["flags"], ["HAS_TEAM"])
         self.assertIn("save values for HAS_TEAM (true or false), KB_NAME, KB_OWNER, "
                       "PRIMARY_LANGUAGE, TEAM_NAME to .kb-onboard.json", warning)
@@ -372,7 +376,8 @@ class StaleReferenceTest(PlannerCase):
              ".claude/skills/brain-demo/scripts/tool.py": "print('tool v1')\n"}
     TEXT = ("# Test KB\n\nRun `/demo` (or /b:demo later), then "
             "`python .claude/skills/demo/scripts/tool.py`.\nHooks: .claude/hooks/hook.py. "
-            "Mine: .claude/skills/mine/SKILL.md and /mine. See https://example.com/a/b.\n")
+            "Mine: .claude/skills/mine/SKILL.md and /mine. See https://example.com/demo "
+            "and .claude/skills/demo/SKILL.md.\n")
 
     def setUp(self):
         self.tmp = fx.TempDir()
@@ -387,7 +392,8 @@ class StaleReferenceTest(PlannerCase):
         p = self.plan("0.3.0", changes={**self.OLD, **self.MOVED})
         self.assertEqual(self.stale(p), [
             "AGENTS.md names what this release no longer ships: /demo (now /b:demo), "
-            ".claude/skills/demo/scripts/tool.py (now .claude/skills/brain-demo/scripts/tool.py)"])
+            ".claude/skills/demo/scripts/tool.py (now .claude/skills/brain-demo/scripts/tool.py), "
+            ".claude/skills/demo/SKILL.md (now .claude/skills/brain-demo/SKILL.md)"])
         self.assertIn("WARNING: AGENTS.md names what this release no longer ships",
                       planner.summary(p))
 
@@ -415,6 +421,22 @@ class StaleReferenceTest(PlannerCase):
         e = {x["path"]: x for x in p["rendered"]}["AGENTS.md"]
         self.assertEqual((e["requested"], e["writable"]), (True, True))
         self.assertEqual(self.stale(p), [])
+
+    def test_an_untouched_file_the_plan_leaves_points_to_its_re_render(self):
+        # Writable but not requested: an edit by hand would make the file the owner's for
+        # good, while its re-render replaces the old names.
+        old_tpl = {**self.OLD, "CLAUDE.template.md": "@AGENTS.md\n\nRun /demo.\n"}
+        self.tmp.cleanup()
+        self.tmp = fx.TempDir()
+        self.base = make_instance(self.tmp.path / "kb", files=fx.template("0.2.0", old_tpl))
+        p = self.plan("0.3.0", changes={**self.MOVED,
+                                        "CLAUDE.template.md": "@AGENTS.md\n\nRun /b:demo.\n"})
+        e = {x["path"]: x for x in p["rendered"]}["CLAUDE.md"]
+        self.assertEqual((e["requested"], e["writable"]), (False, True))
+        self.assertEqual(self.stale(p), [
+            "CLAUDE.md names what this release no longer ships: /demo (now /b:demo). The "
+            "file is untouched: re-render it (\"rerender\" in the decisions) rather than "
+            "edit it, which would make it yours for good"])
 
 
 class SeededAndAuthorTest(PlannerCase):

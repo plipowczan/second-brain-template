@@ -184,6 +184,16 @@ class AdoptTest(AdoptCase):
                          ("0.2.0", kt.content_hash(proposal)))
         self.assertIn(kt.ONBOARD_VALUES, fx.git(base, "ls-files").splitlines())
 
+    def test_adoption_does_not_name_a_path_newer_than_its_release(self):
+        # The history index also holds states after R: a path R does not ship yet was
+        # not removed (design D5).
+        agents = "# My KB\n\nIngest with .claude/skills/brain-ingest/SKILL.md.\n"
+        base = self.instance(P0, rendered=False, edits={"AGENTS.md": agents})
+        code, out, err, plan = self.plan(base, None, "--adopt")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(plan["to_version"], "0.1.0")
+        self.assertNotIn("no longer ships", out)
+
     def test_adopt_with_a_stamp_is_refused(self):
         base = self.instance(P1)
         code, out, err, plan = self.plan(base, None, "--adopt")

@@ -14,14 +14,18 @@ make every decision that can be computed; you drive the order and talk to the ow
 - **Consent before code runs.** The engine of a downloaded or named source is code from
   that source. Show the owner where it comes from and get an explicit yes before running
   it (Phase 1, step 5). No yes, nothing runs.
-- **Dry run first.** Nothing in the base changes until the owner approves a plan.
+- **Dry run first.** Nothing in the base changes until the owner approves a plan. One
+  exception: a base without `.kb-onboard.json` gets the values the owner confirms one by
+  one (Phase 4), so that the dry run can render. The file stays when the owner rejects the
+  plan, and without git `undo` does not remove it.
 - **Run the engine of the version being installed**, not this base's copy: the new
   version knows its own layout. The engine is `<source>/.claude/skills/brain-upgrade/scripts/upgrade.py`.
 - **Notes are never touched.** Nothing under `content/` is written, except
   `content/WRITING_STYLE.md` when the owner asks for its re-render.
 - **The base's own files stay its own.** No plan writes a seeded file (`content/`,
-  `README.md`, `schema.yml`). The one write outside a plan is the declaration of note
-  types in Phase 7, on the owner's yes and in a commit of its own.
+  `README.md`, `schema.yml`). Besides `.kb-onboard.json`, the writes outside a plan are
+  in Phase 7: the declaration of note types and the replacement of names the release no
+  longer ships, each on the owner's yes and in a commit of its own.
 - **One commit per cycle.** An adoption and the upgrade after it are two commits.
 - **One review table per cycle**, the same approve-or-edit form as `/b:import`. Ask
   per file only for merges.
@@ -52,7 +56,8 @@ it reports where the source comes from before any code from the source runs.
 3. `fetch` stops when there is no network. Say so, and ask for a release `.zip` or a
    local clone. Nothing has changed.
 
-   Note the folders it lists in `temp_folders` (the download, the unpacked release), or
+   Note the folders it lists in `temp_folders` (the download, the unpacked release or
+   clone tag), or
    in its `Temporary folder` lines when it stops: Phase 8 deletes them.
 4. If `engine_exists` is false, the source is older than `0.2.0` and cannot upgrade a
    base. Stop. Otherwise `ENGINE=<engine>` from the JSON.
@@ -126,7 +131,8 @@ Show the owner, in one message:
    entries first, each with its "Existing bases" note.
 2. Any warnings (not a release, untracked `.kb-onboard.json` and an ignore rule that
    still hides it, uncommitted files, a missing `.kb-onboard.json`, instruction files
-   that name what the release no longer ships).
+   that name what the release no longer ships). For such a file that the warning calls
+   untouched, offer its re-render: on a yes it goes in the decisions' `"rerender"`.
 3. One table of the actions: path, action, default (`[x]`/`[ ]`), note. Group them by
    action. Up-to-date files are a count, not rows.
 4. The decisions that need an answer, with defaults:
@@ -149,11 +155,13 @@ Show the owner, in one message:
      `payload/render/<path>` over the file, commit it, and plan again. The file is then
      current, `apply` records it, and later upgrades re-render it by default;
    - **QUESTION** lines: a value for each new placeholder;
-   - **`.kb-onboard.json` is missing** (a base from before `0.2.0`): the instruction
-     files the warning names cannot be re-rendered, and the ones whose template changed
+   - **`.kb-onboard.json` is missing** (the oldest bases, onboarded before the file
+     existed, or a clone of a base that kept it out of git): the instruction files the
+     warning names cannot be re-rendered, and the ones whose template changed
      lag behind. Propose a value for each key it lists from the base's current
      `CLAUDE.md`, `AGENTS.md` and `content/WRITING_STYLE.md` (name, owner, language,
-     topics); a key marked `(true or false)` turns a block of the template on or off. The
+     topics); a key marked `(true or false)` turns a block of the template on or off:
+     write it as JSON `true` or `false`, never as a string, which always turns it on. The
      source's `brain-onboard` skill holds the question behind each key. The owner
      confirms or corrects every value. Write the confirmed values as JSON to
      `.kb-onboard.json` in the base root and run the dry run again with `--diff` for the
@@ -227,7 +235,9 @@ Then:
 - when the plan warned that an instruction file names what the release no longer ships,
   offer to replace each item it lists with the new name it gives, item by item and only
   on the owner's yes, in a commit of its own (`docs: update renamed paths in AGENTS.md`).
-  An item without a new name is for the owner to fix or keep;
+  An item without a new name is for the owner to fix or keep. A file the warning called
+  untouched is not edited by hand, even if the owner declined its re-render in Phase 4:
+  an edit makes it the base's own, and later upgrades only propose its template;
 - run what the entries ask for, typically `/b:reindex`;
 - when the plan warned that a rule ignores `.kb-onboard.json`, run
   `git check-ignore -v --no-index -- .kb-onboard.json`. If it still names a line of the
@@ -321,7 +331,10 @@ engine directly against the base:
    Phase 2 (`--adopt`). A release you downloaded takes the default lines of Phase 3 with
    `VERSION=<the version from step 2>`: the zip only supplied the engine. A zip or clone
    the owner gave you, for example offline, takes `SOURCE=<zip or clone>`, and their yes
-   from step 2 is the `--allow-repository <repository>` of Phase 3.
+   from step 2 is the `--allow-repository <repository>` of Phase 3. A clone also takes
+   `VERSION=X.Y.Z`, the tag of step 2, and keeps `--to VERSION` in Phase 3 whatever the
+   unpacked copy of this file says, so the plan reads the tag; the zip of the tag only
+   supplied the engine. Delete that zip and the unpacked copy in Phase 8.
 4. When the nearest release R is `0.2.0` or newer, the adoption commit brings this skill
    into the base, and later upgrades start at Phase 1. With an older R it does not: the
    skill arrives with the upgrade commit, so run that cycle straight after the adoption,

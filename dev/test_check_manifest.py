@@ -13,6 +13,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SCRIPT = HERE / "check_manifest.py"
+sys.path.insert(0, str(ROOT / ".claude" / "skills" / "brain-upgrade" / "scripts"))
+
+import planner  # noqa: E402
 
 
 def git(cwd, *args):
@@ -108,19 +111,19 @@ class CheckManifestTest(unittest.TestCase):
                    "(run `graft build`).\n/graft/\n")
 
     def ignored_by(self, path):
-        """The file whose rule makes git ignore `path` in the copy, or None."""
-        r = subprocess.run(["git", "-C", str(self.repo), "check-ignore", "-v", "--no-index",
-                            "--", path], capture_output=True, text=True)
-        if r.returncode != 0:
-            return None
-        source, _, rest = r.stdout.partition(":")
-        return None if rest.split(":", 1)[1].startswith("!") else source
+        """The file whose rule makes git ignore `path` in the copy, or None: the reading
+        the check itself uses."""
+        rule = planner.ignore_rule(self.repo, path)
+        return rule["file"] if rule else None
 
     def test_graft_folder_is_ignored_by_the_template_gitignore(self):
         self.assertEqual(self.ignored_by("graft/INDEX.md"), ".gitignore")
 
     def test_gitignore_ends_with_graft_own_lines(self):
         # A base whose .gitignore graft already extended then equals the template's file.
+        # A release that changes .gitignore elsewhere: keep these lines last, and say in
+        # its CHANGELOG entry that `overwrite` is safe for a base whose only local
+        # difference is graft's lines (they are in the new file).
         text = (self.repo / ".gitignore").read_bytes().decode("utf-8").replace("\r\n", "\n")
         self.assertTrue(text.endswith(self.GRAFT_LINES), text[-200:])
 

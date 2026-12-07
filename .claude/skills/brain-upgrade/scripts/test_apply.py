@@ -256,6 +256,9 @@ class RerenderTest(ApplyCase):
                          kt.content_hash((self.base / "AGENTS.md").read_bytes()))
         code, out, err = self.commit()
         self.assertEqual(code, 0, err)
+        # Same version, so the commit does not call it an upgrade.
+        self.assertEqual(fx.git(self.base, "log", "-1", "--format=%s").strip(),
+                         f"chore(template): refresh {fx.REPO} 0.2.0")
 
     def test_values_saved_on_the_sources_version_show_the_proposal_and_get_committed(self):
         # The merge-by-hand branch on a base already on the source's version: nothing gets
