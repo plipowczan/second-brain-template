@@ -148,3 +148,21 @@ Each skill ran by `claude -p` in a copy of its own, and each reply was a `--cont
 - Ingest in batch mode (no `corrected` key) and an ingest started by gap research
   (`corrected=0`) were not run as skills. Their log rows were checked by reading the
   skill and by `oplog.py`, which accepts any `name=N` key.
+
+## Round 1 — 2026-12-07 — reviewed 4f7cfac
+
+Codex reviewed the diff of the pull request against `origin/main` (`d291063`). The
+repository has no `REVIEW.md`, so the review ran without a policy.
+
+| id | sev | where | finding | outcome |
+|---|---|---|---|---|
+| R1-1 | P2 | .claude/skills/brain-lint/scripts/note_types.py:418-420 | `init` builds and writes a declaration with no types when `schema.yml` lists none, `.kb-onboard.json` has no `NOTE_TYPES` and no note uses a built-in type; every new note's type is then unknown | fixed in dd1133c |
+
+Test changes:
+- `.claude/skills/brain-lint/scripts/test_note_types.py` — R1-1: a new test that `init` and `init --write` refuse such a base and write nothing; no existing assertion changed
+
+Checks (Python 3.11.9, Windows):
+- `tests/run_tests.py`: ALL PASS.
+- `tests/run_skill_tests.py`: ALL PASS, 2 skipped.
+- `dev/build_codex_files.py --check` and `dev/check_manifest.py`: ok.
+- `openspec validate add-type-homes --strict`: valid.
