@@ -250,7 +250,9 @@ Phase 7 has today. The `template-manifest` delta names it.
 
 - **Types:** every type the base accepts today. With a format-1 `schema.yml`: its keys
   and `NOTE_TYPES`. Without `schema.yml`: `NOTE_TYPES` and the built-in types at least one
-  note uses. A type that is `bad_type` today stays undeclared.
+  note uses. A type that is `bad_type` today stays undeclared. When this gives no type
+  at all, `init` refuses and writes nothing. A declaration without types would make
+  every new note's type unknown, and the fallback keeps the built-in list.
 - **Required fields:** from the format-1 `schema.yml`; none for a type it does not list.
   Without `schema.yml` none at all: that owner switched enforcement off, and `init` keeps
   it off and says so.

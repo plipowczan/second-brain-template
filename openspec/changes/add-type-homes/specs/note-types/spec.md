@@ -140,6 +140,10 @@ folder exempt). Every note the hook passed before SHALL pass after.
 - **WHEN** a base without `schema.yml` accepts the declaration
 - **THEN** no type gets required fields, and no commit the hook passed before is blocked after
 
+#### Scenario: Nothing to declare
+- **WHEN** a base has no types in `schema.yml`, no `NOTE_TYPES` and no note of a built-in type
+- **THEN** `init` writes nothing and says there is no type to declare, and lint keeps the built-in list
+
 ### Requirement: Import proposes folders from the declaration
 
 In its folder-mapping prompt, brain-import SHALL propose for an incoming note the closest

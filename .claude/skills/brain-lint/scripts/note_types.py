@@ -418,6 +418,13 @@ def build(base="."):
         names = onboard | {t for t in lint_scan.DEFAULT_TYPES if used.get(t)}
         required = {t: [] for t in sorted(names, key=_order)}
     declared = list(required)
+    if not declared:
+        # A declaration without types makes every type unknown, so the hook would block
+        # the base's next note; the fallback keeps the built-in list instead.
+        raise InitRefused("no type to declare: schema.yml lists none, .kb-onboard.json has "
+                          "no NOTE_TYPES and no note uses a built-in type. Nothing was "
+                          "written; lint keeps the built-in list. To declare types, write "
+                          "schema.yml by hand in the shape of the template's.")
 
     # Where each declared type's notes are now, by folder below the topic.
     counts, spellings = Counter(), {}

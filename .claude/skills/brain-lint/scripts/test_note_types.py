@@ -410,6 +410,24 @@ class InitCommandTest(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("already holds a declaration", err)
 
+    def test_refuses_when_no_type_can_be_declared(self):
+        """No format-1 types, no NOTE_TYPES and no note of a built-in type: a declaration
+        would list no type, which every new note then fails, so init writes nothing."""
+        cases = {"no schema, no notes": {},
+                 "no schema, an unknown type only": {"content/T/A.md": note("mystery")},
+                 "format 1 without types": {"schema.yml": "types:\n"}}
+        for name, files in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as d:
+                make_base(d, files)
+                before = Path(d, "schema.yml").read_bytes() if "schema.yml" in files else None
+                for args in (["init"], ["init", "--write"]):
+                    code, out, err = run(SCRIPT, args, d)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn("no type to declare", err)
+                after = Path(d, "schema.yml")
+                self.assertEqual(after.read_bytes() if after.exists() else None, before)
+                self.assertFalse(Path(d, ".kb-upgrade-backup").exists())
+
     def test_git_base_gets_no_backup(self):
         with tempfile.TemporaryDirectory() as d:
             make_base(d, {"schema.yml": V1_SCHEMA, "content/T/A.md": note("tool")})

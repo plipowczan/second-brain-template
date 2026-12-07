@@ -231,7 +231,7 @@ Then:
   `schema.yml` alone (`chore: declare note types`); without git, name the backup copy it
   printed. On a no, nothing changes: lint keeps the types and fields it had and checks no
   place, and the owner can run the same command later. When `init` refuses (PyYAML
-  missing), pass on its message and do not retry.
+  missing, or no type to declare), pass on its message and do not retry.
 
 ## Phase 8 — Clean up the temporary folders
 
