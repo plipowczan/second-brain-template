@@ -48,13 +48,19 @@ empty or unreadable file SHALL NOT count towards N and SHALL be named in every r
 
 ### Requirement: Batch mode keeps its meaning
 
-`--batch` alone SHALL take the whole inbox, as before. `--backlog` together with
+`--batch` alone SHALL take the whole inbox, as before, except a source whose frontmatter
+has `origin: agent-research`: batch mode SHALL leave it in the inbox and SHALL name it in
+the report with the command that ingests it with the plan. `--backlog` together with
 `--batch` SHALL take N sources per run without the plan question. Which arguments
 `/b:ingest` accepts is defined once, in the `ingest-plan` capability.
 
 #### Scenario: Script with --batch
 - **WHEN** a script runs `/b:ingest --batch` on an inbox of 37 sources
 - **THEN** all 37 are ingested in that run
+
+#### Scenario: Research source in a batch run
+- **WHEN** a script runs `/b:ingest --batch` on an inbox of 37 sources, one of which has `origin: agent-research`
+- **THEN** 36 are ingested, the research source is still in the inbox, and the report names it
 
 ### Requirement: A large interactive inbox is taken in batches
 
@@ -76,3 +82,14 @@ the report. Batch mode SHALL move nothing and SHALL report duplicates and unusab
 #### Scenario: Duplicate of an archived source
 - **WHEN** an inbox file has the same content as a file already in `_raw/processed/`
 - **THEN** the plan proposes to skip it, and after the owner's OK it moves to `_raw/skipped/` and no note is written from it
+
+### Requirement: Named inbox files limit the run
+
+When `/b:ingest` is given paths of inbox files, the run SHALL take only those sources and
+the attachments they reference, and SHALL leave every other inbox file where it is. The
+rules for N and for an inbox of more than 10 sources SHALL apply to the named files as if
+they were the whole inbox.
+
+#### Scenario: Two named files in a full inbox
+- **WHEN** the inbox holds 30 sources and the user runs `/b:ingest` with the paths of two of them
+- **THEN** the plan covers those two, and after writing the other 28 are still in the inbox
