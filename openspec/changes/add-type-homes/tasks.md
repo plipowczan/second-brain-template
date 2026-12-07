@@ -26,6 +26,9 @@ figures of the proposal, no type, folder, note or path from any real base.
 Group A (sections 1 to 6) can be implemented as soon as the design is accepted. Group B
 (section 7) waits until PL-996 (`add-gap-research`) is merged; then rebase onto the new
 `origin/main` first. PL-996 was merged on 2026-12-07 as `c251d38`; the branch is rebased onto it.
+After PR #36 and #37 (`add-question-log`, whose `/b:review` already names `corrected` in
+ingest rows) it is rebased again, onto `d291063`; only `CHANGELOG.md` conflicted, and this
+change's entries come first in each section.
 
 ## 1. The declaration and its reader (D2–D5)
 
