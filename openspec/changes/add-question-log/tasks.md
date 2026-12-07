@@ -1,0 +1,62 @@
+# Tasks
+
+Design waiting for Paweł's review (proposed 2026-12-07). Nothing below starts before he
+accepts `design.md`. That holds in particular for D1 (own file), D2 (counts only),
+D3 (`--no-save` still writes the row), D4 (fixed line for a caller that cannot write),
+D7 (traces matched by working directory, earlier paths only with `--path`), D8 (cost
+only where recorded), D10 (Codex out) and D12 (new "Use" section).
+
+Order (D13): group 1 can start after the acceptance. Groups 2 to 4 start only after
+PL-996's PR is merged and this branch is rebased on `origin/main`. Rebase again if
+PL-997 lands first. Never edit files on another change's branch or in its worktree.
+Commit by path, never `git add -A`. The public-repo rule applies to every file, commit
+and the PR: aggregate numbers only. No question text, note titles, paths or folder names
+from any real base, and no figures from real traces.
+
+## 1. Session digest (D6–D11)
+
+- [ ] 1.1 Tests first in `brain-review/scripts/test_session_digest.py`, on traces the tests write in a temporary folder (never real ones). Base root, a path inside it and a `git worktree list` worktree are counted. A folder whose name collides but whose `cwd` differs is not counted. A folder whose `cwd` ends in the base's folder name is named and not counted, and is counted with `--path`. `CLAUDE_CONFIG_DIR` and `--projects-dir` move the folder. Three lines repeating one `message.id` count its usage once. A subagent file counts toward its turn. A turn goes to its `<command-name>`, else to its first `Skill` call, else to "other". Interactive and headless are split by `entrypoint`. Cost is reported only from recorded totals, else "not recorded". `Read` calls on notes, by lint's definition, give most read and not read, never "never read". Unknown and broken lines are skipped and counted. No folder, no base folder and no records in the period each exit 0 with their reason. Traces that start after the period begins trigger the `cleanupPeriodDays` line. An existing Codex session folder gives "not read" and is not opened. Output never contains a prompt, an answer or a tool output planted in the fixtures. No file is written.
+- [ ] 1.2 `brain-review/scripts/session_digest.py`: standard library only, Python 3.11 compatible, no network. Arguments `--since`/`--until`/`--days`, `--path` (repeatable), `--projects-dir`, `--root`, `--format json|table`. Files last modified before the period are skipped unread. `python -m unittest` from `.claude/skills/brain-review/scripts/` passes.
+- [ ] 1.3 Check the parser on real traces of the demo base (`second-brain-demo-recipes`) and of this repository. Record only which record types and fields were found and any the tests lacked; add fixtures for those. Write no figures anywhere.
+- [ ] 1.4 `ENVIRONMENTS.md`: a short section on where Claude Code keeps traces, the 30-day default, `cleanupPeriodDays` and Desktop sessions, how to run the digest, and that Codex sessions are not read. Add one paragraph on OpenTelemetry as an advanced option, with D11's privacy facts and the note that a repository's `.claude/settings.json` cannot switch it on. Sources are linked. The rest of the file is unchanged.
+
+## 2. Question log in `oplog.py` (D1, D2) — after PL-996 is merged
+
+- [ ] 2.1 Tests first in `brain-reindex/scripts/test_oplog.py`. `append --log questions --op qa` with the four counts creates `content/_outputs/questions.md` with its header, then only appends. It refuses `--note`, an unknown key, a missing key and `saved` other than 0 or 1, and appends nothing. Keys are written in the fixed order. `read --log questions` returns only question rows, sorted, with `--since`/`--until`. `--log` absent or `operations` behaves exactly as before. The existing tests still pass.
+- [ ] 2.2 `oplog.py`: `--log operations|questions` on `append` and `read`, with the question header and the key rules. The docstring is updated. `python -m unittest` from `.claude/skills/brain-reindex/scripts/` passes.
+- [ ] 2.3 `.gitattributes`: `content/_outputs/questions.md merge=union` next to `log.md`, with the comment extended. `test_log_merge.py` covers the new file the way it covers `log.md`.
+
+## 3. `brain-qa` logs every question (D3–D5)
+
+- [ ] 3.1 `brain-qa/SKILL.md`: one new step after the save decision and the save, before the follow-up offers. It runs on every path, with the `oplog.py` command and the counts as D2 defines them. When the script cannot run, the output ends with the `question-log:` line of D4. Measured steps 1 to 7 keep their wording. In PL-996's numbering the step goes between step 10 (save) and step 11 (offers), and `false_gaps` is step 8's count.
+- [ ] 3.2 Step 8 and the `/b:qa` command text: `--no-save` writes no answer file but the question row. The description reads "answers without saving the answer", stays within 500 characters and keeps the shape PL-996 gave it.
+- [ ] 3.3 `ENVIRONMENTS.md`: the paragraph for callers with read-only tools. They get the `question-log:` line and append it with `oplog.py --root <base> append --log questions --op qa …`.
+
+## 4. `/b:review` shows the numbers (D12)
+
+- [ ] 4.1 Tests first in `brain-review/scripts/test_review_data.py`. `questions` sums the period's question rows (questions, saved, with gaps, gaps, false gaps). A missing `questions.md` gives zero rows, not an error. `sessions` carries the digest's JSON for the period. A missing or failing digest is listed in `unavailable`. `corrected` in ingest rows is summed by `log.by_op`. The existing cases still pass.
+- [ ] 4.2 `review_data.py`: read `oplog.py read --log questions`, run `session_digest.py` for the period, and add both to the JSON and the docstring.
+- [ ] 4.3 `brain-review/SKILL.md`. The questions section opens with the counts line. What came in names `corrected` as plan corrections. A new "Use" section goes between Metrics and Three moves (window, sessions, per-operation runs/tokens/time/cost, five most read, the not-read count with at most five names), with no conclusions. The three moves are unchanged. The fixed report shape, the closing message and the description gain "use and cost", within 500 characters.
+
+## 5. Changelog, generated files, full suite
+
+- [ ] 5.1 `CHANGELOG.md` under `[Unreleased]`, newest first in each section. `Added`: the question log, the session digest, the "Use" section of `/b:review`. `Changed`: `--no-save` and one-line lookups now append the question row, and a read-only caller gets the `question-log:` line. Each says an existing base gets it with `/b:upgrade` and needs nothing else.
+- [ ] 5.2 `python dev/build_codex_files.py`, then `python dev/build_codex_files.py --check` passes. Only the `brain-qa` and `brain-review` stubs change.
+- [ ] 5.3 `python tests/run_tests.py` ends with `ALL PASS`, `python tests/run_skill_tests.py` passes, and `python dev/check_manifest.py` passes (the new script falls under `.claude/**`, owned).
+
+## 6. Trial on a demo base
+
+- [ ] 6.1 On a copy of `second-brain-demo-recipes` (fictional notes), outside Claude Code's temporary folder, with this branch's files, ask four questions: one saved, one one-line lookup, one `--no-save`, one with a gap. Expect four `qa` rows with the right `saved` and gap counts, and nothing else in them. Then one `claude -p` question with read-only tools: it ends with the `question-log:` line, and appending it gives a fifth row.
+- [ ] 6.2 Same copy: `session_digest.py --days 1` shows those sessions (interactive and headless), their operations, tokens and time, the notes read, and the coverage window. A run with `--projects-dir` pointing to an empty folder gives its reason and exits 0.
+- [ ] 6.3 Same copy: `/b:review` shows the question counts and the "Use" section, and its three moves follow the usual priority.
+- [ ] 6.4 Record the results (counts and outcomes only, no note text and no trace figures) in `review.md` of this change, in the PR description and in the report under PL-998.
+
+## 7. Pull request
+
+- [ ] 7.1 Push and PR to `main` after Paweł says so, with the trial results; Paweł merges
+
+## Workflow follow-up
+
+- After the merge: archive the change with `openspec archive add-question-log`, in its own PR, as earlier changes were.
+- Possible follow-up: a Codex session reader behind the same digest output (D10).
+- The release that ships it is a separate step.
