@@ -81,14 +81,64 @@ the merged ingest skill and one fictional source in the inbox:
   version being installed and runs what the changelog entries ask for, so the hand-over
   of `schema.yml` and the `init` step of the entry reach a base upgraded from any of them.
 
+**Skill level, at `414b9c2`.** The source was a clone of the branch at `414b9c2` with
+only the version in `.kb-manifest.json` raised to `0.6.0`, tagged `v0.6.0` in that clone.
+Each skill ran by `claude -p` in a copy of its own, and each reply was a `--continue` turn.
+
+- **9.1** `/b:onboard` on a fresh copy of that clone, 8 turns, one question per turn. The
+  type question showed the declaration as one table: type, template → folder, required
+  fields. The answers dropped two built-in types, cleared the folder of a third, and
+  added an own type with no template, kept in the topic folder. Result:
+  - `schema.yml` kept `format: 2` and its header;
+  - the own type got `required: [title, date, type]` and `folders: ["."]`;
+  - the two templates that no declared type names were deleted;
+  - `show` reported no problem, and `NOTE_TYPES` was written nowhere;
+  - the handoff named `schema.yml`;
+  - lint found 2 notes and no finding, and everything went into one commit.
+- **9.5** `/b:upgrade` of a copy at `0.5.1`. Its `schema.yml` had an own type with five
+  required fields, and 3 notes sat in subfolders. The copy's own `0.5.1` skill ran the
+  upgrade, as it would on a real first upgrade to this release.
+  - It asked for consent to use a local source before running anything.
+  - The dry run had 32 rows, and `schema.yml` was not among them. It was approved with one
+    file kept.
+  - After the upgrade commit, `schema.yml` was byte for byte the same.
+  - The `0.5.1` skill then ran `note_types.py init` because the `CHANGELOG.md` entry asks
+    for it. It showed the declaration built from the base (the own type with its five
+    fields, its template, and the folders that hold its notes), the one note lint would
+    warn about, and the comments the file would lose. Then it asked.
+  - On yes it wrote `schema.yml` and committed it alone (`chore: declare note types`).
+  - The notes in `missing_frontmatter`, `schema_violation` and `bad_type` were the same
+    before and after (0 each), and `show` reported no problem.
+  - The first lint had 1 `outside_type_folder` warning: the outlier.
+- **9.6** `/b:upgrade` of a copy without a stamp, run by this branch's skill with the clone
+  as source. The copy's `schema.yml` was the `0.5.1` file plus an own type. It had 5 notes
+  of that type: 2 in the topic folder, 2 in a subfolder, and 1 in a subfolder of another
+  topic.
+  - It asked for consent first.
+  - The adoption dry run matched `0.6.0` and wrote only the stamp. It listed `schema.yml`
+    as the base's own, and the adoption commit left it byte for byte the same.
+  - The upgrade dry run found nothing newer, so the adoption commit was the run's last.
+    The offer came right after it.
+  - The offer showed the declaration (the own type with the topic folder and the
+    subfolder, `knowledge-note` with both templates), the one note lint would warn
+    about, and that the old comments would give way to the header.
+  - On yes, `schema.yml` was committed alone.
+  - `show` reported no problem. Lint before the run found 7 notes and no finding; after
+    it, the only finding was 1 `outside_type_folder` warning (the outlier).
+- Seen in 9.6, as D5 decides: the how-to template of `knowledge-note` got the type's folder
+  with the most notes (`KNOWLEDGE/INFO`). The base had no note in that template's default
+  folder (`KNOWLEDGE/HOWTO`), so the folder did not count.
+- Seen in 9.1, outside this change: the rendered `AGENTS.md` still describes `tool` notes,
+  and `/b:watch` still re-checks only `type: tool` notes, even in a base that dropped the
+  type. Not fixed here.
+
 **Not run:**
 
-- 9.1 at skill level: `/b:onboard` (an interview) was not run; the onboarding text was
-  checked by reading only.
-- 9.5 and 9.6 at skill level: the Phase 7 offer of `/b:upgrade` (shown after the last
-  commit, asked once, its wording) was not run by a skill; `init` and `init --write` were
-  run by hand where the skill would run them. Found while checking this: the upgrade
-  *to* this release runs the base's own `0.5.1` skill, which has no offer, so for that
-  first upgrade the `CHANGELOG.md` entry asks for `init` (the `0.5.1` skill runs what the
-  entries ask for); the skill's own offer starts with the upgrade after it. Fixed in the
-  entry, `design.md` (Migration Plan) and the `note-types` spec.
+- `/b:import` as a skill. Its folder prompt was checked by reading only.
+- `init --write` in a base without git (the backup copy) and `init` without PyYAML (the
+  refusal) were not run by a skill. Unit tests of `note_types.py` cover both.
+- Upgrades from releases before `0.5.1` were checked by reading their skills, not run
+  (see above).
+- Ingest in batch mode (no `corrected` key) and an ingest started by gap research
+  (`corrected=0`) were not run as skills. Their log rows were checked by reading the
+  skill and by `oplog.py`, which accepts any `name=N` key.
