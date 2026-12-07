@@ -69,16 +69,21 @@ contain.
 - **WHEN** the answer drew on a note that names a client, and the gap is about a public standard
 - **THEN** the query asks about the standard and does not name the client
 
-### Requirement: Queries pass the private-terms check
+### Requirement: Queries pass the privacy sweep
 
-Before any agent starts, every chosen query SHALL be checked against the Always-cut terms
-of `content/_privacy.md` and `content/_privacy.local.md` with the export privacy sweep. A
-query that matches SHALL NOT be sent: the owner SHALL be told which gap matched, with the
-term masked, and asked for another query or none.
+Before any agent starts, every chosen query SHALL be checked with the export privacy
+sweep, which reads the Always-cut terms of `content/_privacy.md` and
+`content/_privacy.local.md` and its hard patterns. A query with any hit SHALL NOT be sent:
+the owner SHALL be told which gap was blocked and why, with an Always-cut term masked, and
+asked for another query or none.
 
 #### Scenario: Query with an Always-cut term
 - **WHEN** `content/_privacy.local.md` lists "Acme Labs" as Always cut and a chosen query contains "acme-labs"
 - **THEN** no agent receives that query, and the owner is asked to rephrase it with the term shown as `[private]`
+
+#### Scenario: Query with an email address
+- **WHEN** a chosen query contains an email address
+- **THEN** no agent receives that query, and the owner is told it holds an email address
 
 ### Requirement: One agent per chosen gap returns sources, not files
 

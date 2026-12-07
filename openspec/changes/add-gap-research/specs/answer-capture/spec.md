@@ -32,6 +32,10 @@ sources waiting in the inbox, with path, date and answer.
 - **WHEN** an answer with `gaps: 2` is named in another answer's `supersedes:`, and that answer has `gaps: 1`
 - **THEN** the gaps script lists only the newer answer, with the count 1
 
+#### Scenario: Every gap closed
+- **WHEN** an answer with `gaps: 2` is named in the `supersedes:` of an answer with `gaps: 0`
+- **THEN** the gaps script lists neither answer
+
 #### Scenario: Superseding answer deleted
 - **WHEN** the owner deletes the answer that superseded an answer with `gaps: 2`
 - **THEN** the gaps script lists the older answer again

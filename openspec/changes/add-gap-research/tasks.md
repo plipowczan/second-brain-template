@@ -1,7 +1,8 @@
 # Tasks
 
 Design waiting for Paweł's review (proposed 2026-12-07). Nothing below starts before he
-accepts `design.md`, in particular D5 (the `[!research]` marking, and `brain-enhance` and
+accepts `design.md`, in particular D1 (the gap check on every answer, added to the
+measured `/b:qa` text), D5 (the `[!research]` marking, and `brain-enhance` and
 `brain-compile` left unchanged), D7 (`/b:ingest` takes inbox file paths), D8
 (`supersedes:` in the new answer rather than a pointer in the old one) and D11 (the
 ingest keeps its log row). Commit by path, never `git add -A`. The public-repo rule
@@ -10,7 +11,7 @@ titles or paths from any real base.
 
 ## 1. Gap listing script (D8, D9)
 
-- [ ] 1.1 Tests first in `brain-gaps/scripts/test_gaps.py`: an answer named in another's `supersedes:` is left out and the newer one listed; a chain v1 ← v2 ← v3 lists only v3; deleting the superseding answer lists the old one again; a `supersedes:` value with a leading `content/` resolves the same; `research_pending` lists an inbox file with `origin: agent-research` with its path, date and `answer:`, ignores an inbox file without it, and is `[]` with no inbox folder; the existing cases still pass
+- [ ] 1.1 Tests first in `brain-gaps/scripts/test_gaps.py`: an answer named in another's `supersedes:` is left out and the newer one listed; an answer with `gaps: 2` superseded by one with `gaps: 0` lists neither; a chain v1 ← v2 ← v3 lists only v3; deleting the superseding answer lists the old one again; a `supersedes:` value with a leading `content/` resolves the same; `research_pending` lists an inbox file with `origin: agent-research` with its path, date and `answer:`, ignores an inbox file without it, and is `[]` with no inbox folder; the existing cases still pass
 - [ ] 1.2 `gaps.py`: read `supersedes` with the other answer fields, skip superseded answers, add `research_pending` from `content/_raw/inbox/` (`--inbox` to override, like `--answers`); standard library only, Python 3.11 compatible; `python -m unittest` from `.claude/skills/brain-gaps/scripts/` passes
 
 ## 2. Ingest takes named files and marks web research (D5, D7)

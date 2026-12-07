@@ -34,6 +34,14 @@ how `/b:gaps` stops listing a gap that was closed (D8). Facts checked on 2026-12
 - **Operation log.** A skill run by another skill appends no row of its own.
   `brain-qa` and `brain-gaps` are not logging skills.
 
+**Beyond the brief's file list.** The brief named `brain-qa`, `brain-gaps` and
+`LIMITS.md`. The flow does not work without four more changes, each argued below:
+`brain-ingest` takes inbox file paths, leaves research sources out of batch mode and
+writes the `[!research]` callout (D5, D7); `gaps.py` hides superseded answers and lists
+waiting research (D8, D9); the `operation-log` exception (D11); one line in
+`ENVIRONMENTS.md` (D6). D1 is also broader than the brief's "before the offer": it checks
+every gap before any answer states it.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -89,6 +97,11 @@ points to the same file. One procedure, two entries, no copy.
 overlap `brain-qa` and `/b:research`. A section in `SKILL.md`: inlined on every question
 for nothing.
 
+`qa-navigation` says the skill text lives only in `SKILL.md`. That rule keeps the `/b:qa`
+command from holding a second copy of the workflow. `gap-research.md` is not a copy: it
+is a procedure the workflow names and reads on a yes, as `brain-watch` reads its
+`fields.yaml`. The requirement holds unchanged.
+
 ### D3. When research is offered *(brief points 1 and 3)*
 
 After saving an answer whose gaps survived D1, `brain-qa` puts one question to the owner
@@ -129,14 +142,20 @@ Also: /b:compile turns this answer into a wiki note, /b:enhance files it into no
 Before any agent starts, the skill writes each chosen query to its own `.md` file in a
 fresh folder outside the base (a temporary or scratch folder, as `/b:watch --dry` does)
 and runs `python .claude/skills/brain-export/scripts/privacy_sweep.py --root . <folder>`.
-On exit 2 the matching gap is not researched, and the skill tells the owner which one
-(the script's context masks the term) and asks for a rephrased query or none. The owner
-seeing the query (D3) is the first guard; the sweep catches an Always-cut term the owner
-overlooks. No new code: the sweep already reads both privacy files the way `/b:watch`
-does.
+The sweep reports two kinds of hit: an Always-cut term (`private-term`, its context masks
+the term as `[private]`) and a hard pattern (an email address, a phone number, an IBAN, a
+card number, an API key, a JWT, a wallet address). Every hit blocks its query: none of
+these belongs in a web search. The skill tells the owner which gap was blocked and why
+(the class, and the masked context for a term) and asks for a rephrased query or none. A
+pattern can fire on an ordinary number written in groups ("330 000 000" looks like a phone
+number); the owner then rephrases, which costs one reply. The owner seeing the query (D3)
+is the first guard; the sweep catches what the owner overlooks. No new code: the sweep
+already reads both privacy files the way `/b:watch` does.
 
 *Rejected:* masking the term and searching anyway (`/b:watch`'s approach for its own
-items). A masked gap question usually no longer asks what the owner wanted.
+items). A masked gap question usually no longer asks what the owner wanted. Acting on
+term hits only: an email address or a key in a query is as much a leak as a client's
+name.
 
 ### D5. How web knowledge is marked *(brief point 5)*
 
@@ -274,8 +293,11 @@ web research of that date. Its gaps section holds what is still open: gaps not c
 gaps the research did not close. The old answer is not touched.
 
 `gaps.py` collects every `supersedes:` value and leaves the named answers out of
-`answer_gaps` (a value with a leading `content/` resolves the same way). If the new answer
-is deleted, the old one is listed again. A chain (v1 ← v2 ← v3) hides v1 and v2.
+`answer_gaps` (a value with a leading `content/` resolves the same way). It collects them
+from every answer, including those with `gaps: 0`: today the script drops such an answer
+before reading anything else, and a research run that closes every gap produces exactly
+that answer, whose `supersedes:` must still hide the old one. If the new answer is
+deleted, the old one is listed again. A chain (v1 ← v2 ← v3) hides v1 and v2.
 
 *Rejected:*
 
@@ -320,6 +342,11 @@ each researched gap is one agent run.
 
 The `method-limits` delta adds a requirement instead of rewriting the one that lists the
 five failure modes, whose scenario stays true.
+
+The rule "never fold a `[!research]` callout" in `LIMITS.md` addresses every agent in the
+base: `AGENTS.md` points to the file (`method-limits`). `brain-enhance` and
+`brain-compile` do not read `LIMITS.md` on their own, and D5 leaves them unchanged, so
+until a follow-up the rule rests on that pointer. Task 7.4 shows whether it holds.
 
 ### D11. Operation log: the ingest appends its usual row
 
