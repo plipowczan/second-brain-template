@@ -17,7 +17,10 @@ gap is real. (PL-996, maintainer's idea of 2026-12-07.)
 
 - **Every gap is checked before the answer states it.** `brain-qa` searches for each gap
   on its own words (catalog pattern with synonyms, then the note text) before it saves the
-  answer. A gap the search answers goes into the answer and leaves the gaps section.
+  answer. A gap the search answers goes into the answer and leaves the gaps section, and
+  the saved answer counts such gaps in `false-gaps:`, so a later per-question log can
+  read the check's result. Answers that are not saved (`--no-save`, as from another tool)
+  are deliberately out of scope for research.
 - **Research of a gap is offered, never started.** After saving an answer with gaps, in a
   session where the owner can reply, `brain-qa` asks one question that lists the gaps,
   numbered, with the exact web query for each. The owner picks some or none. No offer with
@@ -57,7 +60,8 @@ inbox without research files ingests as before.
 ### Modified Capabilities
 
 - `qa-navigation`: a gap is searched for on its own before the answer states it.
-- `answer-capture`: research is a third follow-up that may change notes on the owner's
+- `answer-capture`: a saved answer counts the gaps the check found answered
+  (`false-gaps:`); research is a third follow-up that may change notes on the owner's
   choice; the gap listing skips superseded answers and lists research waiting in the inbox.
 - `ingest-plan`: inbox file paths are valid arguments.
 - `ingest-backlog`: named inbox files limit the run; batch mode leaves research sources in

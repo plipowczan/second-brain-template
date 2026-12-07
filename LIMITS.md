@@ -71,6 +71,7 @@ What to do:
 - **Owner:** `/b:ingest --batch` is cheaper and gives thinner notes, because nobody
   corrects the reading. Use it for a backlog, not for sources you care about.
 - **Owner:** `/b:qa --no-save` skips saving a question you will not need again.
+- **Owner:** each gap you choose to research on the web is one search agent's run.
 
 ## 5. One model's reading
 
@@ -82,6 +83,26 @@ What to do:
 - **Owner:** for a decision that matters, ask a second model the same question against
   the same notes and compare the answers. Look where they disagree.
 - **Agent:** do not present the base agreeing with itself as independent confirmation.
+
+## 6. Knowledge from the web
+
+When you choose to research a gap from `/b:qa` or `/b:gaps`, an agent searches the web and
+its findings go into your notes. That knowledge is the agent's choice of pages. What it
+finds depends on the query and the search engine, one page is one view, two pages may
+copy each other, pages change or disappear, and the agent can misread a passage. The
+ingest plan shows you what will be written, but it does not check the pages.
+
+What to do:
+
+- **Owner:** before a decision that rests on web research, open the URL and read the
+  quoted passage in the research source under `content/_raw/processed/` (its name starts
+  with the date and `research-`).
+- **Owner:** delete a `> [!research]` callout only after you have checked its claims. Once
+  the callout is gone, nothing in the note says the content came from the web.
+- **Agent:** never research a gap without the owner's choice, and never send a query the
+  owner has not seen.
+- **Agent:** never take content out of a `[!research]` callout into the note's own text,
+  and present a claim that rests on one as an agent's web research, one page's view.
 
 ## Tidy is not true
 

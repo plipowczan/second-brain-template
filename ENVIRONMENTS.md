@@ -83,7 +83,10 @@ agent, Codex started one of its own subagents, which searched the web and report
 Codex does not read the agent definition in `.claude/agents/`, so that subagent follows
 only the prompt the skill gives it. The other four (`brain-research-deep`,
 `brain-research-add-fields`, `brain-research-add-items`, `brain-research-report`) were not
-tried in Codex: check what they write before you rely on it.
+tried in Codex: check what they write before you rely on it. Gap research from `$brain-qa`
+and `$brain-gaps` is written to start its search agent the same way, with a prompt that
+carries the whole contract, and to research nothing where no subagent can be started. It
+was not tried in Codex.
 
 **Approve git writes when asked.** Codex's sandbox keeps commands from writing to `.git`
 without your approval, so a skill that switches branches or commits, such as

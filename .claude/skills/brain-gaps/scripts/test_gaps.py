@@ -37,10 +37,19 @@ class TestParse(unittest.TestCase):
         self.assertEqual(res["weakly_connected"], [])
 
 
-def answer(title, day, gaps=None):
+def answer(title, day, gaps=None, supersedes=None):
     field = "" if gaps is None else f"gaps: {gaps}\n"
+    if supersedes is not None:
+        field += f'supersedes: "{supersedes}"\n'
     return (f'---\ntitle: "{title}"\ndate: {day}\ntype: answer-note\nsummary: "s"\n{field}'
             f"---\n# {title}\nBody.\n")
+
+
+def research(day, answer_path, origin="agent-research"):
+    field = "" if origin is None else f"origin: {origin}\n"
+    return (f'---\ntitle: "How long to steep green tea"\ndate: {day}\n{field}'
+            f'question: "How long to steep green tea"\nanswer: "{answer_path}"\n'
+            f"urls:\n  - https://example.org/tea\n---\n\nWeb research by an agent.\n")
 
 
 class TestAnswerGaps(unittest.TestCase):
@@ -70,11 +79,100 @@ class TestAnswerGaps(unittest.TestCase):
             graph.write_text(SAMPLE, encoding="utf-8")
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                code = gaps.main(["--graph", str(graph), "--answers", str(Path(d) / "none")])
+                code = gaps.main(["--graph", str(graph), "--answers", str(Path(d) / "none"),
+                                  "--inbox", str(Path(d) / "none")])
         res = json.loads(out.getvalue())
         self.assertEqual(code, 0)
-        self.assertEqual(set(res), {"nodes", "weak_count", "weakly_connected", "answer_gaps"})
+        self.assertEqual(set(res), {"nodes", "weak_count", "weakly_connected", "answer_gaps",
+                                    "research_pending"})
         self.assertEqual(res["answer_gaps"], [])
+        self.assertEqual(res["research_pending"], [])
+
+
+class TestSupersedes(unittest.TestCase):
+    def write(self, d, name, text):
+        (Path(d) / name).write_text(text, encoding="utf-8")
+
+    def titles(self, d):
+        return [(a["title"], a["gaps"]) for a in gaps.answer_gaps(d)]
+
+    def test_superseded_answer_is_left_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "2026-10-01_tea.md", answer("Tea", "2026-10-01", 2))
+            self.write(d, "2026-12-07_tea.md",
+                       answer("Tea again", "2026-12-07", 1, "_outputs/answers/2026-10-01_tea.md"))
+            self.assertEqual(self.titles(d), [("Tea again", 1)])
+
+    def test_every_gap_closed_lists_neither(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "2026-10-01_tea.md", answer("Tea", "2026-10-01", 2))
+            self.write(d, "2026-12-07_tea.md",
+                       answer("Tea again", "2026-12-07", 0, "_outputs/answers/2026-10-01_tea.md"))
+            self.assertEqual(self.titles(d), [])
+
+    def test_chain_lists_only_the_newest(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "v1.md", answer("V1", "2026-10-01", 3))
+            self.write(d, "v2.md", answer("V2", "2026-11-01", 2, "_outputs/answers/v1.md"))
+            self.write(d, "v3.md", answer("V3", "2026-12-01", 1, "_outputs/answers/v2.md"))
+            self.assertEqual(self.titles(d), [("V3", 1)])
+
+    def test_deleting_the_superseding_answer_lists_the_old_one_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "old.md", answer("Old", "2026-10-01", 2))
+            self.write(d, "new.md", answer("New", "2026-12-07", 1, "_outputs/answers/old.md"))
+            (Path(d) / "new.md").unlink()
+            self.assertEqual(self.titles(d), [("Old", 2)])
+
+    def test_leading_content_resolves_the_same(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "old.md", answer("Old", "2026-10-01", 2))
+            self.write(d, "new.md",
+                       answer("New", "2026-12-07", 1, "content/_outputs/answers/old.md"))
+            self.assertEqual(self.titles(d), [("New", 1)])
+
+    def test_answer_without_gaps_field_still_supersedes(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "old.md", answer("Old", "2026-10-01", 2))
+            self.write(d, "new.md", answer("New", "2026-12-07", None, "_outputs/answers/old.md"))
+            self.assertEqual(self.titles(d), [])
+
+    def test_an_answer_never_hides_itself(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "self.md", answer("Self", "2026-12-07", 1, "_outputs/answers/self.md"))
+            self.assertEqual(self.titles(d), [("Self", 1)])
+
+
+class TestResearchPending(unittest.TestCase):
+    def test_lists_research_sources_with_their_answer(self):
+        with tempfile.TemporaryDirectory() as d:
+            inbox = Path(d)
+            (inbox / "research-tea.md").write_text(
+                research("2026-12-07", "_outputs/answers/2026-12-07_tea.md"), encoding="utf-8")
+            (inbox / "talk.md").write_text("# A talk\nNo frontmatter.\n", encoding="utf-8")
+            (inbox / "other.md").write_text(
+                research("2026-12-06", "_outputs/answers/x.md", origin=None), encoding="utf-8")
+            res = gaps.research_pending(d)
+        self.assertEqual(len(res), 1)
+        self.assertTrue(res[0]["path"].endswith("/research-tea.md"))
+        self.assertEqual(res[0]["date"], "2026-12-07")
+        self.assertEqual(res[0]["answer"], "_outputs/answers/2026-12-07_tea.md")
+        self.assertEqual(res[0]["question"], "How long to steep green tea")
+
+    def test_subfolders_and_newest_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            sub = Path(d) / "batch"
+            sub.mkdir()
+            (Path(d) / "research-a.md").write_text(
+                research("2026-12-01", "_outputs/answers/a.md"), encoding="utf-8")
+            (sub / "research-b.md").write_text(
+                research("2026-12-07", "_outputs/answers/b.md"), encoding="utf-8")
+            res = gaps.research_pending(d)
+        self.assertEqual([r["answer"] for r in res],
+                         ["_outputs/answers/b.md", "_outputs/answers/a.md"])
+
+    def test_missing_inbox(self):
+        self.assertEqual(gaps.research_pending("definitely-not-a-folder"), [])
 
 
 if __name__ == "__main__":

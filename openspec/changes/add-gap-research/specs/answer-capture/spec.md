@@ -1,3 +1,19 @@
+## ADDED Requirements
+
+### Requirement: A saved answer counts the gaps the check found answered
+
+A saved answer SHALL have `false-gaps:` in its frontmatter: an integer, the number of
+candidate gaps that the gap check (`qa-navigation`) found answered in the notes, `0` when
+there were none. `gaps:` SHALL keep counting only the gaps the answer states.
+
+#### Scenario: One false gap, one real gap
+- **WHEN** the synthesis proposes two gaps, the gap check finds a note that answers one of them, and brain-qa saves the answer
+- **THEN** the answer has `gaps: 1` and `false-gaps: 1`, and its gaps section lists one gap
+
+#### Scenario: No candidate gap
+- **WHEN** brain-qa saves an answer that the notes cover in full
+- **THEN** the answer has `gaps: 0` and `false-gaps: 0`
+
 ## MODIFIED Requirements
 
 ### Requirement: Writing back into notes still needs the user's choice

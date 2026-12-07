@@ -62,6 +62,15 @@ every gap before any answer states it.
   checkable; checking them stays with the owner.
 - Teaching `brain-enhance` and `brain-compile` about the new marking (D5, last part).
 - A lint check for research markers.
+- **Gaps of answers that are not saved.** A question asked from another tool as
+  `/b:qa --no-save`, often in a read-only run with no shell, leaves no answer file: its
+  gaps are lost when the run ends, and research is never offered for it. This is
+  deliberate. Research needs an answer file to point to (`answer:`, `supersedes:`) and a
+  person who chooses; that run has neither, and `--no-save` is the caller's explicit
+  request to write nothing. The gap check (D1) still runs there, so the chat answer
+  states only real gaps. Keeping such gaps belongs to a later change that logs one row
+  per question without its text; D13 prepares the count it would carry.
+- That per-question log itself.
 
 ## Decisions
 
@@ -112,7 +121,8 @@ numbers or no. No reply, no research.
 No offer when:
 
 - the answer was not saved (`--no-save`, a one-line lookup): the research source and the
-  new answer need an answer file to point to;
+  new answer need an answer file to point to (see Non-Goals for questions asked from
+  another tool with `--no-save`);
 - nobody can reply in this session: a run started by another tool or a schedule, or one
   where the agent cannot ask a question. The saved answer is then listed by `/b:gaps`,
   which is where the owner can research it later;
@@ -368,6 +378,28 @@ under another operation name.
 "research X" overlaps `/b:research`; its description says "Do NOT use for researching a
 topic on the web from scratch (use `/b:research`)". `brain-ingest` already follows the
 pattern; its description gains the file arguments.
+
+### D13. The gap check's result is a count in the saved answer
+
+A later change may log one row per question (gaps, cited notes, saved or not, never the
+question's text). The outcome of D1 must then be readable without parsing prose. So a
+saved answer gets a second integer next to `gaps:`:
+
+- `gaps:` — candidate gaps the check did not answer: the real gaps, listed in the gaps
+  section (unchanged meaning);
+- `false-gaps:` — candidate gaps the check of step 8 found answered in the notes, so the
+  answer used those notes instead of stating the gaps. `0` when there were none.
+
+Their sum is the number of gaps the synthesis proposed. Both are written on every answer
+saved from now on; an older answer has no `false-gaps:` and a reader treats it as
+unknown, not as zero. Nothing reads `false-gaps:` in this change: `gaps.py` and
+`/b:review` keep reading `gaps:` only. An answer that is not saved carries no count
+(Non-Goals).
+
+*Rejected:* a sentence in the basis section ("found on a second search"). It is not
+countable without parsing the vault-language prose. A list of the found gaps in the
+frontmatter: the count is what the log needs, and the found notes are already cited in
+the basis section.
 
 ## Risks / Trade-offs
 
