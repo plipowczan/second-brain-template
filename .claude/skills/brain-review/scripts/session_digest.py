@@ -22,7 +22,9 @@ is skipped unread.
 
 What it counts. A turn starts at a prompt (the `promptId` of the user records) and belongs
 to the slash command that opened it, else to the first skill it called, else to "other";
-a turn without a response (/clear) is no operation. Tokens come from `message.usage` of the
+a turn without a response (/clear) is no operation. A session is headless when its
+`entrypoint` starts with "sdk-", or when a prompt carries `turnOrigin` "sdk": a `claude -p`
+started from inside another session inherits that session's entrypoint. Tokens come from `message.usage` of the
 assistant records, once per `message.id`: one response is written as one line per content
 block, each repeating the usage. A subagent's records carry the `promptId` of the turn that
 started it. Time runs from a turn's first record to its last. Cost is the running
@@ -63,7 +65,8 @@ from review_data import is_note  # noqa: E402  lint's definition of a note
 DEFAULT_DAYS = 30
 TOP = 20
 PROBE_LINES = 200
-HEADLESS = "sdk-"
+HEADLESS = "sdk-"     # entrypoints of SDK and `claude -p` runs
+HEADLESS_ORIGIN = "sdk"  # turnOrigin of a prompt sent through the SDK or `claude -p`
 COMMAND = re.compile(r"<command-name>\s*(/?[A-Za-z0-9][A-Za-z0-9:._/-]{0,79})\s*</command-name>")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9:._-]{0,79}")
 TOKENS = (("input_tokens", "input_tokens"), ("output_tokens", "output_tokens"),
@@ -209,6 +212,7 @@ class Session:
     def __init__(self, sid: str, cwd: str):
         self.sid, self.cwd = sid, cwd
         self.entry = None
+        self.headless = False
         self.cost = None
         self.turns: dict[str, Turn] = {}
 
@@ -337,6 +341,8 @@ class Reader:
                 continue
             msg = rec["message"]
             if rec["type"] == "user":
+                if rec.get("turnOrigin") == HEADLESS_ORIGIN:
+                    session.headless = True
                 content = msg["content"]
                 pid = rec.get("promptId")
                 if isinstance(pid, str) and pid:
@@ -515,13 +521,15 @@ def digest(root, since: dt.date, until: dt.date, extra_paths=(), projects_dir=No
     reads = Counter()
     entries = Counter()
     folders = Counter()
-    costs, counted = [], 0
+    costs, counted, headless = [], 0, 0
     for session in reader.sessions:
         turns = [t for t in session.turns.values() if in_period(t)]
         if not turns:
             continue
         counted += 1
         entries[session.entry or "unknown"] += 1
+        if session.headless or (session.entry or "").startswith(HEADLESS):
+            headless += 1
         folders[session.cwd] += 1
         if session.cost is not None:
             costs.append(session.cost)
@@ -546,7 +554,6 @@ def digest(root, since: dt.date, until: dt.date, extra_paths=(), projects_dir=No
                          for op, row in sorted(ops.items(), key=lambda kv: (-kv[1]["runs"],
                                                                             kv[0]))]
     out["totals"] = {f: sum(row[f] for row in ops.values()) for f in fields}
-    headless = sum(n for e, n in entries.items() if e.startswith(HEADLESS))
     out["sessions"] = {"total": counted, "interactive": counted - headless,
                        "headless": headless, "by_entrypoint": dict(sorted(entries.items()))}
     out["folders"] = [{"cwd": cwd, "sessions": n} for cwd, n in sorted(folders.items())]

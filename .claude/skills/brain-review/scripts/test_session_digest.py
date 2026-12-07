@@ -49,9 +49,9 @@ class Trace:
         self.records.append(rec)
         return self
 
-    def prompt(self, when, pid, text=SECRET_PROMPT):
+    def prompt(self, when, pid, text=SECRET_PROMPT, **extra):
         return self._base("user", when, promptId=pid,
-                          message={"role": "user", "content": text})
+                          message={"role": "user", "content": text}, **extra)
 
     def command(self, when, pid, name, args=SECRET_PROMPT):
         text = (f"<command-message>{name.lstrip('/')}</command-message>\n"
@@ -239,8 +239,14 @@ class TestCounting(DigestCase):
                      .answer(ts("2026-12-02", "10:00:01"), "m2"))
         self.session(Trace("s3", self.root, "claude-desktop").prompt(ts("2026-12-03"), "p3")
                      .answer(ts("2026-12-03", "10:00:01"), "m3"))
+        # `claude -p` started from inside a desktop session inherits its entrypoint; its
+        # prompts carry turnOrigin "sdk" (seen in the trial, task 6.1).
+        self.session(Trace("s4", self.root, "claude-desktop")
+                     .prompt(ts("2026-12-03"), "p4", turnOrigin="sdk", entrypointInherited=True)
+                     .answer(ts("2026-12-03", "10:00:01"), "m4"))
         s = self.digest(worktrees=[])["sessions"]
-        self.assertEqual((s["total"], s["interactive"], s["headless"]), (3, 2, 1))
+        self.assertEqual((s["total"], s["interactive"], s["headless"]), (4, 2, 2))
+        self.assertEqual(s["by_entrypoint"], {"claude-desktop": 2, "cli": 1, "sdk-cli": 1})
 
     def test_cost_only_where_recorded(self):
         self.session(Trace("s1", self.root).prompt(ts("2026-12-02"), "p1")
