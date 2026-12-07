@@ -50,3 +50,17 @@ Code that ran it (graft), not from the template.
 - **Codex:** the question log is written by the same skill text; not tried in Codex.
 - **A caller that does not append the `question-log:` line** leaves no row (design D4);
   the parent session changes its own caller outside the template.
+
+## Round 1 — 2026-12-07 — reviewed 30976ed
+
+Codex review of PR #37 against `main`, with no review policy in the repository (defaults:
+P0–P2 important).
+
+| id | sev | where | finding | outcome |
+|---|---|---|---|---|
+| R1-1 | P2 | .claude/skills/brain-review/scripts/session_digest.py:294-300 | A worktree inside the base (`.claude/worktrees/<name>`) matched the base first, so its note paths fell under `.claude/` and every note read there was dropped; those notes could then show as not read | fixed in 8b370a7 |
+
+Test changes:
+- `.claude/skills/brain-review/scripts/test_session_digest.py` — R1-1: one new test, reads in a worktree inside the base; no existing test changed
+
+Checks: `test_session_digest` 24/24 and `test_review_data` 33/33; `python tests/run_tests.py` ALL PASS; `python tests/run_skill_tests.py` ALL PASS (`brain-review` 57 run; 2 skipped, the executable bit, Linux and macOS only); `python dev/check_manifest.py` ok; `python dev/build_codex_files.py --check` ok.
