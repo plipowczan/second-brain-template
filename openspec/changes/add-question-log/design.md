@@ -28,16 +28,20 @@ documentation, and a change that only measures. Facts checked on 2026-12-07 at
   It runs other scripts as subprocesses and lists a missing one under `unavailable`.
   The report has seven sections in a fixed order.
 - **Session traces,** checked on the traces of a demo base. Each session is one JSON-lines
-  file. Its records carry `type`, `timestamp`, `sessionId`, `cwd` and `entrypoint`
-  (interactive, desktop or SDK). An assistant record carries `message.id`, `message.model`
-  and `message.usage`: input, output, cache-read and cache-creation tokens. One API
-  response is written as one line per content block, and every one of those lines
-  repeats the same `usage`. A slash command appears as `<command-name>` in a user record.
-  A skill appears as a `Skill` tool call, and many records name it as an attribution.
-  Subagents have their own files under `<session>/subagents/`. Some records, written by
-  newer versions only, carry a session cost total. The folder of a base is named after
-  its path, with every character other than a letter or a digit written as `-`. That
-  naming is **not documented**. It is lossy: two paths can map to one name.
+  file. Its records carry `type`, `timestamp`, `sessionId`, `cwd` and `entrypoint`. The
+  entrypoint values seen were the CLI, the desktop app and the Python SDK. An assistant
+  record carries `message.id`, `message.model` and `message.usage`: input, output,
+  cache-read and cache-creation tokens. One API response is written as one line per
+  content block, and every one of those lines repeats the same `usage`. A slash command
+  appears as `<command-name>` in a user record. A skill appears as a `Skill` tool call,
+  and many records name it as an attribution. Some records, written by newer versions
+  only, carry a session cost total. The folder of a base is named after its path, with
+  every character other than a letter or a digit written as `-`. That naming is **not
+  documented**. It is lossy: two paths can map to one name.
+- **Not seen, from the documentation only:** subagent transcripts under
+  `<session>/subagents/` (<https://code.claude.com/docs/en/claude-directory>). The demo
+  traces held none. Two things are left for task 1.3 to confirm: how a subagent file
+  links to the turn that started it, and the `entrypoint` value of a `claude -p` run.
 - **Parallel changes,** as their branches stood on 2026-12-07, both not yet merged.
   - Gap research (PL-996, implemented) adds a step 8 to `brain-qa` that checks every gap
     before the answer states it, and counts the gaps it found answered, whether or not
@@ -161,8 +165,8 @@ These sessions are not invisible without the row. A caller that runs `claude -p`
 the base's folder leaves a headless trace there, and the digest counts it (D8). What the
 trace cannot give is `gaps` and `false_gaps`.
 
-*Rejected:* nobody writes it. The owner asks many questions from another tool, so the log
-would miss most of them. *Rejected:* the digest reads the counts from the answer text in
+*Rejected:* nobody writes it. Questions asked from another tool would then never reach the
+log, and that is the route where answers are least visible today. *Rejected:* the digest reads the counts from the answer text in
 the trace. That makes a script parse answer text, and it fails for any caller that runs
 with `--no-session-persistence`. *Rejected:* a hook in the base. Claude Code hooks do not
 run in Codex, and the caller's tool may not run them either.
@@ -179,6 +183,14 @@ the text `/b:qa` includes on every question grows by a few lines. The measured s
 7 keep their wording (`slim-qa-navigation`, D1). With PL-996 merged, the step goes
 between its save (step 10) and its offers (step 11). Its gap check (step 8) supplies
 `false_gaps`.
+
+The log counts questions the owner asked, not answers. Gap research answers the original
+question again after its ingest and saves a superseding answer, from `/b:qa` or `/b:gaps`.
+That answer adds no row. It is part of the research the owner chose, and the ingest
+already has its row in the operation log. The superseding answer's `gaps:` shows whether
+the gap closed, and the review reads it with the other answers. *Rejected:* a row for the
+re-answer. One question would count twice, once with the gap and once without, and the
+share of questions ending in a gap would drift with every research.
 
 ### D6. The digest is a script in `brain-review`, not a skill *(brief 2)*
 
@@ -216,7 +228,9 @@ For the period, by record time (UTC):
   skill it called, else to "other". For each operation: runs, input tokens (uncached,
   cache read, cache write, kept apart), output tokens and time.
 - **Tokens:** counted once per `message.id`, because one API response repeats its `usage`
-  on every content-block line. A subagent's tokens count toward the turn that started it.
+  on every content-block line. A subagent's tokens and reads count toward its session.
+  They also count toward the turn that started it, if task 1.3 finds how the trace links
+  them; otherwise they are listed under "subagents" in that session.
 - **Time:** from the turn's first record to its last record, before the next user
   prompt.
 - **Cost:** only from cost totals the trace itself records. Otherwise "not recorded". The
@@ -236,8 +250,9 @@ format is not documented and changes between versions.
 ### D9. The digest reads only, stays local and prints no content
 
 It writes no file, opens no network connection and uses only the standard library. It
-prints no prompt, answer, tool output or file content, and no path other than notes
-under `content/`. It never opens the trace folders of other tools.
+prints no prompt, answer, tool output or file content. The only paths it prints are notes
+under `content/` and the working directories of trace folders (D7). It never opens the
+trace folders of other tools.
 
 It always reports its coverage: the first and last record found, and whether the
 traces start after the period begins. In that case it adds a line that Claude Code

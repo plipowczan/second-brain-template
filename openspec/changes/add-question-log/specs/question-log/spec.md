@@ -30,6 +30,16 @@ decision and before the follow-up offers. A question asked again is a new row.
 - **WHEN** the owner asks a question in Codex and the agent follows the brain-qa skill
 - **THEN** one `qa` row is appended, the same as in Claude Code
 
+### Requirement: The re-answer after gap research appends no row
+
+When gap research answers the original question again after its ingest, that answer
+SHALL append no question row. It is part of the research the owner chose, not a new
+question, and the ingest records it in the operation log.
+
+#### Scenario: Gap researched and answered again
+- **WHEN** the owner asks a question, chooses research of its one gap, confirms the ingest, and brain-qa saves a superseding answer
+- **THEN** the question log holds one row for that question, the one with `gaps=1`
+
 ### Requirement: A question row holds four counts and nothing else
 
 A question row SHALL hold the UTC time, the operation `qa`, the What cell

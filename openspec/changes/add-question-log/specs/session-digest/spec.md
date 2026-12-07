@@ -55,8 +55,8 @@ report the notes read most and the notes not read. JSON is the default output, a
 - **THEN** that usage is counted once
 
 #### Scenario: Reading done by a subagent
-- **WHEN** a `/b:qa` turn starts a subagent that reads two notes
-- **THEN** both reads and the subagent's tokens count toward that `/b:qa` turn
+- **WHEN** a session starts a subagent that reads two notes
+- **THEN** both reads and the subagent's tokens count toward that session
 
 ### Requirement: Cost is reported only as the traces record it
 
@@ -83,9 +83,9 @@ counted.
 ### Requirement: The digest reads only, stays local and prints no content
 
 The digest SHALL write no file, SHALL open no network connection, and SHALL use only the
-Python standard library. It SHALL NOT print prompt text, answer text, tool output, file
-content or any path other than a note under `content/`, and SHALL NOT open the session
-folders of other tools.
+Python standard library. It SHALL NOT print prompt text, answer text, tool output or file
+content. The only paths it SHALL print are notes under `content/` and the working
+directories of trace folders. It SHALL NOT open the session folders of other tools.
 
 #### Scenario: Prompt naming a client
 - **WHEN** a session of the period holds a prompt that names a client
