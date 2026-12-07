@@ -235,6 +235,48 @@ class RerenderTest(ApplyCase):
         self.assertEqual(code, 0, err)
         self.assertIn("Newer section.", (self.base / "AGENTS.md").read_text(encoding="utf-8"))
 
+    def test_proposal_taken_whole_on_the_sources_version_is_recorded(self):
+        # A base adopted straight onto the newest release: no upgrade cycle follows, so
+        # the plan of the same version has to let apply record the output hash.
+        stamp = self.stamp()
+        stamp["rendered"]["AGENTS.md"]["output_hash"] = None
+        fx.write_tree(self.base, {kt.STAMP: kt.dump_json(stamp)})
+        fx.git(self.base, "commit", "-qam", "adopted onto the newest release")
+        src = fx.write_tree(self.tmp.path / "same-version", fx.template("0.2.0"))
+        code, out, err = fx.run("plan", "--instance", str(self.base), "--source", str(src),
+                                "--out", str(self.planfile), *fx.CONSENT)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("Up to date", out)
+        others = {p: h for p, h in fx.tree_hashes(self.base).items() if p != kt.STAMP}
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        self.assertEqual({p: h for p, h in fx.tree_hashes(self.base).items() if p != kt.STAMP},
+                         others)
+        self.assertEqual(self.stamp()["rendered"]["AGENTS.md"]["output_hash"],
+                         kt.content_hash((self.base / "AGENTS.md").read_bytes()))
+        code, out, err = self.commit()
+        self.assertEqual(code, 0, err)
+
+    def test_values_saved_on_the_sources_version_show_the_proposal_and_get_committed(self):
+        # The merge-by-hand branch on a base already on the source's version: nothing gets
+        # recorded, yet the plan must show the proposal and the commit must add the values.
+        fx.git(self.base, "rm", "-q", "--cached", kt.ONBOARD_VALUES)
+        stamp = self.stamp()
+        stamp["rendered"]["AGENTS.md"]["output_hash"] = None
+        fx.write_tree(self.base, {kt.STAMP: kt.dump_json(stamp), "AGENTS.md": b"# Mine\n"})
+        fx.git(self.base, "commit", "-qam", "adopted without render inputs")
+        src = fx.write_tree(self.tmp.path / "same-version", fx.template("0.2.0"))
+        code, out, err = fx.run("plan", "--instance", str(self.base), "--source", str(src),
+                                "--out", str(self.planfile), *fx.CONSENT)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("Up to date", out)
+        self.assertIn("AGENTS.md: not provably untouched", out)
+        self.assertEqual(self.apply()[0], 0)
+        code, out, err = self.commit()
+        self.assertEqual(code, 0, err)
+        self.assertIn(kt.ONBOARD_VALUES, fx.git(self.base, "ls-files").splitlines())
+        self.assertEqual((self.base / "AGENTS.md").read_text(encoding="utf-8"), "# Mine\n")
+
     def test_hand_edited_file_is_never_written(self):
         fx.write_tree(self.base, {"AGENTS.md": b"# mine\n"})
         fx.git(self.base, "commit", "-qam", "edit")

@@ -12,3 +12,6 @@ content/_raw/research-workspaces/watch-*/
 
 # Personal Claude Code instructions for this checkout (see CONTRIBUTING.md)
 CLAUDE.local.md
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/

@@ -257,6 +257,53 @@ class RenderedTest(PlannerCase):
         e = self.rendered(p)["AGENTS.md"]
         self.assertEqual((e["status"], e["template_changed"], e["requested"]), ("no-values", True, False))
         self.assertTrue(p["up_to_date"])
+        # Up to date, and still told: the warnings print before the "Up to date" line.
+        text = planner.summary(p)
+        self.assertIn("Up to date", text)
+        self.assertIn("WARNING: .kb-onboard.json is missing", text)
+        self.assertIn("AGENTS.md (its template changed since it was rendered: it lags behind)", text)
+
+    def test_missing_render_inputs_lists_the_values_and_the_route(self):
+        (self.base / kt.ONBOARD_VALUES).unlink()
+        fx.git(self.base, "add", "-A")
+        fx.git(self.base, "commit", "-q", "-m", "no render inputs")
+        claude = "@AGENTS.md\n<!-- IF:HAS_TEAM -->Team: {{TEAM_NAME}}<!-- /IF:HAS_TEAM -->\n"
+        p = self.plan("0.3.0", changes={"AGENTS.template.md": self.NEW_AGENTS,
+                                        "CLAUDE.template.md": claude})
+        e = self.rendered(p)
+        self.assertEqual({k: (v["status"], v["missing"]) for k, v in e.items()},
+                         {"AGENTS.md": ("no-values", ["KB_NAME", "KB_OWNER"]),
+                          "CLAUDE.md": ("no-values", ["HAS_TEAM", "TEAM_NAME"]),
+                          kt.WRITING_STYLE: ("no-values", ["PRIMARY_LANGUAGE"])})
+        warning = next(w for w in p["warnings"] if w.startswith(".kb-onboard.json is missing"))
+        self.assertIn("AGENTS.md (its template changed since it was rendered: it lags behind)", warning)
+        self.assertIn(kt.WRITING_STYLE, warning)
+        self.assertNotIn(f"{kt.WRITING_STYLE} (its template", warning)  # template unchanged
+        self.assertEqual(e["CLAUDE.md"]["flags"], ["HAS_TEAM"])
+        self.assertIn("save values for HAS_TEAM (true or false), KB_NAME, KB_OWNER, "
+                      "PRIMARY_LANGUAGE, TEAM_NAME to .kb-onboard.json", warning)
+        self.assertIn("run this dry run again", warning)
+        self.assertIn("payload/render/<path>", warning)
+        line = next(x for x in planner.summary(p).splitlines() if x.strip().startswith("AGENTS.md:"))
+        self.assertIn("cannot be re-rendered: .kb-onboard.json is missing (needs KB_NAME, KB_OWNER)",
+                      line)
+        self.assertEqual(p["questions"], [])  # apply's values are not the route here
+
+    def test_values_saved_then_each_file_is_a_proposal(self):
+        (self.base / kt.ONBOARD_VALUES).unlink()
+        fx.git(self.base, "add", "-A")
+        fx.git(self.base, "commit", "-q", "-m", "no render inputs")
+        stamp = kt.read_stamp(self.base)
+        for entry in stamp["rendered"].values():
+            entry["output_hash"] = None  # what an adoption without values records
+        self.edit(kt.STAMP, kt.dump_json(stamp).decode("utf-8"))
+        # The owner's answers, written by the agent before the second dry run.
+        fx.write_tree(self.base, {kt.ONBOARD_VALUES: kt.dump_json(fx.VALUES)})
+        p = self.plan("0.3.0", changes={"AGENTS.template.md": self.NEW_AGENTS})
+        e = self.rendered(p)["AGENTS.md"]
+        self.assertEqual((e["status"], e["writable"], e["missing"]), ("edited", False, []))
+        self.assertFalse(any(w.startswith(".kb-onboard.json is missing") for w in p["warnings"]))
+        self.assertTrue(p["track_onboard"])
 
     def test_null_output_hash_is_a_proposal_that_says_why(self):
         # Adoption records null when the file is not the release's rendering: an older
@@ -296,6 +343,78 @@ class RenderedTest(PlannerCase):
 
     def test_unchanged_template_is_current(self):
         self.assertEqual({e["status"] for e in self.plan()["rendered"]}, {"current"})
+
+    def test_current_file_the_stamp_does_not_record_is_pending(self):
+        # A proposal taken whole on a base already on the source's version: only apply can
+        # record its output hash, so the plan must not stop at "up to date".
+        stamp = kt.read_stamp(self.base)
+        stamp["rendered"]["AGENTS.md"]["output_hash"] = None
+        self.edit(kt.STAMP, kt.dump_json(stamp).decode("utf-8"))
+        p = self.plan("0.2.0")
+        e = self.rendered(p)["AGENTS.md"]
+        L = kt.content_hash((self.base / "AGENTS.md").read_bytes())
+        self.assertEqual((e["status"], p["up_to_date"]), ("current", False))
+        self.assertEqual(p["stamp"]["rendered"]["AGENTS.md"]["output_hash"], L)
+        self.assertIn("AGENTS.md: matches the new template; the stamp will record it",
+                      planner.summary(p))
+
+    def test_recorded_current_files_stay_up_to_date(self):
+        self.assertTrue(self.plan("0.2.0")["up_to_date"])
+
+
+class StaleReferenceTest(PlannerCase):
+    """An instruction file the plan does not write may still name what the template
+    removed or renamed: the plan says so, with the new name."""
+    OLD = {".claude/commands/demo.md": "demo command\n"}
+    MOVED = {".claude/commands/demo.md": None, ".claude/commands/b/demo.md": "demo command\n",
+             ".claude/skills/demo/SKILL.md": None, ".claude/skills/demo/scripts/tool.py": None,
+             ".claude/skills/brain-demo/SKILL.md": "---\nname: brain-demo\n---\n",
+             ".claude/skills/brain-demo/scripts/tool.py": "print('tool v1')\n"}
+    TEXT = ("# Test KB\n\nRun `/demo` (or /b:demo later), then "
+            "`python .claude/skills/demo/scripts/tool.py`.\nHooks: .claude/hooks/hook.py. "
+            "Mine: .claude/skills/mine/SKILL.md and /mine. See https://example.com/a/b.\n")
+
+    def setUp(self):
+        self.tmp = fx.TempDir()
+        self.base = make_instance(self.tmp.path / "kb", files=fx.template("0.2.0", self.OLD))
+        self.n = 0
+
+    def stale(self, plan):
+        return [w for w in plan["warnings"] if "no longer ships" in w]
+
+    def test_old_command_and_old_script_path_are_named_with_their_new_names(self):
+        self.edit("AGENTS.md", self.TEXT)
+        p = self.plan("0.3.0", changes={**self.OLD, **self.MOVED})
+        self.assertEqual(self.stale(p), [
+            "AGENTS.md names what this release no longer ships: /demo (now /b:demo), "
+            ".claude/skills/demo/scripts/tool.py (now .claude/skills/brain-demo/scripts/tool.py)"])
+        self.assertIn("WARNING: AGENTS.md names what this release no longer ships",
+                      planner.summary(p))
+
+    def test_nothing_stale_while_the_template_still_ships_it(self):
+        self.edit("AGENTS.md", self.TEXT)
+        self.assertEqual(self.stale(self.plan("0.3.0", changes=self.OLD)), [])
+
+    def test_a_starter_note_the_template_dropped_is_not_named(self):
+        # Seeded files stay in the base when the template drops them.
+        self.assertIn("content/REFERENCE/Example.md", fx.git(self.base, "ls-files").splitlines())
+        self.edit("AGENTS.md", "# Test KB\n\nSee content/REFERENCE/Example.md.\n")
+        p = self.plan("0.3.0", changes={**self.OLD, "content/REFERENCE/Example.md": None})
+        self.assertEqual(self.stale(p), [])
+
+    def test_a_file_the_plan_rewrites_is_not_scanned(self):
+        # An untouched AGENTS.md that names /demo follows its changed template by default:
+        # the old text goes with the re-render.
+        old_tpl = {**self.OLD, "AGENTS.template.md": "# {{KB_NAME}}\n\nRun /demo.\n"}
+        self.tmp.cleanup()
+        self.tmp = fx.TempDir()
+        self.base = make_instance(self.tmp.path / "kb", files=fx.template("0.2.0", old_tpl))
+        self.assertIn("/demo", (self.base / "AGENTS.md").read_text(encoding="utf-8"))
+        p = self.plan("0.3.0", changes={**self.MOVED,
+                                        "AGENTS.template.md": "# {{KB_NAME}}\n\nRun /b:demo.\n"})
+        e = {x["path"]: x for x in p["rendered"]}["AGENTS.md"]
+        self.assertEqual((e["requested"], e["writable"]), (True, True))
+        self.assertEqual(self.stale(p), [])
 
 
 class SeededAndAuthorTest(PlannerCase):

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 import types
 from pathlib import Path
 
@@ -54,6 +55,19 @@ def load_renderer(code: bytes) -> types.ModuleType:
     return mod
 
 
+MISSING_VALUES = "missing values for: "
+MISSING_FLAG = "conditional flag not in values: "
+
+
+def missing_in(error: str) -> tuple[list[str], bool] | None:
+    """The keys a RenderError names as missing, and whether they are conditional flags;
+    None for any other error."""
+    for prefix in (MISSING_VALUES, MISSING_FLAG):
+        if error.startswith(prefix):
+            return [k.strip() for k in error[len(prefix):].split(",")], prefix == MISSING_FLAG
+    return None
+
+
 def render(code: bytes | None, template: bytes, values: dict) -> tuple[bytes | None, list[str], str | None]:
     """(output, missing keys, error) for one template rendered with `values`."""
     if code is None:
@@ -62,12 +76,35 @@ def render(code: bytes | None, template: bytes, values: dict) -> tuple[bytes | N
     try:
         out = mod.render(template.decode("utf-8"), values)
     except mod.RenderError as e:
-        msg = str(e)
-        for prefix in ("missing values for: ", "conditional flag not in values: "):
-            if msg.startswith(prefix):
-                return None, [k.strip() for k in msg[len(prefix):].split(",")], None
-        return None, [], msg
+        found = missing_in(str(e))
+        return (None, found[0], None) if found else (None, [], str(e))
     return out.encode("utf-8"), [], None
+
+
+def needed_keys(code: bytes | None, template: bytes) -> tuple[list[str], list[str]]:
+    """(keys, flags): every value `template` needs, and which of them are conditional
+    flags, as the template's own render.py reports them. Rendered with a placeholder
+    for each key reported missing, until it renders; a placeholder is truthy, so the
+    keys inside conditional blocks count too."""
+    if code is None:
+        return [], []
+    mod = load_renderer(code)
+    text = template.decode("utf-8")
+    values: dict = {}
+    flags: set = set()
+    while True:
+        try:
+            mod.render(text, values)
+            break
+        except mod.RenderError as e:
+            found = missing_in(str(e))
+            new = [k for k in (found[0] if found else []) if k not in values]
+            if not new:  # rendered, or an error that no value fixes
+                break
+            if found[1]:
+                flags.update(new)
+            values.update({k: "placeholder" for k in new})
+    return sorted(values), sorted(flags)
 
 
 def read_values(instance: Path) -> dict | None:
@@ -159,7 +196,8 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
         e = {"path": out, "template": template, "L": L, "requested": requested,
              "by_default": False,
              "S_template": kt.content_hash(tpl) if tpl is not None else None,
-             "rendered": None, "missing": [], "status": None, "entry": None}
+             "rendered": None, "missing": [], "flags": [], "status": None, "entry": None,
+             "record": False}
         prev = previous.get(out)
         if adopt_files is not None:
             r_tpl = adopt_files.get(template)
@@ -178,6 +216,7 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
             e["status"] = "no-template"
         elif values is None:
             e["status"] = "no-values"
+            e["missing"], e["flags"] = needed_keys(code, tpl)
         else:
             out_bytes, missing, err = render(code, tpl, values)
             if err:
@@ -347,13 +386,41 @@ def check_invariants(plan: dict) -> None:
                    + executable, "the plan")
 
 
+def render_inputs_warning(plan: dict) -> str | None:
+    """Without .kb-onboard.json nothing is re-rendered (design D3): which instruction
+    files that leaves behind, the values they need, and the way to refresh them."""
+    lagging = [e for e in plan["rendered"] if e["status"] == "no-values"]
+    if not lagging:
+        return None
+    files = ", ".join(e["path"] + (" (its template changed since it was rendered: it lags "
+                                   "behind)" if e["template_changed"] else "") for e in lagging)
+    flags = {k for e in lagging for k in e["flags"]}
+    keys = ", ".join(k + (" (true or false)" if k in flags else "")
+                     for k in sorted({k for e in lagging for k in e["missing"]}))
+    text = (f"{kt.ONBOARD_VALUES} is missing, so these instruction files cannot be "
+            f"re-rendered: {files}. To refresh them, save values for {keys or 'the onboarding'} "
+            f"to {kt.ONBOARD_VALUES} in the base root and run this dry run again. Each file "
+            "is then a proposal: review it with --diff, and take it whole (copy the plan's "
+            "payload/render/<path> over it, commit, plan again) or merge it by hand.")
+    if plan["mode"] == "adopt":
+        text += (f" Saved before this adoption is applied, they also let it record a file "
+                 f"that equals release {plan['to_version']}'s rendering as untouched, so later "
+                 "upgrades re-render it.")
+    return text
+
+
 def finish(plan: dict, instance: Path, payload: dict) -> dict:
-    """Common warnings: untracked render inputs, uncommitted planned paths."""
+    """Common warnings: missing or untracked render inputs, uncommitted planned paths."""
     check_invariants(plan)
     check_links(plan, instance)
+    lagging = render_inputs_warning(plan)
+    if lagging:
+        plan["warnings"].append(lagging)
     if plan["git"]:
         if (instance / kt.ONBOARD_VALUES).is_file() and not tracked(instance, kt.ONBOARD_VALUES):
+            # Only a commit tracks it, so the plan is not up to date while it is untracked.
             plan["track_onboard"] = True
+            plan["up_to_date"] = False
             plan["warnings"].append(
                 f"{kt.ONBOARD_VALUES} is not tracked by git; the commit will add it so "
                 "the render inputs travel with the base")
@@ -493,10 +560,80 @@ def plan_upgrade(instance: Path, source: sources.Source, *, rerender: bool = Fal
         "rendered": {e["path"]: e["entry"] for e in entries if e["entry"]},
     }
     plan_executable(plan, instance, source.manifest, S_owned)
+    # A file that equals its fresh rendering is recorded by apply, also when nothing else
+    # changes (design D4): a proposal taken whole becomes writable again.
+    for e in entries:
+        e["record"] = e["status"] == "current" and stamp["rendered"].get(e["path"]) != e["entry"]
     pending = [a for a in plan["actions"] if a["kind"] != "keep"]
     plan["up_to_date"] = (source.version == stamp["version"] and not pending and not plan["modes"]
-                          and not any(e["requested"] and e["writable"] for e in entries))
+                          and not any(e["requested"] and e["writable"] for e in entries)
+                          and not any(e["record"] for e in entries))
+    known = set(source.index.files) | set(stamp["files"])
+    plan["warnings"] += stale_warnings(
+        instance, entries, owned_paths(known, source.manifest),
+        shipped_paths(source.files, source.manifest),
+        lambda e: not (e["status"] == "current" or (e["requested"] and e["writable"])))
     return finish(plan, instance, payload)
+
+
+# --- stale references in instruction files -------------------------------------------
+
+# A command as a word of its own (`/lint`, `/b:lint`), not a step of a path or a URL.
+COMMAND = re.compile(r"(?<![\w/.:-])/([a-z][a-z0-9_-]*)(?::([a-z][a-z0-9_-]*))?(?![\w/:-])")
+PATH_TOKEN = re.compile(r"[\w.-]+(?:/[\w.-]+)+")
+COMMANDS = ".claude/commands/"
+
+
+def shipped_paths(paths, manifest: kt.Manifest) -> set[str]:
+    """The paths a base gets from the template: everything but template-development files."""
+    return {p for p in paths if manifest.classify(p) != "author"}
+
+
+def owned_paths(paths, manifest: kt.Manifest) -> set[str]:
+    """The paths whose removal an upgrade carries out. A seeded file (a starter note)
+    stays in the base when the template drops it, so naming it is still right."""
+    return {p for p in paths if manifest.classify(p) == "owned"}
+
+
+def stale_references(text: str, known: set[str], target: set[str]) -> list[str]:
+    """What `text` names that the template once owned (`known`) and the tree the base
+    gets (`target`) no longer has (design D5): file paths written in full, and commands
+    as their files under .claude/commands/. Each with its new name when renamed_to finds
+    one. Paths the template never shipped (the base's own skills, notes) are never named."""
+    found = []
+    for m in COMMAND.finditer(text):
+        ns, name = (m.group(1), m.group(2)) if m.group(2) else (None, m.group(1))
+        found.append((m.start(), m.group(0), f"{COMMANDS}{ns}/{name}.md" if ns else
+                      f"{COMMANDS}{name}.md"))
+    for m in PATH_TOKEN.finditer(text):
+        token = m.group(0).rstrip(".")
+        found.append((m.start(), token, token))
+    items, seen = [], set()
+    for _, shown, path in sorted(found):
+        if path in seen or path not in known or path in target:
+            continue
+        seen.add(path)
+        new = renamed_to(path, sorted(target))
+        if new and path.startswith(COMMANDS) and new.startswith(COMMANDS) and new.endswith(".md"):
+            new = "/" + new[len(COMMANDS):-len(".md")].replace("/", ":")
+        items.append(f"{shown} (now {new})" if new else shown)
+    return items
+
+
+def stale_warnings(instance: Path, entries: list[dict], known: set[str], target: set[str],
+                   scanned) -> list[str]:
+    """One warning per instruction file the plan leaves as it is (`scanned`) that names
+    removed paths or commands. Information only: nothing is written because of it."""
+    warnings = []
+    for e in entries:
+        f = instance / e["path"]
+        if not scanned(e) or not f.is_file():
+            continue
+        items = stale_references(f.read_bytes().decode("utf-8", "replace"), known, target)
+        if items:
+            warnings.append(f"{e['path']} names what this release no longer ships: "
+                            + ", ".join(items))
+    return warnings
 
 
 # --- adoption ------------------------------------------------------------------------
@@ -638,6 +775,8 @@ def plan_adopt(instance: Path, source: sources.Source, *, base: str | None = Non
     payload.update(rpayload)
     plan["rendered"], plan["questions"] = entries, []
     plan["render_py"] = kt.content_hash(rpayload["render.py"]) if "render.py" in rpayload else None
+    plan["warnings"] += stale_warnings(instance, entries, owned_paths(index.files, man),
+                                       shipped_paths(rtree.files, man), lambda e: True)
     plan["stamp"] = {
         "repository": man.repository,
         "version": release,
@@ -736,13 +875,14 @@ def render_note(e: dict, mode: str) -> str:
     if s == "no-template":
         return "the source has no template for it"
     if s == "no-values":
-        return f"{kt.ONBOARD_VALUES} is missing, so changes can only be proposed"
+        needs = f" (needs {', '.join(e['missing'])})" if e["missing"] else ""
+        return f"cannot be re-rendered: {kt.ONBOARD_VALUES} is missing{needs}"
     if s == "missing-values":
         return "the new template needs values: " + ", ".join(e["missing"])
     if s == "error":
         return f"cannot render: {e.get('error')}"
     if s == "current":
-        return "matches the new template"
+        return "matches the new template" + ("; the stamp will record it" if e.get("record") else "")
     changed = "template text changed upstream; " if e.get("template_changed") else ""
     if mode == "adopt":
         return ("not written during adoption; " +

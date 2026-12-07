@@ -602,10 +602,56 @@ class ProvenanceTest(SafetyCase):
         self.assertIn("cannot show where it comes from", err)
         self.assertIn("is a setting of that clone, not proof", err)
         prov = self.fetch("--source", str(repo), "--allow-repository", fx.REPO)["provenance"]
+        # The tag is read with git from the clone, like its commit: shown, never verified.
         self.assertEqual(prov, {"repository": None, "claimed_repository": fx.REPO,
-                                "version": "0.3.0", "tag": None, "commit": sha,
+                                "version": "0.3.0", "tag": "v0.3.0", "commit": sha,
                                 "from": str(repo), "origin_remote": origin, "verified": None,
                                 "base_repository": fx.REPO, "same_repository": None})
+
+    ENGINE = ".claude/skills/brain-upgrade/scripts/upgrade.py"
+
+    def clone_past_its_tag(self, later_version="0.3.0"):
+        """A clone tagged v0.3.0, then a later commit and an uncommitted edit, both of
+        which change the engine: the checkout of a maintainer working on the template."""
+        repo = self.tmp.path / f"tpl{self.n}"
+        self.n += 1
+        fx.git_init(repo)
+        sha = fx.commit_tree(repo, fx.template("0.3.0", {self.ENGINE: "# engine of v0.3.0\n"}),
+                             "release", tag="v0.3.0")
+        fx.commit_tree(repo, fx.template(later_version, {self.ENGINE: "# later engine\n"}), "later")
+        (repo / self.ENGINE).write_text("# uncommitted engine\n", encoding="utf-8")
+        return repo, sha
+
+    def test_a_clone_runs_the_engine_of_the_tag_it_was_read_from(self):
+        repo, sha = self.clone_past_its_tag()
+        out = self.fetch("--source", str(repo), "--to", "0.3.0", "--allow-repository", fx.REPO)
+        engine = Path(out["engine"]).resolve()
+        self.assertTrue(out["engine_exists"])
+        self.assertEqual(engine.read_bytes(), b"# engine of v0.3.0\n")
+        self.assertFalse(engine.is_relative_to(repo.resolve()), engine)
+        # The unpacked tag is one of fetch's temporary folders, so Phase 8 deletes it.
+        root = Path(out["root"]).resolve()
+        self.assertTrue(engine.is_relative_to(root))
+        self.assertIn(os.path.normcase(str(root.parent)),
+                      [os.path.normcase(str(Path(f).resolve())) for f in out["temp_folders"]])
+        self.assertEqual((out["provenance"]["commit"], out["provenance"]["tag"]), (sha, "v0.3.0"))
+        self.assertTrue(any("tag v0.3.0" in w for w in out["warnings"]), out["warnings"])
+
+    def test_a_clone_past_its_tag_reports_no_tag(self):
+        repo, _ = self.clone_past_its_tag(later_version="0.4.0")
+        out = self.fetch("--source", str(repo), "--allow-repository", fx.REPO)
+        self.assertIsNone(out["provenance"]["tag"])
+        self.assertTrue(any("not a release" in w for w in out["warnings"]), out["warnings"])
+        # Not even untagged work runs from the working tree: the committed HEAD does.
+        self.assertEqual(Path(out["engine"]).read_bytes(), b"# later engine\n")
+
+    def test_plan_reads_the_tag_fetch_named(self):
+        # Phase 3 keeps --to with a clone: without it, plan would read HEAD (0.4.0, untagged).
+        repo, sha = self.clone_past_its_tag(later_version="0.4.0")
+        code, out, err = self.plan(repo, "--to", "0.3.0")
+        self.assertEqual(code, 0, err)
+        plan = json.loads(self.planfile.read_text(encoding="utf-8"))
+        self.assertEqual((plan["source"]["ref"], plan["source"]["commit"]), ("v0.3.0", sha))
 
     def test_consent_must_name_the_claimed_repository(self):
         repo, _ = self.clone("git@github.com:someone/fork.git", claims="someone/fork")

@@ -139,9 +139,11 @@ behaviour).
 
 - `dev/check_manifest.py` — the release check: every tracked file has a class, the
   manifest version equals the newest `## [X.Y.Z]` in `CHANGELOG.md`, `package.json` has
-  no `version`, no section heading repeats within one version, and the manifest's
-  `executable` list matches the files tracked as executable, both ways.
-  `tests/run_tests.py` runs it.
+  no `version`, no section heading repeats within one version, the manifest's
+  `executable` list matches the files tracked as executable, both ways, and every folder
+  the manifest's `exclude` names as `<folder>/**` is ignored by a rule in the root
+  `.gitignore` (`.kb-upgrade-backup/` aside; a rule in `.git/info/exclude` does not
+  count, because bases never get it). `tests/run_tests.py` runs it.
 - `dev/build_known_hashes.py` — regenerates `.claude/skills/brain-upgrade/known-hashes.json`,
   the history index adoption uses: every hash each owned- and author-class file has had
   in every commit reachable from HEAD, with the releases each state belongs to.
