@@ -58,12 +58,12 @@ outcomes only.
   (title, type `compiled-note`, folder `RECIPES/` from `schema.yml`, 3 notes drawn on, no
   contradiction) and stopped. It also named the misplaced note it drew on. A second run
   with "cancel" wrote no article, no link back and no log row; HEAD unchanged.
-- **Open, for Paweł:** the unattended run did write: it rebuilt the three index files
-  before the plan, because the trial had added notes without a reindex and the
-  navigation protocol rebuilds stale indexes first. The spec says an unattended compile
-  "writes nothing"; whether that covers the index rebuild is for Paweł to rule on (narrow
-  the wording to the article and the log, or keep compile from reindexing before the
-  reply).
+- The unattended run did write one thing: it rebuilt the three index files before the
+  plan, because the trial had added notes without a reindex and the navigation protocol
+  rebuilds out-of-date indexes first. The spec then said an unattended compile "writes
+  nothing". Paweł decided on 2026-12-07 to narrow the wording: without a reply compile
+  writes no article, changes no note and appends no log row, and the index rebuild
+  stays (spec, skill, `design.md` D9, proposal and `CHANGELOG.md`).
 
 **Group B, after the rebase onto PL-996** (`c251d38`), skill level in the same copy, with
 the merged ingest skill and one fictional source in the inbox:

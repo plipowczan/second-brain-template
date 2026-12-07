@@ -390,8 +390,11 @@ Reply OK to write it, or correct the title, type or folder. Reply "cancel" to st
 ```
 
 The topic is the one most of the drawn-on notes share. It writes as confirmed or
-corrected; on "cancel" it writes nothing and appends no log row. A run where nobody can
-reply stops after this message and writes nothing: compile has no batch mode.
+corrected; on "cancel" it writes no article, changes no note and appends no log row. A
+run where nobody can reply stops after this message the same way: compile has no batch
+mode. Indexes it found out of date and rebuilt before the message, as the navigation
+protocol asks of every operation, stay rebuilt (Paweł's decision of 2026-12-07, after
+the trial).
 
 This holds from the upgrade on, declaration or not, and it changes one use: a scripted,
 unattended compile (`claude -p "/b:compile …"`) used to write and now stops before
@@ -478,8 +481,8 @@ follows it; its description stays as PL-996 leaves it.
 - [Case-insensitive matching on a case-sensitive file system] → two folders that differ
   only in case are taken as one; rare, and only a warning depends on it.
 - [Compile now waits for a reply] → one more message per compile; the plan is where a
-  wrong folder is cheapest to fix, as in ingest. An unattended compile writes nothing
-  (D9).
+  wrong folder is cheapest to fix, as in ingest. An unattended compile writes no article
+  and no log row (D9).
 - [PyYAML missing in a base onboarded after this change] → its own types live only in
   `schema.yml`, which the fallback cannot read, so lint reports their notes as
   `bad_type` (a warning; the hook does not block on it). `show` names the source as the

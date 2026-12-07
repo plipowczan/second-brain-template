@@ -65,7 +65,8 @@ place, a soft gate.)
 enforces the same fields and blocks the same commits as in `0.5.1`. These change at once:
 
 - `/b:compile` shows its target and waits for a reply. A run nobody can answer (a
-  scripted `claude -p "/b:compile …"`) now stops before writing.
+  scripted `claude -p "/b:compile …"`) now stops before it writes the article or a log
+  row.
 - The ingest plan names folder and type and says that the base has no declaration.
 - An untouched `AGENTS.md`, re-rendered by the upgrade, points to `schema.yml` and
   `note_types.py show` instead of listing types and subfolders.

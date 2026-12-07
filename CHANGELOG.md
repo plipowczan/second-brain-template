@@ -131,7 +131,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 - **`/b:compile` shows where the article goes and waits.** Before writing it sends one
   message (title, type, folder, the notes it draws on, contradictions) and writes as you
   confirm or correct it. A compile nobody can answer, such as a scheduled or scripted
-  `claude -p "/b:compile …"`, now stops before writing.
+  `claude -p "/b:compile …"`, now stops there: no article, no changed note, no log row.
+  Indexes it finds out of date may still be rebuilt first, as by any operation.
 
   Existing bases: run `/b:compile` where you can reply.
 - **The `/b:ingest` plan says where each new note goes.** Its `Create` line names the

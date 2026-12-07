@@ -25,7 +25,7 @@ Trigger phrases: "compile X", "write article about X", "napisz artykuł o X". Th
    Reply OK to write it, or correct the title, type or folder. Reply "cancel" to stop.
    ```
 
-   Write as confirmed or corrected. On "cancel", write nothing and log nothing. A run where nobody can reply (a scheduled or scripted run) stops after this message and writes nothing: compile has no batch mode.
+   Write as confirmed or corrected. On "cancel", write no article, change no note and log nothing. A run where nobody can reply (a scheduled or scripted run) stops after this message, with no article, no changed note and no log row: compile has no batch mode. Indexes you rebuilt before the message because they were out of date (Navigation Protocol) stay rebuilt.
 5. Write the synthesized article, citing sources as `[[wikilinks]]`.
    **Mark contradictions, never smooth them over.** When the notes you compile from disagree, keep both claims in the article and put a callout where they meet:
 
@@ -45,7 +45,7 @@ Trigger phrases: "compile X", "write article about X", "napisz artykuł o X". Th
    python .claude/skills/brain-reindex/scripts/oplog.py append --op compile --count created=1 --count updated=<notes that got a link back> --note <the new article> --note <each updated note>
    ```
 
-   Note paths are relative to `content/`, without `.md`. Write no row when the run was cancelled or wrote nothing. When `oplog.py` is missing, skip the row and say so.
+   Note paths are relative to `content/`, without `.md`. Write no row when the run was cancelled or wrote no article. When `oplog.py` is missing, skip the row and say so.
 
 ## Closing message
 

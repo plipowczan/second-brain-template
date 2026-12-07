@@ -56,7 +56,7 @@ Group A (sections 1 to 6) can be implemented as soon as the design is accepted. 
 
 ## 5. Compile and import (D9, D10)
 
-- [x] 5.1 `brain-compile/SKILL.md`: the message of D9 between reading and writing, folder from `note_types.py show`, the topic most drawn-on notes share; write as confirmed or corrected; "cancel" or nobody to reply writes nothing and logs nothing; description pattern, `## Calibration` (a compiled note in a guessed folder) and the closing report shape
+- [x] 5.1 `brain-compile/SKILL.md`: the message of D9 between reading and writing, folder from `note_types.py show`, the topic most drawn-on notes share; write as confirmed or corrected; "cancel" or nobody to reply writes no article, changes no note and logs nothing; description pattern, `## Calibration` (a compiled note in a guessed folder) and the closing report shape
 - [x] 5.2 `brain-import/SKILL.md` Prompt B: proposals from the declaration; `new-direct` notes outside their type's accepted folders become rows of the same table; an undeclared incoming type is named in the report; still at most two prompts; description pattern
 
 ## 6. Starter content (D12)
@@ -85,7 +85,7 @@ folder, where `CLAUDE.md` is not loaded.
 - [ ] 9.1 Onboarding on a fresh copy of the template writes a format-2 `schema.yml` with an own type, and `note_types.py show` reports no problem
 - [x] 9.2 An ingest takes the template and folder from the declaration, and its plan shows them; correcting one note's folder in the reply writes it there and the log row has `corrected=1`
 - [x] 9.3 A note placed on purpose in a wrong subfolder gives one `outside_type_folder` warning, and a commit with the hook enabled goes through
-- [x] 9.4 `/b:compile` shows title, type and folder before writing; a "cancel" writes nothing
+- [x] 9.4 `/b:compile` shows title, type and folder before writing; a "cancel" writes no article and no log row
 - [ ] 9.5 `/b:upgrade` of a `0.5.1` copy with an edited `schema.yml`: the file is unchanged by the upgrade commit, the `CHANGELOG.md` entry asks for `init` (the `0.5.1` skill has no offer of its own), the declaration keeps the owner's types and fields, every note the hook passed before still passes, and the first lint shows only the outliers
 - [ ] 9.6 Adoption of a copy without a stamp onto the newest release: the offer follows the adoption commit
 - [ ] 9.7 Record the results (counts and outcomes only) in `review.md` of this change, in the PR description and in the report under PL-997
