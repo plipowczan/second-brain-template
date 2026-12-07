@@ -111,11 +111,13 @@ session folder of Codex exists, it SHALL say that Codex sessions are not read.
 - **WHEN** the period starts 60 days ago and the oldest trace is 30 days old
 - **THEN** the digest reports the window it covers and says that older traces are deleted after `cleanupPeriodDays`
 
-### Requirement: Unknown trace lines are skipped and counted
+### Requirement: Unreadable trace lines are skipped and counted
 
-The digest SHALL skip a trace line it cannot parse or whose record type it does not
-know. It SHALL count those lines, report the count, and still report the rest.
+The digest SHALL skip a trace line it cannot parse, and a record of a type it reads
+(user, assistant, session cost) whose shape it does not recognise. It SHALL count those
+lines, report the count, and still report the rest. It SHALL ignore records of types it
+does not read.
 
 #### Scenario: Line from a newer version
-- **WHEN** a trace holds a record type the digest does not know and one truncated line
+- **WHEN** a trace holds one truncated line, one assistant record whose usage is not an object, and a record of a type the digest does not read
 - **THEN** the digest reports the period from the other lines and says it skipped two lines

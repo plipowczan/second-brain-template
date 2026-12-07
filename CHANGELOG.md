@@ -8,6 +8,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Added
+- **A session digest: what your Claude Code sessions in this base cost and read.**
+  `python .claude/skills/brain-review/scripts/session_digest.py --days 30 --format table`
+  reads the session traces Claude Code keeps on your computer for this base, its git
+  worktrees and any earlier location you pass with `--path`. It shows the sessions, the
+  runs, tokens and time of each command or skill, the cost where Claude Code recorded
+  one, the notes read most and the notes not read in the sessions it found. It writes
+  nothing, sends nothing and prints no prompt, answer or note text. It says when it found
+  no traces, or when they start after the period. Claude Code deletes them after 30 days
+  by default. `ENVIRONMENTS.md` has a new section on what a session leaves on your
+  computer, the retention setting and OpenTelemetry export as an option for advanced
+  users. Codex sessions are not read.
+
+  Existing bases: `/b:upgrade` brings the script and `ENVIRONMENTS.md`; nothing else to do.
 - **Research a gap your notes could not answer.** When `/b:qa` saves an answer that still
   lists gaps, it now asks whether to research them on the web. You see each gap with the
   exact search query, numbered, and pick some or none; nothing is searched or written

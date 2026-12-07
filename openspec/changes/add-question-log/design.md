@@ -38,10 +38,17 @@ documentation, and a change that only measures. Facts checked on 2026-12-07 at
   only, carry a session cost total. The folder of a base is named after its path, with
   every character other than a letter or a digit written as `-`. That naming is **not
   documented**. It is lossy: two paths can map to one name.
-- **Not seen, from the documentation only:** subagent transcripts under
-  `<session>/subagents/` (<https://code.claude.com/docs/en/claude-directory>). The demo
-  traces held none. Two things are left for task 1.3 to confirm: how a subagent file
-  links to the turn that started it, and the `entrypoint` value of a `claude -p` run.
+- **Confirmed in task 1.3, on traces of other projects on the same computer** (structure
+  only, no content). Subagent transcripts sit under `<session>/subagents/`, as
+  <https://code.claude.com/docs/en/claude-directory> says. The demo traces held none.
+  - A subagent record carries the parent's `sessionId`, and its user records carry the
+    `promptId` of the parent turn that started it. Prompts and tool results carry
+    `promptId` in the main file too; assistant records do not.
+  - Besides `cli` and `claude-desktop`, the entrypoints seen were `sdk-cli` and `sdk-py`.
+    The digest treats an entrypoint starting with `sdk-` as headless. The trial (6.1)
+    checks that a `claude -p` run is counted as one.
+  - The session cost is a `cost-state` record with a running `totalCostUSD` that never
+    decreases. It has no timestamp.
 - **Parallel changes,** as their branches stood on 2026-12-07, both not yet merged.
   - Gap research (PL-996, implemented) adds a step 8 to `brain-qa` that checks every gap
     before the answer states it, and counts the gaps it found answered, whether or not
@@ -234,8 +241,11 @@ For the period, by record time (UTC):
 - **Time:** from the turn's first record to its last record, before the next user
   prompt.
 - **Cost:** only from cost totals the trace itself records. Otherwise "not recorded". The
-  template carries no price table: prices change and models come and go, and a stale
-  table would give a confident wrong number.
+  trace keeps a running total per session, with no time of its own. So the cost is a
+  sum over whole sessions that have a turn in the period, with the number of sessions
+  that carry a total, and it is never split by operation. The template carries no price
+  table: prices change and models come and go, and a stale table would give a confident
+  wrong number.
 - **Reading:** a `Read` call, in the session or its subagents, on a note under
   `content/`, by lint's definition of a note. It reports the notes read most (top 20)
   and the notes in the vault now that were not read in the sessions found (a count,
@@ -243,9 +253,11 @@ For the period, by record time (UTC):
   "never read".
 
 Named limits: a note read through the shell (`cat`), matched by a search or opened by an
-index script is not counted as read. Trace lines of a type the digest does not know, or
-lines it cannot parse, are skipped and counted, and the output says how many. The
-format is not documented and changes between versions.
+index script is not counted as read. A line the digest cannot parse, or a user,
+assistant or cost record whose shape it does not recognise, is skipped and counted, and
+the output says how many. Records of other types are ignored, because a trace holds many
+bookkeeping types that come and go between versions. Counting them would hide the lines
+that matter. The format is not documented and changes between versions.
 
 ### D9. The digest reads only, stays local and prints no content
 

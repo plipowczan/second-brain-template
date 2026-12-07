@@ -138,6 +138,45 @@ upgrade and commit; later upgrades show it as a `restore?` row, not selected.
 **Keep `.agents/` and `.codex/` even if you never use Codex.** Claude Code does not read
 them, and deleting them brings back a `restore?` row for each file at every upgrade.
 
+## What a session leaves on your computer
+
+**Claude Code keeps a trace of every session** on the computer it runs on. That covers the
+CLI, the desktop app's Code tab and headless `claude -p` runs. The traces sit in
+`~/.claude/projects/`, one folder per working directory, as plain text: your prompts, the
+answers, every tool call and its result, and the token counts. They stay on that computer
+and do not travel with the base. Claude Code deletes them after **30 days** by default.
+`cleanupPeriodDays` in your user settings (`~/.claude/settings.json`) changes that
+(minimum 1). Sessions last used in Claude Desktop are kept until
+`desktopSessionCleanupPeriodDays` says otherwise. `CLAUDE_CODE_SKIP_PROMPT_HISTORY`, or
+`--no-session-persistence` with `-p`, writes no trace. `CLAUDE_CONFIG_DIR` moves the whole
+`~/.claude` folder. The template changes none of these: they apply to every project on the
+computer, and keeping plain-text transcripts longer is your call.
+
+**The session digest reads them for this base,** and writes nothing:
+
+```bash
+python .claude/skills/brain-review/scripts/session_digest.py --days 30 --format table
+```
+
+It shows the sessions (interactive and headless), the runs, tokens and time of each
+command or skill, the cost where Claude Code recorded one, the notes read most and the
+notes not read in the sessions it found. It prints no prompt, answer or note text. It
+counts the base's folder, its git worktrees and any earlier location you pass with
+`--path`. A folder that looks like an earlier location is named, not counted. It says
+when the traces start after the period does. Codex keeps its sessions elsewhere, in
+another format, and the digest does not read them.
+
+**OpenTelemetry, for advanced users.** Claude Code can export metrics (sessions, tokens,
+cost, active time) and events to a collector you run. This is off unless you set
+`CLAUDE_CODE_ENABLE_TELEMETRY=1` and an exporter. Prompt text and tool arguments,
+file paths included, stay out unless you also set `OTEL_LOG_USER_PROMPTS` or
+`OTEL_LOG_TOOL_DETAILS`. When you sign in with OAuth (a Claude.ai account), your email is sent as an attribute
+to that collector. There is no
+exporter to a file. A repository's `.claude/settings.json` cannot switch export on, so
+the template does not: set it in your shell or your user settings. See
+[Monitoring](https://code.claude.com/docs/en/monitoring-usage) and
+[Data usage](https://code.claude.com/docs/en/data-usage).
+
 ## Updating the template without a terminal
 
 `/b:upgrade` is a set of Python commands the agent runs for you, so it works wherever
@@ -156,7 +195,8 @@ filesystem connector — but that is more technical and unnecessary to start.
 
 ---
 
-_Sources: code.claude.com/docs (desktop, `.claude` directory, memory),
+_Sources: code.claude.com/docs (desktop, `.claude` directory, memory; monitoring and
+data usage, 2026-12-07),
 code.visualstudio.com/docs (agent customization: custom instructions, agent skills,
 prompt files), docs.github.com/copilot (cloud agent, Copilot CLI skill locations),
 learn.chatgpt.com/docs (Codex: skills, hooks, AGENTS.md, config reference; formerly
