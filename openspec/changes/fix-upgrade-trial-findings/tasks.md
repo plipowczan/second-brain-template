@@ -1,10 +1,11 @@
 # Tasks
 
-The design is not accepted yet. The maintainer allowed the code to go into a draft pull
-request before that; the open questions are in `design.md` (Q1-Q4) and the review record
-is in `review/` (the resolution: `review/goldfish_review_report.md`). The tasks follow the
-recommended answers: Q1 and Q4 go to changes of their own, so `apply` keeps its rule and
-`plan` has no engine check here; `.kb-upgrade-backup/` stays exempt (Q2); D5 stays (Q3).
+The maintainer allowed the code to go into a draft pull request before the design was
+reviewed. The review record is in `review/` (the resolution:
+`review/goldfish_review_report.md`). The maintainer answered the open questions of
+`design.md` (Q1-Q4) on 2026-12-08, each as recommended, and the tasks follow those
+answers: Q1 and Q4 go to changes of their own, so `apply` keeps its rule and `plan` has no
+engine check here; `.kb-upgrade-backup/` stays exempt (Q2); D5 stays (Q3).
 
 The rules of `CONTRIBUTING.md` apply: every commit that changes behaviour carries its
 `CHANGELOG.md` entry under `## [Unreleased]`; `python tests/run_tests.py` and

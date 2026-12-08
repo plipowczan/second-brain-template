@@ -20,6 +20,10 @@ here.
 
 Each has a recommendation, first. The tasks follow the recommendations.
 
+The maintainer answered all four on 2026-12-08, each as recommended, and accepted the cost
+of the `.gitignore` change below. Nothing in this change moves: its code and tasks
+already followed the recommendations.
+
 1. **Q1. A one-cycle route for a base without `.kb-onboard.json`?** `plan --values <file
    outside the base>` (values reach the base through `apply`, so nothing changes before a
    plan is approved), and `apply` writing a file with a `null` output hash when the owner
@@ -28,27 +32,33 @@ Each has a recommendation, first. The tasks follow the recommendations.
      keeps the rule that only a file proven untouched is written, and the skill names the
      one write before approval as an exception.
    - Alternative: keep this change's route (three dry runs, two commits) for good.
+   - **Decided (2026-12-08): yes, both, in a change of their own after this one.** This
+     change keeps its route and the rule.
 2. **Q2. Should the template's `.gitignore` list `.kb-upgrade-backup/`?**
    - **Recommended: no.** Only a base without git has the folder; the release check
      exempts it, and the template's file stays equal to graft's version of it.
    - Alternative: add it; bases with graft's lines then get a question about `.gitignore`
      once.
+   - **Decided (2026-12-08): no.** The release check keeps the exemption.
 3. **Q3. Keep D5, the scan of instruction files for removed paths and commands?**
    - **Recommended: keep it**, narrowed to full file paths and commands the template once
      owned, because the trial's stale names were exactly these and, without values, there
      is no diff that would show them.
    - Alternative: drop it for one sentence in Phase 7 and rely on the diff once values
      exist.
+   - **Decided (2026-12-08): keep it, narrowed** as D5 states.
 4. **Q4. Should `plan` check that its own engine files equal the source's, and warn on a
    mismatch?**
    - **Recommended: yes, as a warning, in a change of its own.** It is the one guard that
      also covers hand runs, a stale copy of the skill and a tag moved between `fetch` and
      `plan`; this change removes the cause for clones.
    - Alternative: rely on D1 and the skill.
+   - **Decided (2026-12-08): yes, as a warning, in a change of its own.** This change has
+     no engine check.
 
 Not a question, but a cost to see before accepting: changing `.gitignore` at all (D6, or
 any other fix of finding 4) asks every base with its own lines in `.gitignore` about the
-file once. The `CHANGELOG.md` entry says to answer `keep`.
+file once. The `CHANGELOG.md` entry says to answer `keep`. **Accepted (2026-12-08).**
 
 ## Stage 5: zoom-out and inventive catalyst
 

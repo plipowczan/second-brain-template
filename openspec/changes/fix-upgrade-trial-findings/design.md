@@ -456,6 +456,9 @@ No migration in this repository. Existing bases:
 
 ## Open Questions
 
+The maintainer answered all four on 2026-12-08, each as recommended, and accepted the
+cost of changing `.gitignore` (Risks, D6).
+
 - **Q1. Should the route of D3 become one cycle, with `plan --values <file outside the
   base>` (D3, alternative C) and `apply` writing a file with a `null` output hash when the
   owner picks its proposal in the decisions (alternative B)?** The review (IC-1, DE-M1)
@@ -468,17 +471,18 @@ No migration in this repository. Existing bases:
   or when the template of AGENTS.md changed, and only if untouched"
   (`openspec/specs/template-upgrade/spec.md`). Recommendation: yes, both, in one change of
   its own after this one; this change keeps the rule. Alternative: keep this change's
-  route for good.
+  route for good. *Decided:* yes, both, in a change of their own after this one.
 - **Q2. Should the template's `.gitignore` list `.kb-upgrade-backup/`?** Recommendation:
   no. Only a base without git has the folder, so the exemption in the check stays, and the
   template's `.gitignore` stays equal to graft's version of it (D6). Alternative: add it,
-  and bases with graft's lines get a question about `.gitignore` once.
+  and bases with graft's lines get a question about `.gitignore` once. *Decided:* no.
 - **Q3. Keep D5's scan of instruction files?** The review split on it (ZO-1 against,
   IC-4 for connecting it to Phase 7). Recommendation: keep it, narrowed to files and
   commands, because the trial's stale names were exactly these. Alternative: drop it for
-  one sentence in Phase 7, and rely on the diff once values exist.
+  one sentence in Phase 7, and rely on the diff once values exist. *Decided:* keep it,
+  narrowed.
 - **Q4. Should `plan` check that its own engine files equal the source's** (D1,
   alternative C; the review's IC-2 and DE-M4)? It is the one guard that also covers hand
   runs, a stale copy of the skill and a moved tag. Recommendation: yes, as a warning, in a
   change of its own; this change fixes the cause for clones. Alternative: rely on D1 and
-  the skill.
+  the skill. *Decided:* yes, as a warning, in a change of its own.
