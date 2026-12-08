@@ -5,7 +5,13 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
-## [Unreleased]
+## [0.6.1] - 2026-12-08
+
+A patch release. `/b:upgrade` now tells a base without `.kb-onboard.json` which
+instruction files it cannot re-render and how to refresh them, and names old commands and
+paths that `CLAUDE.md` or `AGENTS.md` still mention. With a local clone as the source,
+`fetch` runs the engine of the tag it reads, not the clone's working tree, and shows the
+clone's tag. The template's `.gitignore` now ignores graft's folder.
 
 ### Fixed
 - **Instruction files without render inputs are no longer left behind silently.** A base
