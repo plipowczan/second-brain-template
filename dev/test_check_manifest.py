@@ -13,6 +13,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SCRIPT = HERE / "check_manifest.py"
+sys.path.insert(0, str(ROOT / ".claude" / "skills" / "brain-upgrade" / "scripts"))
+
+import planner  # noqa: E402
 
 
 def git(cwd, *args):
@@ -101,6 +104,54 @@ class CheckManifestTest(unittest.TestCase):
         r = self.check()
         self.assertEqual(r.returncode, 1)
         self.assertIn("executable: .githooks/gone is listed", r.stdout)
+
+    # graft (a code-index MCP server) appends exactly these lines to a .gitignore that
+    # has no rule for its folder, and leaves one that has it alone.
+    GRAFT_LINES = ("\n# graft's local graph cache — regenerable, not committed "
+                   "(run `graft build`).\n/graft/\n")
+
+    def ignored_by(self, path):
+        """The file whose rule makes git ignore `path` in the copy, or None: the reading
+        the check itself uses."""
+        rule = planner.ignore_rule(self.repo, path)
+        return rule["file"] if rule else None
+
+    def test_graft_folder_is_ignored_by_the_template_gitignore(self):
+        self.assertEqual(self.ignored_by("graft/INDEX.md"), ".gitignore")
+
+    def test_gitignore_ends_with_graft_own_lines(self):
+        # A base whose .gitignore graft already extended then equals the template's file.
+        # A release that changes .gitignore elsewhere: keep these lines last, and say in
+        # its CHANGELOG entry that `overwrite` is safe for a base whose only local
+        # difference is graft's lines (they are in the new file).
+        text = (self.repo / ".gitignore").read_bytes().decode("utf-8").replace("\r\n", "\n")
+        self.assertTrue(text.endswith(self.GRAFT_LINES), text[-200:])
+
+    def test_excluded_folder_without_a_rule_is_named(self):
+        gi = self.repo / ".gitignore"
+        text = gi.read_bytes().decode("utf-8").replace("\r\n", "\n")
+        gi.write_bytes(text.replace(self.GRAFT_LINES, "\n").encode("utf-8"))
+        r = self.check()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("gitignore: graft/ is excluded by .kb-manifest.json", r.stdout)
+
+    def test_a_rule_outside_the_template_gitignore_does_not_count(self):
+        gi = self.repo / ".gitignore"
+        text = gi.read_bytes().decode("utf-8").replace("\r\n", "\n")
+        gi.write_bytes(text.replace(self.GRAFT_LINES, "\n").encode("utf-8"))
+        exclude = self.repo / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text("/graft/\n", encoding="utf-8")
+        self.assertEqual(self.ignored_by("graft/INDEX.md"), ".git/info/exclude")
+        r = self.check()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("gitignore: graft/", r.stdout)
+
+    def test_backup_folder_of_a_base_without_git_is_exempt(self):
+        # brain-upgrade makes .kb-upgrade-backup/ only where there is no git.
+        self.assertIsNone(self.ignored_by(".kb-upgrade-backup/0.6.0-x/backup.json"))
+        r = self.check()
+        self.assertNotIn(".kb-upgrade-backup", r.stdout)
 
 
 if __name__ == "__main__":

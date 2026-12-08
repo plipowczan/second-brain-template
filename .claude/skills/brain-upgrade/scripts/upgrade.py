@@ -21,7 +21,7 @@ Subcommands:
           Deletes author-class files from a fresh clone (used by /b:onboard).
   fetch   [--source DIR|ZIP] [--to VERSION]
           Run with the base's own copy of this script. Resolves a source (downloading if
-          needed), unpacks archives to the temp directory, and prints its provenance
+          needed), unpacks an archive or a clone's tag to the temp directory, and prints its provenance
           (repository, version, tag, commit, where it came from, whether it matches the
           stamp's repository) and where that version's engine is, so the owner can agree
           before any code from it runs.
@@ -690,7 +690,10 @@ def cmd_commit(args) -> int:
     contents = read_for_commit(instance, paths)
     refuse_if_changed(expected, contents)
     repo, version = plan["repository"], plan["stamp"]["version"]
+    # A plan on the stamp's own version only refreshes it (design D4): not an upgrade.
     subject = (f"chore(template): adopt {repo} {version}" if plan["mode"] == "adopt"
+               else f"chore(template): refresh {repo} {version}"
+               if plan.get("from_version") == version
                else f"chore(template): upgrade to {repo} {version}")
     src = plan["source"]
     body = (f"Source: {src['kind']} {source_label(src)}"
@@ -1060,9 +1063,10 @@ def provenance(src: sources.Source, stamp: dict | None) -> dict:
 
     Only what this (trusted) engine established itself counts as verified: a download is
     the GitHub archive of the requested tag of the repository in the URL it fetched over
-    HTTPS; a git clone's tag and commit are read with git. A folder or a zip only claims
-    its repository, tag and commit, so `verified` is None and no tag is given; its own
-    history index is no proof either, because it ships with it.
+    HTTPS. A git clone, a folder or a zip only claims its repository, so `verified` is
+    None; its own history index is no proof either, because it ships with it. A clone
+    names its tag v<version> when git, in that clone, shows the tag on the commit read
+    (the same place the commit comes from); a folder or a zip gives no tag.
     """
     claimed = src.manifest.repository if src.manifest else None
     if src.kind == "download":
@@ -1072,6 +1076,8 @@ def provenance(src: sources.Source, stamp: dict | None) -> dict:
         # A folder, a zip or a local clone holds only its own claims. A clone's origin
         # remote is a setting of that clone, not proof of where its commits came from.
         repo, tag, verified = None, None, None
+        if src.kind == "git" and src.release:
+            tag = f"v{src.version}"
     base_repo = (stamp or {}).get("repository")
     return {
         "repository": repo,
@@ -1104,9 +1110,10 @@ def provenance_warnings(prov: dict) -> list[str]:
         out.append(f"the source from {prov['repository']} says it is "
                    f"{prov['claimed_repository']}; it came from {prov['repository']}.")
     if prov["verified"] is None:
+        tag = f", tag {prov['tag']}" if prov.get("tag") else ""
         out.append(f"this source cannot show where it comes from: it says it is "
-                   f"{prov['claimed_repository']}, at commit {prov['commit']}, and nothing "
-                   "here proves either."
+                   f"{prov['claimed_repository']}{tag}, at commit {prov['commit']}, and nothing "
+                   f"here proves {'any of it' if tag else 'either'}."
                    + (f" (Its origin remote, {prov['origin_remote']}, is a setting of that "
                       "clone, not proof.)" if prov.get("origin_remote") else ""))
     return out
@@ -1171,7 +1178,10 @@ def cmd_fetch(args, opener) -> int:
     # so it is not even unpacked for a repository switch the owner has not agreed to.
     check_repository(prov, args.allow_repository)
     check_verified(prov, args.allow_repository)
-    if src.kind in ("zip", "download"):
+    # The engine named is the one in the tree `plan` reads: a clone's tree as git read it
+    # (the tag, not the working tree, which may be past it or hold uncommitted edits),
+    # unpacked like a zip. Only now, after the gate, is anything of the source written.
+    if src.kind in ("zip", "download", "git"):
         name = (src.manifest.repository if src.manifest else repo)
         tag = (src.commit or "unknown")[:12]
         root = sources.private_dir("unpacked source") / f"{name.split('/')[-1]}-{src.version}-{tag}"

@@ -148,6 +148,52 @@ class AdoptTest(AdoptCase):
         code, out, err, plan = self.plan(base, None, "--adopt")
         self.assertTrue(all(e["output_hash"] is None for e in plan["stamp"]["rendered"].values()))
 
+    def test_oldest_generation_without_render_inputs_has_a_route(self):
+        # A base from before 0.1.0 without .kb-onboard.json, whose AGENTS.md names a skill
+        # path that 0.2.0 renamed: adoption, then the upgrade, then the route the plan gives.
+        agents = "# My KB\n\nOwner: Me\n\nIngest with .claude/skills/ingest/SKILL.md.\n"
+        base = self.instance(P0, rendered=False, edits={
+            "AGENTS.md": agents, "CLAUDE.md": "@AGENTS.md\n",
+            "content/WRITING_STYLE.md": "Language: English\n"})
+        code, out, err, plan = self.plan(base, None, "--adopt")
+        self.assertEqual(code, 0, err)
+        self.assertIn("WARNING: .kb-onboard.json is missing", out)
+        self.assertNotIn("no longer ships", out)  # release 0.1.0 still ships that path
+        self.apply_commit()
+        code, out, err, plan = self.plan(base)
+        self.assertEqual(code, 0, err)
+        self.assertIn("WARNING: AGENTS.md names what this release no longer ships: "
+                      ".claude/skills/ingest/SKILL.md (now .claude/skills/brain-ingest/SKILL.md)",
+                      out)
+        self.assertIn("save values for KB_NAME, KB_OWNER, PRIMARY_LANGUAGE", out)
+        # The owner's values, then a second dry run: the file is a proposal with a diff.
+        fx.write_tree(base, {kt.ONBOARD_VALUES: json.dumps(VALUES).encode()})
+        code, out, err, plan = self.plan(base, None, "--diff", "AGENTS.md")
+        self.assertEqual(code, 0, err)
+        self.assertEqual({x["path"]: x for x in plan["rendered"]}["AGENTS.md"]["status"], "edited")
+        self.assertIn("+# Test KB", out)
+        proposal = (Path(plan["payload"]) / "render/AGENTS.md").read_bytes()
+        fx.write_tree(base, {"AGENTS.md": proposal})
+        fx.git(base, "commit", "-qm", "take the AGENTS.md proposal", "--", "AGENTS.md")
+        code, out, err, plan = self.plan(base)
+        self.assertEqual({x["path"]: x for x in plan["rendered"]}["AGENTS.md"]["status"], "current")
+        self.assertNotIn("no longer ships", out)
+        self.apply_commit()
+        stamp = json.loads((base / kt.STAMP).read_text(encoding="utf-8"))
+        self.assertEqual((stamp["version"], stamp["rendered"]["AGENTS.md"]["output_hash"]),
+                         ("0.2.0", kt.content_hash(proposal)))
+        self.assertIn(kt.ONBOARD_VALUES, fx.git(base, "ls-files").splitlines())
+
+    def test_adoption_does_not_name_a_path_newer_than_its_release(self):
+        # The history index also holds states after R: a path R does not ship yet was
+        # not removed (design D5).
+        agents = "# My KB\n\nIngest with .claude/skills/brain-ingest/SKILL.md.\n"
+        base = self.instance(P0, rendered=False, edits={"AGENTS.md": agents})
+        code, out, err, plan = self.plan(base, None, "--adopt")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(plan["to_version"], "0.1.0")
+        self.assertNotIn("no longer ships", out)
+
     def test_adopt_with_a_stamp_is_refused(self):
         base = self.instance(P1)
         code, out, err, plan = self.plan(base, None, "--adopt")

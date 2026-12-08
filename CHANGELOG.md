@@ -5,6 +5,57 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
+## [Unreleased]
+
+### Fixed
+- **Instruction files without render inputs are no longer left behind silently.** A base
+  from before `0.2.0` has no `.kb-onboard.json`, so `CLAUDE.md`, `AGENTS.md` and
+  `content/WRITING_STYLE.md` cannot be re-rendered, and each upgrade only proposed them,
+  without saying so. The dry run now names these files, marks the ones whose template
+  changed since the stamp recorded it (an unmarked file may be just as old: without values
+  nothing can compare them), lists the values they need (a flag is marked
+  `(true or false)`), and gives the route: save the values to
+  `.kb-onboard.json`, run the dry run again, and take each proposal whole or merge it by
+  hand. A plan is no longer "Up to date" while an untracked `.kb-onboard.json` waits for
+  the commit that adds it, or while a file that equals its fresh rendering is missing from
+  the stamp: `apply` records it, so later upgrades re-render it by default. Such a commit
+  on the base's own version is titled `chore(template): refresh …`, not "upgrade to".
+
+  Existing bases: nothing to do. The upgrade to this release already gives the route.
+- **The plan names old commands and paths that instruction files still mention.** When
+  the upgrade does not rewrite `CLAUDE.md` or `AGENTS.md` and the file still names a
+  command or a file the template removed or renamed (`/ingest`,
+  `.claude/skills/reindex/scripts/build_indexes.py`), the plan warns and gives the new name
+  (`/b:ingest`, `.claude/skills/brain-reindex/scripts/build_indexes.py`). `/b:upgrade`
+  offers to replace them, item by item, on your yes, in a commit of its own. A file the
+  stamp proves untouched is re-rendered instead, so it keeps following its template.
+- **`fetch` runs the engine of the tag it reads from a clone.** With a local clone as the
+  source, `fetch` named the engine in the clone's working tree, which may be past the tag
+  or hold uncommitted edits, while the plan read the tag. It now unpacks the tag into a
+  temporary folder (deleted when the upgrade ends) and names the engine there, and
+  `/b:upgrade` passes `--to X.Y.Z` with a clone. `fetch` also shows the clone's tag in its
+  provenance instead of `null`. The tag is still only a claim of that clone, so the source
+  still needs your yes.
+
+  Existing bases: this takes effect from the upgrade after this one, because `fetch` runs
+  your base's own engine. For this upgrade, take the default path (a verified download),
+  or, from a clone, take the engine from the tag:
+  `git -C <clone> archive --format=zip -o <zip outside the base> vX.Y.Z`, unpack it, and
+  use its `.claude/skills/brain-upgrade/scripts/upgrade.py`.
+- **`graft/` is ignored by the template's `.gitignore`.** The folder where graft keeps its
+  code index was excluded by the manifest but not ignored by `.gitignore`, so graft
+  appended its own lines to a base's `.gitignore`, and the next release that changes the
+  file would ask about them. `.gitignore` now ends with graft's own three lines: graft
+  leaves the file alone in a new base, and a base where graft already added them now has
+  the template's file, so later changes reach it without a question. The release check
+  (`dev/check_manifest.py`) now fails when a folder the manifest excludes is not ignored by
+  the root `.gitignore`.
+
+  Existing bases: a pristine `.gitignore`, or one with graft's lines only, is updated
+  without a question. If your `.gitignore` holds other lines of your own, the upgrade to
+  this release asks about it once (CONFLICT): answer `keep`. The stamp then records the new
+  file, and later upgrades keep yours without asking while the template's stays the same.
+
 ## [0.6.0] - 2026-12-07
 
 Each note type has one declared place in your base's own `schema.yml`: its templates, its

@@ -7,7 +7,11 @@ Fails (exit 1, one line per problem) when:
   - package.json has a `version` field;
   - a section heading (### Added, ### Fixed, ...) repeats within one version block;
   - the manifest's `executable` list and the files tracked as executable (mode 100755)
-    differ, in either direction: an entry would ship no bit, or a bit nothing carries.
+    differ, in either direction: an entry would ship no bit, or a bit nothing carries;
+  - a folder the manifest's `exclude` names as `<folder>/**` is not ignored by a rule in
+    the root `.gitignore` (a rule in `.git/info/exclude` or a global file does not ship),
+    so a base would show the folder as untracked. `.kb-upgrade-backup/` is exempt: only a
+    base without git has it.
 
 Usage:  python dev/check_manifest.py [--root PATH]   (default: this repository)
 """
@@ -16,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -23,6 +28,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / ".claude" / "skills" / "brain-upgrade" / "scripts"))
 
 import kbtemplate as kt  # noqa: E402
+import planner  # noqa: E402
+
+FOLDER_EXCLUDE = re.compile(r"^([^*?\[/]+)/\*\*$")
+NOT_IGNORED = {".kb-upgrade-backup"}  # made by brain-upgrade only in a base without git
 
 
 def problems(root: Path) -> list[str]:
@@ -60,6 +69,24 @@ def problems(root: Path) -> list[str]:
                    f"executable (git update-index --chmod=+x -- {path})")
     for path in sorted(tracked - set(manifest.executable)):
         out.append(f"executable: {path} is tracked as executable but not listed in {kt.MANIFEST}")
+    out += unignored_excludes(root, manifest)
+    return out
+
+
+def unignored_excludes(root: Path, manifest: kt.Manifest) -> list[str]:
+    """Every top-level folder the manifest never ships must be ignored by the root
+    .gitignore, which bases get: a rule only in this checkout's .git/info/exclude hid
+    graft/ from the maintainer."""
+    out = []
+    for pattern in manifest.exclude:
+        m = FOLDER_EXCLUDE.match(pattern)
+        if not m or m.group(1) in NOT_IGNORED:
+            continue
+        rule = planner.ignore_rule(root, f"{m.group(1)}/x")
+        if (rule or {}).get("file") != ".gitignore":
+            elsewhere = f" (only {rule['file']} does, which does not ship)" if rule else ""
+            out.append(f"gitignore: {m.group(1)}/ is excluded by {kt.MANIFEST}, but no rule in "
+                       f"the root .gitignore ignores it{elsewhere}; bases would see it as untracked")
     return out
 
 

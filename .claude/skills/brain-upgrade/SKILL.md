@@ -14,14 +14,18 @@ make every decision that can be computed; you drive the order and talk to the ow
 - **Consent before code runs.** The engine of a downloaded or named source is code from
   that source. Show the owner where it comes from and get an explicit yes before running
   it (Phase 1, step 5). No yes, nothing runs.
-- **Dry run first.** Nothing in the base changes until the owner approves a plan.
+- **Dry run first.** Nothing in the base changes until the owner approves a plan. One
+  exception: a base without `.kb-onboard.json` gets the values the owner confirms one by
+  one (Phase 4), so that the dry run can render. The file stays when the owner rejects the
+  plan, and without git `undo` does not remove it.
 - **Run the engine of the version being installed**, not this base's copy: the new
   version knows its own layout. The engine is `<source>/.claude/skills/brain-upgrade/scripts/upgrade.py`.
 - **Notes are never touched.** Nothing under `content/` is written, except
   `content/WRITING_STYLE.md` when the owner asks for its re-render.
 - **The base's own files stay its own.** No plan writes a seeded file (`content/`,
-  `README.md`, `schema.yml`). The one write outside a plan is the declaration of note
-  types in Phase 7, on the owner's yes and in a commit of its own.
+  `README.md`, `schema.yml`). Besides `.kb-onboard.json`, the writes outside a plan are
+  in Phase 7: the declaration of note types and the replacement of names the release no
+  longer ships, each on the owner's yes and in a commit of its own.
 - **One commit per cycle.** An adoption and the upgrade after it are two commits.
 - **One review table per cycle**, the same approve-or-edit form as `/b:import`. Ask
   per file only for merges.
@@ -37,6 +41,12 @@ it reports where the source comes from before any code from the source runs.
    release `.zip`):
    `python .claude/skills/brain-upgrade/scripts/upgrade.py fetch --source <folder or zip>`.
    `SOURCE=<folder or zip>` (a zip carries the release commit).
+
+   For a **clone**, add `--to X.Y.Z`, the release the owner wants; by default the newest
+   tag in the clone (the first line of `git -C <clone> tag --list "v*" --sort=-v:refname`).
+   `VERSION=X.Y.Z`. `fetch` reads that tag with git and unpacks it into a temporary
+   folder, and the engine it names is the one there: whatever the clone has checked out,
+   uncommitted edits included, never runs. Without such a tag `fetch` stops.
 2. **No source named:** download the latest release (or `--to X.Y.Z`):
    `python .claude/skills/brain-upgrade/scripts/upgrade.py fetch [--to X.Y.Z]`.
    `VERSION=<provenance.version>`. There is no `SOURCE`: in Phase 3 the engine downloads
@@ -46,13 +56,15 @@ it reports where the source comes from before any code from the source runs.
 3. `fetch` stops when there is no network. Say so, and ask for a release `.zip` or a
    local clone. Nothing has changed.
 
-   Note the folders it lists in `temp_folders` (the download, the unpacked release), or
+   Note the folders it lists in `temp_folders` (the download, the unpacked release or
+   clone tag), or
    in its `Temporary folder` lines when it stops: Phase 8 deletes them.
 4. If `engine_exists` is false, the source is older than `0.2.0` and cannot upgrade a
    base. Stop. Otherwise `ENGINE=<engine>` from the JSON.
 5. **Provenance and consent.** Show the owner the `provenance` block in plain words:
    - repository, version, tag (or "not a tagged release"), commit (or "commit unknown":
-     the source cannot prove which commit it is);
+     the source cannot prove which commit it is). A clone's tag is the one git shows on
+     the commit read: a claim of that clone, like its commit;
    - where it came from (`from`: the download URL or the path they gave), and `verified`:
      what this base's engine itself established. Only one thing counts: an HTTPS
      download of that repository's tag from GitHub;
@@ -92,7 +104,8 @@ The engine downloads `VERSION` itself and verifies it. The summary names the com
 it is not the commit the owner saw in Phase 1, stop and say so.
 
 For a source the owner named and accepted in Phase 1, replace `--to VERSION` with
-`--source SOURCE --allow-repository <repository>`. A folder, a zip or a clone without
+`--source SOURCE --allow-repository <repository>`; for a clone, keep `--to VERSION` next
+to them, so `plan` reads the same tag `fetch` unpacked. A folder, a zip or a clone without
 that option is refused, the archive `fetch` saved included.
 
 When the release changed `AGENTS.template.md` since the base's `AGENTS.md` was rendered,
@@ -107,7 +120,8 @@ release's `.zip` and add `--base <zip>`.
 Read the summary and the plan file it names (`Plan: …`). Note every `Temporary folder
 (…): <path>` line, of every dry run: the download and the folder of the plan and its
 payload. A new dry run makes a new plan folder and supersedes the old one. If it says
-**Up to date**, report that and go to Phase 8.
+**Up to date**, report that, with every `WARNING` line above it in plain words (a
+missing `.kb-onboard.json` is handled as in Phase 4), and go to Phase 8.
 
 ## Phase 4 — One review table
 
@@ -116,7 +130,9 @@ Show the owner, in one message:
 1. The version range and the `CHANGELOG.md` entries from the summary, **BREAKING**
    entries first, each with its "Existing bases" note.
 2. Any warnings (not a release, untracked `.kb-onboard.json` and an ignore rule that
-   still hides it, uncommitted files).
+   still hides it, uncommitted files, a missing `.kb-onboard.json`, instruction files
+   that name what the release no longer ships). For such a file that the warning calls
+   untouched, offer its re-render: on a yes it goes in the decisions' `"rerender"`.
 3. One table of the actions: path, action, default (`[x]`/`[ ]`), note. Group them by
    action. Up-to-date files are a count, not rows.
 4. The decisions that need an answer, with defaults:
@@ -138,7 +154,20 @@ Show the owner, in one message:
      it, or does not need their edits, offer the way out: copy the plan's
      `payload/render/<path>` over the file, commit it, and plan again. The file is then
      current, `apply` records it, and later upgrades re-render it by default;
-   - **QUESTION** lines: a value for each new placeholder.
+   - **QUESTION** lines: a value for each new placeholder;
+   - **`.kb-onboard.json` is missing** (the oldest bases, onboarded before the file
+     existed, or a clone of a base that kept it out of git): the instruction files the
+     warning names cannot be re-rendered, and the ones whose template changed
+     lag behind. Propose a value for each key it lists from the base's current
+     `CLAUDE.md`, `AGENTS.md` and `content/WRITING_STYLE.md` (name, owner, language,
+     topics); a key marked `(true or false)` turns a block of the template on or off:
+     write it as JSON `true` or `false`, never as a string, which always turns it on. The
+     source's `brain-onboard` skill holds the question behind each key. The owner
+     confirms or corrects every value. Write the confirmed values as JSON to
+     `.kb-onboard.json` in the base root and run the dry run again with `--diff` for the
+     named files: each one is then a proposal, and the way out above applies. The commit
+     adds `.kb-onboard.json` to git. `content/WRITING_STYLE.md` is refreshed only when the
+     owner asks for it.
 5. Seeded changes (starter content, `README.md` and the template's default
    `schema.yml` upstream) as information only, and the files the summary names as
    **Now your base's own** (at the release that hands `schema.yml` over): kept exactly
@@ -203,6 +232,12 @@ Then:
 - walk the owner through each **BREAKING** entry's migration steps;
 - when an entry renamed commands, remind the owner that their `README.md` still shows the
   old names: it is theirs, and the engine never writes it;
+- when the plan warned that an instruction file names what the release no longer ships,
+  offer to replace each item it lists with the new name it gives, item by item and only
+  on the owner's yes, in a commit of its own (`docs: update renamed paths in AGENTS.md`).
+  An item without a new name is for the owner to fix or keep. A file the warning called
+  untouched is not edited by hand, even if the owner declined its re-render in Phase 4:
+  an edit makes it the base's own, and later upgrades only propose its template;
 - run what the entries ask for, typically `/b:reindex`;
 - when the plan warned that a rule ignores `.kb-onboard.json`, run
   `git check-ignore -v --no-index -- .kb-onboard.json`. If it still names a line of the
@@ -256,7 +291,7 @@ engine is older than `0.5.0` has no `cleanup`: use `ENGINE`'s.
 ## Closing message
 
 ```
-<Adopted <repo> <R> | Upgraded to <repo> <version>>: <commit or backup folder>
+<Adopted <repo> <R> | Upgraded to <repo> <version> | Refreshed <repo> <version> (same version: only the stamp or .kb-onboard.json)>: <commit or backup folder>
 Changed: <n> files (<added> added, <updated> updated, <deleted> deleted); kept yours: <k>
 Now your base's own: <paths> | —
 Note types: <declared in schema.yml (commit <sha>) | not declared: placement not checked; run note_types.py init later | already declared>
@@ -284,16 +319,22 @@ engine directly against the base:
 2. **Provenance and consent first.** The base has no engine to run `fetch`, so read the
    facts without running anything from the release: for a zip,
    `python -c "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); m=[n for n in z.namelist() if n.count('/')==1 and n.endswith('/.kb-manifest.json')][0]; d=json.loads(z.read(m)); print(d['repository'], d['version'], z.comment.decode() or 'commit unknown')" <zip>`
-   (for a clone: `git -C <clone> describe --tags` and `git -C <clone> rev-parse HEAD`,
-   and the repository from its `.kb-manifest.json`). Show the owner the repository,
-   version, tag, commit and where it came from, as in Phase 1 step 5, and ask for an
-   explicit yes. No yes, stop.
-3. Unpack it outside the base and follow **that copy** of this file, with
+   (for a clone, from the tag of the release, not from what the clone has checked out:
+   `git -C <clone> rev-parse vX.Y.Z^{commit}` and
+   `git -C <clone> show vX.Y.Z:.kb-manifest.json` for the repository and version). Show
+   the owner the repository, version, tag, commit and where it came from, as in Phase 1
+   step 5, and ask for an explicit yes. No yes, stop.
+3. Unpack it outside the base (a clone's tag first as a zip, outside the base:
+   `git -C <clone> archive --format=zip -o <zip> vX.Y.Z`) and follow **that copy** of
+   this file, with
    `ENGINE=<unpacked>/.claude/skills/brain-upgrade/scripts/upgrade.py`, starting at
    Phase 2 (`--adopt`). A release you downloaded takes the default lines of Phase 3 with
    `VERSION=<the version from step 2>`: the zip only supplied the engine. A zip or clone
    the owner gave you, for example offline, takes `SOURCE=<zip or clone>`, and their yes
-   from step 2 is the `--allow-repository <repository>` of Phase 3.
+   from step 2 is the `--allow-repository <repository>` of Phase 3. A clone also takes
+   `VERSION=X.Y.Z`, the tag of step 2, and keeps `--to VERSION` in Phase 3 whatever the
+   unpacked copy of this file says, so the plan reads the tag; the zip of the tag only
+   supplied the engine. Delete that zip and the unpacked copy in Phase 8.
 4. When the nearest release R is `0.2.0` or newer, the adoption commit brings this skill
    into the base, and later upgrades start at Phase 1. With an older R it does not: the
    skill arrives with the upgrade commit, so run that cycle straight after the adoption,
