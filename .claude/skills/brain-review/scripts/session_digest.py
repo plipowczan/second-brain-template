@@ -16,9 +16,11 @@ Where the traces are. Claude Code keeps one JSON-lines trace per session in
 character other than a letter or a digit written as "-". That naming is not documented
 and two paths can share a name, so a session counts only when the `cwd` of its records is
 the base root, a path inside it, a worktree `git worktree list` gives for the base, or a
---path. A folder whose `cwd` ends in the base's folder name but is none of these is listed
-under `possible_earlier_paths` and not read. A trace file last modified before the period
-is skipped unread.
+--path. A folder is read when its name is the base's or when the `cwd` of any of its three
+newest traces is one of these; each trace in it is then checked on its own. A folder whose
+`cwd` ends in the base's folder name but is none of these is listed under
+`possible_earlier_paths` and not read. A trace file last modified before the period is
+skipped unread.
 
 What it counts. A turn starts at a prompt (the `promptId` of the user records) and belongs
 to the slash command that opened it, else to the first skill it called (written with a
@@ -69,6 +71,7 @@ from review_data import is_note  # noqa: E402  lint's definition of a note
 DEFAULT_DAYS = 30
 TOP = 20
 PROBE_LINES = 200
+PROBE_FILES = 3  # how many of a folder's newest trace files name its working directories
 HEADLESS = "sdk-"     # entrypoints of SDK and `claude -p` runs
 HEADLESS_ORIGIN = "sdk"  # turnOrigin of a prompt sent through the SDK or `claude -p`
 COMMAND = re.compile(r"<command-name>\s*(/?[A-Za-z0-9][A-Za-z0-9:._/-]{0,79})\s*</command-name>")
@@ -166,17 +169,17 @@ def first_cwd(path: Path) -> str | None:
     return None
 
 
-def folder_cwd(folder: Path) -> str | None:
-    """The working directory of a trace folder, from its newest files."""
+def folder_cwds(folder: Path) -> list[str]:
+    """The working directories of a trace folder, one per file, from its newest files.
+
+    All of them, not the first: two paths can share a folder name, and which trace is
+    newest (or wins a tie of modification times) must not decide whether the folder is read."""
     try:
         files = sorted(folder.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
     except OSError:
-        return None
-    for f in files[:3]:
-        cwd = first_cwd(f)
-        if cwd:
-            return cwd
-    return None
+        return []
+    cwds = (first_cwd(f) for f in files[:PROBE_FILES])
+    return list(dict.fromkeys(c for c in cwds if c))
 
 
 def modified_day(path: Path) -> dt.date:
@@ -475,12 +478,12 @@ def digest(root, since: dt.date, until: dt.date, extra_paths=(), projects_dir=No
     for folder in sorted(projects.iterdir(), key=lambda p: p.name):
         if not folder.is_dir():
             continue
-        cwd = folder_cwd(folder)
-        belongs = cwd is not None and any(inside(key(cwd), b) for b in base_keys)
+        cwds = folder_cwds(folder)
+        belongs = any(inside(key(cwd), b) for cwd in cwds for b in base_keys)
         if belongs or folder.name.casefold() in names:
             candidates.append(folder)
-        elif cwd is not None and last_segment(cwd).casefold() == root_name:
-            earlier.add(cwd)
+        else:
+            earlier.update(cwd for cwd in cwds if last_segment(cwd).casefold() == root_name)
     out["possible_earlier_paths"] = sorted(earlier)
 
     reader = Reader(base_keys, vault)
