@@ -26,8 +26,8 @@ engine files, no new plan key, the skill files not compared).
 ## 2. The skill
 
 - [x] 2.1 `SKILL.md` Phase 3: what the warning means, plan again with `ENGINE` from
-      Phase 1, stop when that was the engine that ran. Phase 4: the warning is in the
-      list the owner is shown.
+      Phase 1, and if it stays, show it to the owner first among the Phase 4 warnings
+      (no stop). Phase 4: the warning is in the list the owner is shown.
 
 ## 3. CHANGELOG and checks
 

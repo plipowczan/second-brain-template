@@ -41,9 +41,9 @@ yes, as a warning, in a change of its own.
   before the "Up to date" line.
 - **The skill relays it.** Phase 3: a plan whose engine is not the source's own came from
   other code than the release it installs; the agent checks that it ran `ENGINE` from
-  Phase 1 with the same source and `--to`, plans again with it, and stops when that was
-  the engine that ran (the source changed after `fetch`). Phase 4 lists the warning among
-  the ones it shows the owner.
+  Phase 1 with the same source and `--to`, and plans again with it. If the warning stays,
+  the agent shows it to the owner first among the Phase 4 warnings; the skill does not
+  stop on it. (A tag moved after `fetch` already stops Phase 3 through its commit check.)
 
 Decisions taken here, each the smaller choice:
 

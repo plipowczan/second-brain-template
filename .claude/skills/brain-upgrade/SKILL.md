@@ -104,8 +104,8 @@ The engine downloads `VERSION` itself and verifies it. The summary names the com
 it is not the commit the owner saw in Phase 1, stop and say so. A `WARNING` that the
 engine making the plan is not the source's own means this plan came from other code than
 the release it installs: check that you ran `ENGINE` from Phase 1 with the same source and
-`--to`, and plan again with it. If that was the engine that ran, the source changed after
-`fetch`: stop and say so.
+`--to`, and plan again with it. If it still warns, show it to the owner first among the
+Phase 4 warnings.
 
 For a source the owner named and accepted in Phase 1, replace `--to VERSION` with
 `--source SOURCE --allow-repository <repository>`; for a clone, keep `--to VERSION` next

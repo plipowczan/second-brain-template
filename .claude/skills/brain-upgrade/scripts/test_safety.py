@@ -893,7 +893,7 @@ class EngineCheckTest(SafetyCase):
     def test_a_source_without_an_engine_is_said_so_also_when_up_to_date(self):
         out, plan = self.planned(self.source("0.2.0"))
         self.assertTrue(plan["up_to_date"])
-        self.assertIn("Up to date", out)
+        self.assertLess(out.index("WARNING: the engine making this plan"), out.index("Up to date"))
         self.assertEqual(self.found(plan),
                          ["the source ships no engine in .claude/skills/brain-upgrade/scripts/, "
                           "so nothing shows that this engine is the one of the release it installs."])
