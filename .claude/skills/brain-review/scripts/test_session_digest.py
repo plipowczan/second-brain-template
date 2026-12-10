@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -149,6 +150,23 @@ class TestFinding(DigestCase):
                      .answer(ts("2026-12-02", "10:00:05"), "m2"))
         out = self.digest(worktrees=[])
         self.assertEqual(out["sessions"]["total"], 1)
+
+    def test_folder_shared_with_a_newer_outside_trace_is_still_read(self):
+        # <base>/content and a sibling <base>-content get one folder name, which is not the
+        # base's. The sibling's trace is the newest there; the base's session still counts.
+        inside = self.root / "content"
+        sibling = self.tmp / "kb-base-content"
+        mine = self.session(Trace("s-mine", inside).prompt(ts("2026-12-02"), "p1")
+                            .answer(ts("2026-12-02", "10:00:05"), "m1"))
+        theirs = self.session(Trace("s-theirs", sibling).prompt(ts("2026-12-02"), "p2")
+                              .answer(ts("2026-12-02", "10:00:05"), "m2"), cwd=inside)
+        self.assertEqual(mine.parent, theirs.parent)
+        now = time.time()
+        os.utime(mine, (now - 60, now - 60))
+        os.utime(theirs, (now, now))
+        out = self.digest(worktrees=[])
+        self.assertEqual(out["sessions"]["total"], 1)
+        self.assertEqual(out["folders"], [{"cwd": str(inside), "sessions": 1}])
 
     def test_earlier_location_is_named_not_counted_until_passed(self):
         old = self.tmp / "old-place" / "kb-base"
