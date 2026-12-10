@@ -10,7 +10,8 @@ Subcommands:
           Dry run. Writes a JSON plan to the temp directory and prints a summary; changes
           nothing in the base. Without --source it downloads the release archive. It
           refuses a source from another repository than the stamp names, unless the
-          owner agreed and that repository is passed with --allow-repository.
+          owner agreed and that repository is passed with --allow-repository. It warns
+          when its own engine files differ from the source's.
   apply   --plan FILE --decisions FILE
           Checks every planned path, then writes the approved actions and the stamp.
   commit  --plan FILE
@@ -58,6 +59,10 @@ import planner  # noqa: E402
 import sources  # noqa: E402
 
 CHOICES = ("keep", "overwrite", "merge")
+# Where a template tree keeps this engine, and the modules it runs: everything in that
+# folder except the tests and their fixtures (test_safety.py pins the list).
+ENGINE_DIR = ".claude/skills/brain-upgrade/scripts"
+ENGINE_FILES = ("kbtemplate.py", "planner.py", "sources.py", "upgrade.py")
 
 
 def say(msg: str = "") -> None:
@@ -171,6 +176,9 @@ def cmd_plan(args, opener) -> int:
         plan = planner.plan_adopt(instance, src, base=args.base, opener=opener)
     else:
         plan = planner.plan_upgrade(instance, src, rerender=args.rerender)
+    mismatch = engine_warning(src)
+    if mismatch:
+        plan["warnings"].insert(0, mismatch)
     path = write_plan(plan, Path(args.out) if args.out else None, instance)
     say(planner.summary(plan))
     if args.diff:
@@ -181,6 +189,40 @@ def cmd_plan(args, opener) -> int:
         say("Nothing has been written. Review the plan, then run apply with --plan and "
             "--decisions.")
     return 0
+
+
+def engine_warning(src: sources.Source) -> str | None:
+    """The engine that plans is meant to be the source's own (template-upgrade, "The
+    upgrade logic runs from the source version"). A hand run, an old copy of the skill or
+    a tag moved after `fetch` breaks that without a sign, so compare this engine's files
+    with the same paths in the source, CRLF folded as in every other hash. A warning only:
+    the plan stays what this engine decided."""
+    here = Path(__file__).resolve().parent
+    differ, absent = [], []
+    for name in ENGINE_FILES:
+        theirs = src.hash(f"{ENGINE_DIR}/{name}")
+        if theirs is None:
+            absent.append(name)
+        elif theirs != kt.file_hash(here / name):
+            differ.append(name)
+    if not differ and not absent:
+        return None
+    lead = f"the engine making this plan ({here}) is not the source's own: "
+    if len(absent) == len(ENGINE_FILES):
+        return (lead + f"the source ships no engine in {ENGINE_DIR}/, so nothing shows that "
+                "this engine is the one of the release it installs.")
+    found = []
+    if differ:
+        found.append(f"{', '.join(differ)} differ{'s' if len(differ) == 1 else ''} from "
+                     "the source's")
+    if absent:
+        found.append(f"{', '.join(absent)} {'is' if len(absent) == 1 else 'are'} not in "
+                     "the source")
+    return (lead + "; ".join(found) + ". This plan is what this engine decided, and the "
+            "release's own engine may decide otherwise. This happens with an engine run "
+            "by hand, an old copy of the skill, or a tag moved after fetch. To plan with the "
+            "source's own engine, run the upgrade.py that fetch names for this source "
+            "(fetch again if the tag moved).")
 
 
 # --- apply ---------------------------------------------------------------------------
@@ -1188,7 +1230,7 @@ def cmd_fetch(args, opener) -> int:
         src.materialize(root)
     else:
         root = Path(src.location).resolve()
-    engine = root / ".claude" / "skills" / "brain-upgrade" / "scripts" / "upgrade.py"
+    engine = root / ENGINE_DIR / "upgrade.py"
     warnings = list(src.warnings) + provenance_warnings(prov)
     # The folders this run made (the download, the unpacked tree): the skill passes them
     # to `cleanup` when the upgrade is over.

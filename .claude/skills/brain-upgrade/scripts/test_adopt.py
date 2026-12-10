@@ -12,10 +12,12 @@ import json
 import unittest
 import urllib.error
 from pathlib import Path
+from unittest import mock
 
 import fixtures as fx
 import kbtemplate as kt
 import planner
+import upgrade
 from fixtures import P0, P1, P2, VALUES, build_history, enc
 
 def no_network(url):
@@ -193,6 +195,19 @@ class AdoptTest(AdoptCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(plan["to_version"], "0.1.0")
         self.assertNotIn("no longer ships", out)
+
+    def test_the_engine_check_compares_with_the_source_and_only_warns(self):
+        # The source (this history's v0.2.0) ships no engine; R is not what is compared.
+        base = self.instance(P0)
+        code, out, err, plan = self.plan(base, None, "--adopt")
+        self.assertEqual(code, 0, err)
+        self.assertIn("the source ships no engine", plan["warnings"][0])
+        with mock.patch.object(upgrade, "ENGINE_FILES", ()):  # nothing to compare: no warning
+            code, out, err, quiet = self.plan(base, None, "--adopt")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(quiet["warnings"], plan["warnings"][1:])
+        self.assertEqual((self.acts(quiet), quiet["to_version"], quiet["up_to_date"]),
+                         (self.acts(plan), plan["to_version"], plan["up_to_date"]))
 
     def test_adopt_with_a_stamp_is_refused(self):
         base = self.instance(P1)
