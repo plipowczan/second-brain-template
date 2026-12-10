@@ -825,6 +825,93 @@ class PlanConsentTest(SafetyCase):
                 self.planfile.unlink()
 
 
+class EngineCheckTest(SafetyCase):
+    """plan compares the engine that runs with the engine the source ships, and only
+    warns: a hand run, an old copy of the skill or a tag moved after fetch would otherwise
+    plan with other code than the release it installs, and nothing would show it."""
+
+    HERE = Path(upgrade.__file__).resolve().parent
+    LEAD = "is not the source's own: "
+
+    def engine_tree(self, changes=None) -> dict:
+        """This engine's files at their place in a template tree; `changes` replaces a
+        file's bytes, or leaves it out with None."""
+        changes = changes or {}
+        files = {}
+        for name in upgrade.ENGINE_FILES:
+            data = changes[name] if name in changes else (self.HERE / name).read_bytes()
+            if data is not None:
+                files[f"{upgrade.ENGINE_DIR}/{name}"] = data
+        return files
+
+    def planned(self, src, *extra):
+        code, out, err = self.plan(src, *extra)
+        self.assertEqual(code, 0, err)
+        return out, json.loads(self.planfile.read_text(encoding="utf-8"))
+
+    def found(self, plan) -> list[str]:
+        """What each engine warning found, between its lead and its explanation."""
+        return [w.split(self.LEAD, 1)[1].split(". ", 1)[0]
+                for w in plan["warnings"] if self.LEAD in w]
+
+    def test_the_engine_files_are_every_module_of_the_engine(self):
+        modules = {p.name for p in self.HERE.glob("*.py")
+                   if not p.name.startswith("test_") and p.name != "fixtures.py"}
+        self.assertEqual(set(upgrade.ENGINE_FILES), modules)
+
+    def test_the_source_s_own_engine_gives_no_warning(self):
+        out, plan = self.planned(self.source(changes=self.engine_tree()))
+        self.assertEqual(self.found(plan), [])
+        self.assertNotIn(self.LEAD, out)
+
+    def test_a_crlf_copy_of_the_engine_matches(self):
+        # A checkout on Windows may hold the engine with CRLF; hashes fold it, as elsewhere.
+        crlf = {n: (self.HERE / n).read_bytes().replace(b"\n", b"\r\n")
+                for n in upgrade.ENGINE_FILES}
+        out, plan = self.planned(self.source(changes=self.engine_tree(crlf)))
+        self.assertEqual(self.found(plan), [])
+
+    def test_a_changed_or_missing_engine_file_is_named_and_nothing_else_changes(self):
+        _, same = self.planned(self.source(changes=self.engine_tree()))
+        out, plan = self.planned(self.source(changes=self.engine_tree(
+            {"planner.py": b"# another planner\n", "sources.py": None})))
+        self.assertEqual(self.found(plan),
+                         ["planner.py differs from the source's; sources.py is not in the source"])
+        self.assertIn(f"WARNING: {plan['warnings'][0]}", out)
+        self.assertIn("run the upgrade.py that fetch names for this source", plan["warnings"][0])
+
+        # A warning only: apart from the engine's own files, the plan is the same.
+        def rest(p):
+            return ([(a["path"], a["kind"], a["selected"]) for a in p["actions"]
+                     if not a["path"].startswith(upgrade.ENGINE_DIR + "/")],
+                    [(e["path"], e["status"]) for e in p["rendered"]],
+                    [w for w in p["warnings"] if self.LEAD not in w],
+                    p["questions"], p["up_to_date"])
+
+        self.assertEqual(rest(plan), rest(same))
+
+    def test_a_source_without_an_engine_is_said_so_also_when_up_to_date(self):
+        out, plan = self.planned(self.source("0.2.0"))
+        self.assertTrue(plan["up_to_date"])
+        self.assertLess(out.index("WARNING: the engine making this plan"), out.index("Up to date"))
+        self.assertEqual(self.found(plan),
+                         ["the source ships no engine in .claude/skills/brain-upgrade/scripts/, "
+                          "so nothing shows that this engine is the one of the release it installs."])
+
+    def test_a_tag_moved_after_fetch_is_named(self):
+        repo = self.tmp.path / "clone"
+        fx.git_init(repo)
+        fx.commit_tree(repo, fx.template("0.3.0", self.engine_tree()), "release", tag="v0.3.0")
+        _, plan = self.planned(repo, "--to", "0.3.0")
+        self.assertEqual(self.found(plan), [])
+        # The tag now names another commit, whose engine differs from the one fetch named.
+        fx.commit_tree(repo, fx.template("0.3.0", self.engine_tree({"upgrade.py": b"# moved\n"})),
+                       "moved")
+        fx.git(repo, "tag", "-f", "-a", "v0.3.0", "-m", "v0.3.0")
+        _, plan = self.planned(repo, "--to", "0.3.0")
+        self.assertEqual(self.found(plan), ["upgrade.py differs from the source's"])
+
+
 class RepositoryNameTest(SafetyCase):
     """R7-1: a repository is a plain GitHub owner/name, wherever it comes from, and a
     clone's origin remote never verifies anything, whatever form the URL takes."""

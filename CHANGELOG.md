@@ -5,6 +5,21 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
+## [Unreleased]
+
+### Added
+- **The dry run warns when it is not made by the engine of the release it installs.**
+  `/b:upgrade` plans with the engine of the release you install. Run by hand, from an old
+  copy of the skill, or after the release's tag moved since `fetch`, another engine could
+  make the plan, and nothing showed it. The dry run now compares the files of the engine
+  that runs it (`.claude/skills/brain-upgrade/scripts/`) with the same files in the
+  source, and when one differs or is missing, its first warning names each such file and
+  says how to plan with the source's own engine. Line endings do not count. It is a
+  warning only: the plan, its decisions and the exit code stay as they are.
+
+  Existing bases: nothing to do. The upgrade to the release that ships this already plans
+  with an engine that checks itself.
+
 ## [0.6.1] - 2026-12-08
 
 A patch release. `/b:upgrade` now tells a base without `.kb-onboard.json` which
