@@ -20,6 +20,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: nothing to do. The upgrade to the release that ships this already plans
   with an engine that checks itself.
 
+### Fixed
+- **`/b:review`'s session digest no longer leaves out a base's sessions in a trace folder
+  it shares with another path of the same folder name when that path's trace is the
+  newest.**
+
+  Existing bases: nothing to do.
+
 ## [0.6.1] - 2026-12-08
 
 A patch release. `/b:upgrade` now tells a base without `.kb-onboard.json` which
