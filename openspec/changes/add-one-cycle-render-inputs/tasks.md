@@ -1,78 +1,108 @@
 # Tasks
 
-The rules of `CONTRIBUTING.md` apply: the commit that changes behaviour carries its
-`CHANGELOG.md` entry under `## [Unreleased]`; `python tests/run_tests.py` and
-`python tests/run_skill_tests.py` pass. Public repository: no names, paths or numbers of
-any real base in files, commits or the pull request. No release: the manifest version and
-`known-hashes.json` stay as they are.
+The rules of `CONTRIBUTING.md` apply: groups 1-5 change behaviour and land in one commit
+together with the `CHANGELOG.md` entry of 6.2 under `## [Unreleased]`;
+`python tests/run_tests.py` and `python tests/run_skill_tests.py` pass. Public repository:
+no names, paths or numbers of any real base in files, commits or the pull request. No
+release: the manifest version and `known-hashes.json` stay as they are.
 
-Each behaviour gets its test first, and the test fails before the code exists. All test
-files are in `.claude/skills/brain-upgrade/scripts/` unless named otherwise.
+Each behaviour gets its test first, and the test fails before the code exists. Test files
+are in `.claude/skills/brain-upgrade/scripts/` unless named otherwise. Scenario names are
+those of the spec deltas.
 
-## 1. `plan --values` (D1)
+## 1. `plan --values` and the values `apply` saves (D1)
 
-- [ ] 1.1 Tests (`test_planner.py`, `ValuesFileTest`): the base is byte-identical after a
-      dry run with `--values`; the plan records the values, renders with them (a `null`-hash
-      file is a proposal with a payload), is not up to date, and its summary names the keys
-      it will save; `plan` refuses a values file inside the base, a file that is not a JSON
-      object, and a base with `.kb-onboard.json`, each with nothing changed; a rule that
-      ignores `.kb-onboard.json` is warned about when the plan will create the file.
-- [ ] 1.2 Test (`test_adopt.py`): an adoption with `--values` records the output hash of a
-      file that equals R's rendering with those values, and `apply` saves them.
-- [ ] 1.3 `planner.py`: a helper that reads and checks the values file; `plan_rendered`,
-      `plan_upgrade` and `plan_adopt` take `values`; the plan's `values`; the up-to-date
-      rule; `finish` checks the ignore rule and uncommitted work for a file the plan will
-      create; the summary line of the keys to save.
-- [ ] 1.4 `upgrade.py`: `--values FILE` on `plan`, passed to the planner; the module
-      docstring.
+- [ ] 1.1 Tests (`test_planner.py`, `ValuesFileTest`):
+  - [ ] 1.1.1 "Values passed with --values": on the source's version the base is
+        byte-identical after the dry run, the plan records and shows the values, a
+        `null`-hash file is a proposal with a payload, and the plan is pending.
+  - [ ] 1.1.2 "Values file inside the base", "Values file without a JSON object" (a list,
+        bad JSON, an empty file, a missing file), "Base that already has .kb-onboard.json",
+        "Tracked .kb-onboard.json deleted from the working tree": each refused, nothing
+        changed; a byte-order mark is accepted.
+  - [ ] 1.1.3 ".gitignore line that ignores .kb-onboard.json": the plan names the line.
+  - [ ] 1.1.4 "Values that do not reproduce an untouched file": the plan warns.
+- [ ] 1.2 Tests (`test_apply.py`, `TakeTest`): "Values passed with --values" and "Values
+      passed on the source's version" (`apply` without a take saves the values, `commit`
+      adds them, the next dry run is up to date); "Rejected plan"; "Values in the decisions
+      with --values" (a changed key refused, also without `--values` when a file is taken).
+- [ ] 1.3 Tests (`test_adopt.py`): "Values passed to an adoption" (the stamp records the
+      output hash, the base is byte-identical after the dry run, `apply` saves the values);
+      "Keys of both releases".
+- [ ] 1.4 `planner.py`: a helper reads and checks the values file; `plan_rendered`,
+      `plan_upgrade` and `plan_adopt` take `values`, and an adoption lists the keys of
+      both releases; the plan stores `values`, and the up-to-date rule treats unsaved
+      values as pending; `finish` names a `.gitignore` line for a file `apply` will create;
+      the summary shows the values; the check that the values reproduce an untouched file.
+- [ ] 1.5 `upgrade.py`: `--values <file>` on `plan`, passed to the planner; `cmd_apply`
+      renders and saves with the plan's `values` (else `.kb-onboard.json`) and refuses
+      decisions' `"values"` that change a key; the module docstring.
 
 ## 2. The decisions' `"take"` (D2)
 
-- [ ] 2.1 Tests (`test_apply.py`, `TakeTest`): a `null`-hash file under `"take"` is written
-      with the plan's proposal, the same stamp records its output hash and template hash,
-      the commit holds it, and a later template change re-renders it by default; together
-      with `--values`, one `apply` saves `.kb-onboard.json` and writes the file, and one
-      commit holds both; a hand-edited file, a path outside the plan, a value that is not a
-      list, and any path in an adoption each stop `apply` with nothing written; a file
-      changed after the dry run and a file with uncommitted work stop it too; a rejected
-      plan made with `--values` leaves the base byte-identical.
-- [ ] 2.2 Tests (`test_safety.py`): a file behind a link is not `takeable` and the plan
-      still completes; a link made after the dry run stops `apply`; a failure late in the
-      transaction rolls back the taken file and `.kb-onboard.json`.
-- [ ] 2.3 Test (`test_undo.py`): without git, the backup holds the taken file as it was,
-      `backup.json` lists it and `.kb-onboard.json`, and `undo` puts the file back and
-      deletes `.kb-onboard.json`.
-- [ ] 2.4 `planner.py`: `takeable` on each rendered entry; `write_paths` includes it;
-      `render_note` for a takeable file.
-- [ ] 2.5 `upgrade.py` `cmd_apply`: the render values from one helper (the plan's `values`
-      or `.kb-onboard.json`, the decisions' `values` on top); `.kb-onboard.json` written
-      from them; `"take"` checked before anything else and written from the verified
-      payload, with the stamp entry; the output lists taken files under "wrote".
+- [ ] 2.1 Tests (`test_apply.py`, `TakeTest`):
+  - [ ] 2.1.1 "Proposal taken in the decisions": written from the payload, listed under
+        "wrote", recorded in the stamp, committed, re-rendered by default after a later
+        template change; the summary line says how to take it; not taken, the file stays.
+  - [ ] 2.1.2 "One cycle for a base without render inputs": one `apply`, one commit with
+        `.kb-onboard.json`, the file and the stamp; a clean status; the next dry run is up
+        to date.
+  - [ ] 2.1.3 Refusals with nothing written: "Hand-edited file under "take"", "Path outside
+        the plan under "take"" (and a value that is not a list, and a path named twice),
+        "File without a full rendering under "take"", "File changed after the dry run", a
+        `.kb-onboard.json` created after the dry run, "Uncommitted work in a file under
+        "take"".
+  - [ ] 2.1.4 "Proposal of content/WRITING_STYLE.md taken".
+- [ ] 2.2 Tests (`test_planner.py`): "File that git does not track" (an ignored
+      `AGENTS.md` cannot be taken, and the summary says why).
+- [ ] 2.3 Tests (`test_safety.py`): "Instruction file behind a link" (a link at the dry
+      run: the plan completes, a take is refused; a link made after the dry run stops
+      `apply`); a failure at any step of a transaction that takes a file and saves values
+      rolls both back.
+- [ ] 2.4 Test (`test_undo.py`): "Proposal taken without git" and "Values saved without
+      git": the backup holds the taken file as it was, `backup.json` lists it and
+      `.kb-onboard.json`, and `undo` puts the file back and deletes `.kb-onboard.json`.
+- [ ] 2.5 Test (`test_adopt.py`): "Take in an adoption", with `--rerender` named when R is
+      the source's version.
+- [ ] 2.6 `planner.py`: the plan marks each entry that can be taken (`takeable`, and
+      `untracked` for a file git does not track); `write_paths` includes it; `render_note`
+      says how to take it, or why not.
+- [ ] 2.7 `upgrade.py` `cmd_apply`: `"take"` checked before anything is written (a list,
+      no path twice, an instruction file of the plan, takeable, tracked) and written from
+      the payload checked against the plan's hash, with the stamp entry.
 
 ## 3. `--rerender` and a proposal that can be taken (D3)
 
-- [ ] 3.1 Test (`test_planner.py`): on the source's version with tracked values and a
-      `null`-hash `AGENTS.md` that differs from its rendering, the plan is up to date
-      without `--rerender` and not up to date with it.
-- [ ] 3.2 `planner.py` `plan_upgrade`: the up-to-date rule.
+- [ ] 3.1 Tests (`test_planner.py`, `test_apply.py`): "Refresh requested on the source's
+      version": without `--rerender` the plan is up to date, names the file with the
+      advice, and `apply` refuses a take; with `--rerender` the plan is pending
+      (`take_only`), `apply` with nothing taken writes nothing, and `apply` with the take
+      writes the file.
+- [ ] 3.2 `planner.py` `plan_upgrade`: a plan made with `--rerender` is pending while an
+      entry can be taken; `take_only`; an up-to-date plan names each file that can be
+      taken. `upgrade.py` `cmd_apply`: a take on an up-to-date plan is refused, and a
+      `take_only` plan with nothing taken writes nothing.
 
 ## 4. What the plan says (D4)
 
-- [ ] 4.1 Tests (`test_planner.py`): the warning of a base without `.kb-onboard.json` gives
-      the new route (`--values <file>`, outside the base, `"take"`), in an upgrade and in an
-      adoption; existing assertions on the old route's words are updated.
-- [ ] 4.2 `planner.py` `render_inputs_warning`.
+- [ ] 4.1 Tests (`test_planner.py`, `test_adopt.py`): the warning of a base without
+      `.kb-onboard.json` gives the new route (`--values <file>`, outside the base, not into
+      the base first, `"take"`, a hand merge and its cost), in an upgrade and in an
+      adoption, with `--rerender` when the adoption is onto the source's version; existing
+      assertions on the old route's words are updated.
+- [ ] 4.2 `planner.py` `render_inputs_warning` gives the route of D4.
 
 ## 5. The skill
 
 - [ ] 5.1 `SKILL.md`: Rules (no exception; values files outside the base), Phase 3 (the
-      `--values` line and when to use it), Phase 4 (take after the diff, default no; the
-      item for a missing `.kb-onboard.json`), Phase 5 (`"take"` in the decisions;
-      `values` add to the plan's), Phase 7 (`.kb-onboard.json` in the commit; `--rerender`
-      after an adoption onto the source's version; a plan with nothing taken and nothing
-      else pending is rejected).
-- [ ] 5.2 `test_skill_path.py` still passes; the `--values` line is checked there if the
-      test reads Phase 3's commands.
+      dry run with `--values <file>`, in prose, and when to use it; complete the values
+      file when a key is still missing), Phase 4 (take after the diff, default no; the item
+      for a missing `.kb-onboard.json`; no hand copy, a hand merge and its cost), Phase 5
+      (`"take"` in the decisions; `"values"` only add keys), Phase 7 (`.kb-onboard.json` in
+      the commit; plan again with `--rerender` when a plan says so).
+- [ ] 5.2 `test_skill_path.py` passes unchanged: it reads Phase 3's command lines and
+      expects exactly the adoption and upgrade lines, which is why the `--values` dry run
+      is described in prose.
 
 ## 6. End to end, CHANGELOG and checks
 
