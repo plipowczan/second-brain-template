@@ -279,15 +279,22 @@ class RenderedTest(PlannerCase):
         self.assertIn("AGENTS.md (its template changed since the stamp recorded it)", warning)
         self.assertIn(kt.WRITING_STYLE, warning)
         self.assertNotIn(f"{kt.WRITING_STYLE} (its template", warning)  # template unchanged
-        # Without values nothing shows that an unmarked file is current (design D3).
-        self.assertIn("a file not marked may be just as old", warning)
-        self.assertIn("re-rendered if the stamp proves it untouched, and otherwise a "
-                      "proposal", warning)
+        # Without values nothing shows that an unmarked file is current.
+        self.assertIn("a file without that note may be just as out of date", warning)
         self.assertEqual(e["CLAUDE.md"]["flags"], ["HAS_TEAM"])
-        self.assertIn("save values for HAS_TEAM (true or false), KB_NAME, KB_OWNER, "
-                      "PRIMARY_LANGUAGE, TEAM_NAME to .kb-onboard.json", warning)
-        self.assertIn("run this dry run again", warning)
-        self.assertIn("payload/render/<path>", warning)
+        # The one-cycle route (add-one-cycle-render-inputs, D4): values outside the base,
+        # --values, and "take" in the decisions; nothing written before a plan is approved.
+        self.assertIn("write values for HAS_TEAM (true or false), KB_NAME, KB_OWNER, "
+                      "PRIMARY_LANGUAGE, TEAM_NAME as a JSON object to a file outside the "
+                      "base and repeat this dry run with --values <file>; apply saves them "
+                      "to .kb-onboard.json", warning)
+        self.assertIn("Do not write .kb-onboard.json into the base first", warning)
+        self.assertIn("Each file the stamp proves untouched is then re-rendered as usual, "
+                      "and every other file is a proposal", warning)
+        self.assertIn('list its path under "take" in the decisions', warning)
+        self.assertIn("or merge it by hand, after which later upgrades still only propose",
+                      warning)
+        self.assertNotIn("payload/render/<path>", warning)  # the hand copy is not offered
         line = next(x for x in planner.summary(p).splitlines() if x.strip().startswith("AGENTS.md:"))
         self.assertIn("cannot be re-rendered: .kb-onboard.json is missing (needs KB_NAME, KB_OWNER)",
                       line)
@@ -364,6 +371,135 @@ class RenderedTest(PlannerCase):
 
     def test_recorded_current_files_stay_up_to_date(self):
         self.assertTrue(self.plan("0.2.0")["up_to_date"])
+
+
+class ValuesFileTest(PlannerCase):
+    """`plan --values <file outside the base>`: the render inputs of a base without
+    .kb-onboard.json reach the base only through apply (design D1)."""
+    NEW_AGENTS = "# {{KB_NAME}}\n\nOwner: {{KB_OWNER}}\n\nNew section.\n"
+
+    def setUp(self):
+        super().setUp()
+        self.planfile = self.tmp.path / "plan.json"
+        self.values = self.tmp.path / "values.json"
+        self.values.write_text(json.dumps(fx.VALUES), encoding="utf-8")
+        # A base without render inputs whose AGENTS.md has no output hash (an adoption
+        # records null for an older rendering); the other two files stay proven untouched.
+        stamp = kt.read_stamp(self.base)
+        stamp["rendered"]["AGENTS.md"]["output_hash"] = None
+        fx.write_tree(self.base, {kt.STAMP: kt.dump_json(stamp)})
+        (self.base / kt.ONBOARD_VALUES).unlink()
+        fx.git(self.base, "add", "-A")
+        fx.git(self.base, "commit", "-q", "-m", "adopted without render inputs")
+        self.edit("AGENTS.md", "# My KB\n\nOwner: Me\n")
+
+    def run_plan(self, version="0.2.0", changes=None, *extra, values=None):
+        self.n += 1
+        src = fx.write_tree(self.tmp.path / f"src{self.n}", fx.template(version, changes))
+        return fx.run("plan", "--instance", str(self.base), "--source", str(src),
+                      "--out", str(self.planfile), *fx.CONSENT,
+                      "--values", str(values or self.values), *extra)
+
+    def read_plan(self):
+        return json.loads(self.planfile.read_text(encoding="utf-8"))
+
+    def test_the_dry_run_renders_with_the_values_and_changes_nothing(self):
+        before = fx.tree_hashes(self.base)
+        code, out, err = self.run_plan("0.2.0")  # the base's own version: only the values wait
+        self.assertEqual(code, 0, err)
+        self.assertEqual(fx.tree_hashes(self.base), before)
+        self.assertFalse((self.base / kt.ONBOARD_VALUES).exists())
+        plan = self.read_plan()
+        self.assertEqual(plan["values"], fx.VALUES)
+        self.assertFalse(plan["up_to_date"])
+        e = {x["path"]: x for x in plan["rendered"]}["AGENTS.md"]
+        self.assertEqual((e["status"], e["takeable"]), ("edited", True))
+        self.assertTrue((Path(plan["payload"]) / "render/AGENTS.md").is_file())
+        self.assertNotIn(".kb-onboard.json is missing", out)
+        # The owner approves what apply writes, so the values are shown, not only the keys.
+        self.assertIn("Values from --values, which apply saves to .kb-onboard.json: "
+                      'KB_NAME = "Test KB", KB_OWNER = "Owner", PRIMARY_LANGUAGE = "English"', out)
+        self.assertIn('apply writes it whole only if the decisions list it under "take"', out)
+
+    def assert_refused(self, result, words):
+        code, out, err = result
+        self.assertEqual(code, 1, out)
+        self.assertIn(words, err)
+        self.assertIn("Nothing was changed", err)
+        self.assertFalse(self.planfile.exists())
+
+    def test_a_values_file_inside_the_base_is_refused(self):
+        inside = self.base / "values.json"
+        inside.write_text(json.dumps(fx.VALUES), encoding="utf-8")
+        self.assert_refused(self.run_plan(values=inside), "is inside the base")
+
+    def test_a_base_with_render_inputs_is_refused(self):
+        fx.write_tree(self.base, {kt.ONBOARD_VALUES: kt.dump_json(fx.VALUES)})
+        self.assert_refused(self.run_plan(), f"this base has {kt.ONBOARD_VALUES}")
+
+    def test_a_values_file_that_is_not_a_json_object_is_refused(self):
+        for text in ("[\"KB_NAME\"]", "{not json", ""):
+            with self.subTest(text=text):
+                self.values.write_text(text, encoding="utf-8")
+                self.assert_refused(self.run_plan(), "a JSON object")
+        self.assert_refused(self.run_plan(values=self.tmp.path / "missing.json"), "a JSON object")
+        self.values.write_text("{}", encoding="utf-8")
+        self.assert_refused(self.run_plan(), "holds no values")
+
+    def test_a_byte_order_mark_is_accepted(self):
+        # Windows PowerShell 5 writes UTF-8 with a byte-order mark.
+        self.values.write_bytes(b"\xef\xbb\xbf" + json.dumps(fx.VALUES).encode("utf-8"))
+        code, out, err = self.run_plan()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.read_plan()["values"], fx.VALUES)
+
+    def test_values_tracked_but_deleted_are_restored_not_replaced(self):
+        # git still holds the owner's own values: restore them instead (review DE-7).
+        self.edit(kt.ONBOARD_VALUES, json.dumps(fx.VALUES))
+        (self.base / kt.ONBOARD_VALUES).unlink()
+        self.assert_refused(self.run_plan(), "git restore .kb-onboard.json")
+
+    def test_a_file_git_does_not_track_is_not_taken(self):
+        # In a git base only a commit keeps the file as it was (review DE-2): an ignored
+        # AGENTS.md stays a proposal, and so does one never added.
+        fx.git(self.base, "rm", "-q", "--cached", "AGENTS.md")
+        self.edit(".gitignore", "__pycache__/\nAGENTS.md\n")
+        code, out, err = self.run_plan()
+        self.assertEqual(code, 0, err)
+        e = {x["path"]: x for x in self.read_plan()["rendered"]}["AGENTS.md"]
+        self.assertEqual((e["status"], e["takeable"], e["untracked"]), ("edited", False, True))
+        self.assertIn("git does not track it", out)
+
+    def test_values_that_do_not_reproduce_an_untouched_file_are_named(self):
+        # WRITING_STYLE.md is proven untouched and its template is unchanged: rebuilt values
+        # that render it differently differ from those it was rendered with (review DE-10).
+        self.values.write_text(json.dumps({**fx.VALUES, "PRIMARY_LANGUAGE": "Guessed"}),
+                               encoding="utf-8")
+        code, out, err = self.run_plan()
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"the values passed with --values do not reproduce {kt.WRITING_STYLE}", out)
+
+    def test_a_rule_that_ignores_the_new_file_is_named(self):
+        self.edit(".gitignore", "__pycache__/\n.kb-onboard.json\n")
+        code, out, err = self.run_plan("0.3.0")
+        self.assertEqual(code, 0, err)
+        plan = self.read_plan()
+        self.assertEqual(plan["onboard_ignored"]["pattern"], kt.ONBOARD_VALUES)
+        self.assertIn(f"{kt.ONBOARD_VALUES} is ignored by line 2 of .gitignore", out)
+
+    def test_refresh_requested_on_the_sources_version(self):
+        # Values tracked, AGENTS.md without an output hash and not its rendering: up to
+        # date unless the owner asks for a refresh (design D3).
+        self.edit(kt.ONBOARD_VALUES, json.dumps(fx.VALUES))
+        p = self.plan("0.2.0")
+        self.assertEqual((p["up_to_date"], p["take_only"]), (True, False))
+        self.assertTrue({e["path"]: e for e in p["rendered"]}["AGENTS.md"]["takeable"])
+        # Up to date means nothing to apply: the summary names the way to take it.
+        self.assertIn("AGENTS.md: not provably untouched (no output hash since adoption): a "
+                      "proposal (see --diff); to take it whole, plan again with --rerender",
+                      planner.summary(p))
+        p = self.plan("0.2.0", rerender=True)
+        self.assertEqual((p["up_to_date"], p["take_only"]), (False, True))
 
 
 class StaleReferenceTest(PlannerCase):

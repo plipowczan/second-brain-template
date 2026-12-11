@@ -211,8 +211,9 @@ class RerenderTest(ApplyCase):
         self.assertEqual((e["requested"], e["by_default"], e["writable"]), (True, True, True))
 
     def test_null_hash_proposal_taken_whole_follows_the_template_later(self):
-        # The way out for a base whose stamp says output_hash: null (adopted from an older
-        # rendering): copy the proposal over AGENTS.md once, commit, plan again.
+        # A base whose stamp says output_hash: null (adopted from an older rendering) whose
+        # owner made AGENTS.md equal to the proposal by hand, outside apply: the next plan
+        # finds it current and records it. The skill now takes it in apply instead.
         stamp = self.stamp()
         stamp["rendered"]["AGENTS.md"]["output_hash"] = None
         fx.write_tree(self.base, {kt.STAMP: kt.dump_json(stamp)})
@@ -299,6 +300,235 @@ class RerenderTest(ApplyCase):
         self.assertIn("answer", (self.base / "AGENTS.md").read_text(encoding="utf-8"))
         values = json.loads((self.base / kt.ONBOARD_VALUES).read_text(encoding="utf-8"))
         self.assertEqual(values["NEW_KEY"], "answer")
+
+
+class TakeTest(ApplyCase):
+    """The decisions' "take": apply writes the proposal of an instruction file whose stamp
+    records no output hash, with the guards of every other write (design D2)."""
+    NEW = "# {{KB_NAME}}\n\nOwner: {{KB_OWNER}}\n\nNew section.\n"
+    MINE = b"# My KB\n\nOwner: Me\n"
+
+    def setUp(self):
+        super().setUp()
+        # An older rendering the adoption could not prove untouched: no output hash.
+        stamp = self.stamp()
+        stamp["rendered"]["AGENTS.md"]["output_hash"] = None
+        fx.write_tree(self.base, {kt.STAMP: kt.dump_json(stamp), "AGENTS.md": self.MINE})
+        fx.git(self.base, "commit", "-qam", "adopted from an older rendering")
+
+    def changes(self, template=None):
+        cl = fx.changelog("0.3.0", "0.2.0").replace("**BREAKING: change in 0.3.0**", "a change")
+        return {"AGENTS.template.md": template or self.NEW, "CHANGELOG.md": cl}
+
+    def without_render_inputs(self) -> Path:
+        """The base loses .kb-onboard.json; the owner's answers go to a file outside it."""
+        fx.git(self.base, "rm", "-q", kt.ONBOARD_VALUES)
+        fx.git(self.base, "commit", "-qm", "no render inputs")
+        values = self.tmp.path / "values.json"
+        values.write_text(json.dumps(fx.VALUES), encoding="utf-8")
+        return values
+
+    def files_of_head(self):
+        return set(fx.git(self.base, "show", "--name-only", "--format=", "HEAD").splitlines())
+
+    def test_a_proposal_taken_is_written_and_recorded_in_the_same_stamp(self):
+        plan = self.plan(self.changes())
+        self.assertTrue({e["path"]: e for e in plan["rendered"]}["AGENTS.md"]["takeable"])
+        proposal = (Path(plan["payload"]) / "render/AGENTS.md").read_bytes()
+        code, out, err = self.apply({"take": ["AGENTS.md"]})
+        self.assertEqual(code, 0, err)
+        self.assertIn("wrote   AGENTS.md", out)
+        self.assertNotIn("proposal only", out)
+        self.assertEqual((self.base / "AGENTS.md").read_bytes(), proposal)
+        entry = self.stamp()["rendered"]["AGENTS.md"]
+        self.assertEqual((entry["output_hash"], entry["template_hash"]),
+                         (kt.content_hash(proposal), kt.content_hash(self.NEW.encode())))
+        self.assertEqual(self.commit()[0], 0)
+        self.assertIn("AGENTS.md", self.files_of_head())
+        # Proven untouched from now on: a later template change re-renders it by default.
+        self.plan(self.changes(self.NEW + "\nNewer section.\n"))
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        self.assertIn("Newer section.", (self.base / "AGENTS.md").read_text(encoding="utf-8"))
+
+    def test_not_taken_the_file_stays(self):
+        self.plan(self.changes())
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        self.assertEqual((self.base / "AGENTS.md").read_bytes(), self.MINE)
+        self.assertIsNone(self.stamp()["rendered"]["AGENTS.md"]["output_hash"])
+
+    def test_values_and_a_taken_proposal_in_one_cycle(self):
+        values = self.without_render_inputs()
+        before = fx.tree_hashes(self.base)
+        log = fx.git(self.base, "log", "--format=%s").splitlines()
+        plan = self.plan(self.changes(), "--values", str(values))
+        self.assertEqual(fx.tree_hashes(self.base), before)  # the dry run wrote nothing
+        proposal = (Path(plan["payload"]) / "render/AGENTS.md").read_bytes()
+        code, out, err = self.apply({"take": ["AGENTS.md"]})
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads((self.base / kt.ONBOARD_VALUES).read_text(encoding="utf-8")),
+                         fx.VALUES)
+        self.assertEqual(self.commit()[0], 0)
+        self.assertEqual(len(fx.git(self.base, "log", "--format=%s").splitlines()), len(log) + 1)
+        self.assertTrue({"AGENTS.md", kt.ONBOARD_VALUES, kt.STAMP} <= self.files_of_head())
+        self.assertEqual((self.base / "AGENTS.md").read_bytes(), proposal)
+        self.assertEqual(fx.git(self.base, "status", "--porcelain"), "")
+        src = fx.write_tree(self.tmp.path / "again", fx.template("0.3.0", self.changes()))
+        code, out, err = fx.run("plan", "--instance", str(self.base), "--source", str(src),
+                                "--out", str(self.tmp.path / "again.json"), *fx.CONSENT)
+        self.assertEqual(code, 0, err)
+        self.assertIn("Up to date", out)
+
+    def test_a_rejected_plan_with_values_changes_nothing(self):
+        values = self.without_render_inputs()
+        before = fx.tree_hashes(self.base)
+        self.plan(self.changes(), "--values", str(values))
+        code, out, err = self.apply({"approve": False, "take": ["AGENTS.md"]})
+        self.assertEqual(code, 0, err)
+        self.assertEqual(fx.tree_hashes(self.base), before)
+        self.assertFalse((self.base / kt.ONBOARD_VALUES).exists())
+
+    def assert_refused(self, decisions, *words):
+        before = fx.tree_hashes(self.base)
+        code, out, err = self.apply(decisions)
+        self.assertEqual(code, 1, out)
+        for w in words:
+            self.assertIn(w, err)
+        self.assertIn("Nothing was written", err)
+        self.assertEqual(fx.tree_hashes(self.base), before)
+
+    def test_a_hand_edited_file_cannot_be_taken(self):
+        stamp = self.stamp()
+        stamp["rendered"]["AGENTS.md"]["output_hash"] = kt.content_hash(b"# rendered once\n")
+        fx.write_tree(self.base, {kt.STAMP: kt.dump_json(stamp)})
+        fx.git(self.base, "commit", "-qam", "recorded, then edited")
+        self.plan(self.changes())
+        self.assert_refused({"take": ["AGENTS.md"]}, "AGENTS.md", "edited by hand")
+
+    def test_take_names_only_instruction_files_of_the_plan(self):
+        self.plan(self.changes())
+        self.assert_refused({"take": ["README.md"]}, "README.md", "not an instruction file")
+        self.assert_refused({"take": "AGENTS.md"}, '"take"', "a list")
+        self.assert_refused({"take": [True]}, '"take"', "a list")
+
+    def test_a_file_changed_after_the_dry_run(self):
+        self.plan(self.changes())
+        (self.base / "AGENTS.md").write_bytes(b"# edited after the dry run\n")
+        self.assert_refused({"take": ["AGENTS.md"]}, "changed since the dry run: AGENTS.md")
+
+    def test_uncommitted_work_in_a_file_to_take(self):
+        (self.base / "AGENTS.md").write_bytes(b"# work in progress\n")
+        plan = self.plan(self.changes())
+        self.assertTrue(any("uncommitted changes in planned paths" in w and "AGENTS.md" in w
+                            for w in plan["warnings"]))
+        self.assert_refused({"take": ["AGENTS.md"]}, "uncommitted changes in planned paths: AGENTS.md")
+
+    def plan_at(self, version, *extra):
+        """A dry run against the source `version` (0.2.0 is the base's own), with its output."""
+        src = fx.write_tree(self.tmp.path / f"v{len(list(self.tmp.path.iterdir()))}",
+                            fx.template(version))
+        code, out, err = fx.run("plan", "--instance", str(self.base), "--source", str(src),
+                                "--out", str(self.planfile), *fx.CONSENT, *extra)
+        self.assertEqual(code, 0, err)
+        return json.loads(self.planfile.read_text(encoding="utf-8")), out
+
+    def test_the_summary_says_how_to_take_a_proposal(self):
+        plan, out = self.plan_at("0.3.0")
+        self.assertIn('AGENTS.md: not provably untouched (no output hash since adoption): a '
+                      'proposal (see --diff); apply writes it whole only if the decisions list '
+                      'it under "take"', out)
+
+    def test_values_saved_without_a_take(self):
+        values = self.without_render_inputs()
+        self.plan(self.changes(), "--values", str(values))
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads((self.base / kt.ONBOARD_VALUES).read_text(encoding="utf-8")),
+                         fx.VALUES)
+        self.assertEqual((self.base / "AGENTS.md").read_bytes(), self.MINE)  # not taken
+        self.assertEqual(self.commit()[0], 0)
+        self.assertIn(kt.ONBOARD_VALUES, self.files_of_head())
+
+    def test_values_passed_on_the_sources_version(self):
+        # Only the values wait (review ST-3): pending, then up to date once saved.
+        values = self.without_render_inputs()
+        plan, out = self.plan_at("0.2.0", "--values", str(values))
+        self.assertFalse(plan["up_to_date"])
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.commit()[0], 0)
+        plan, out = self.plan_at("0.2.0")
+        self.assertTrue(plan["up_to_date"])
+
+    def test_a_take_on_an_up_to_date_plan_names_rerender(self):
+        # The base's own version, values tracked: the plan is up to date and says how to
+        # take the proposal; a take is refused, not dropped (review DE-1).
+        plan, out = self.plan_at("0.2.0")
+        self.assertTrue(plan["up_to_date"])
+        self.assertIn("to take it whole, plan again with --rerender", out)
+        self.assert_refused({"take": ["AGENTS.md"]}, "this plan is up to date", "--rerender")
+
+    def test_a_refresh_on_the_sources_version_takes_the_proposal(self):
+        # --rerender keeps the plan pending for the take (design D3); nothing taken, apply
+        # writes nothing, not even the stamp (review DE-6).
+        plan, out = self.plan_at("0.2.0", "--rerender")
+        self.assertEqual((plan["up_to_date"], plan["take_only"]), (False, True))
+        before = fx.tree_hashes(self.base)
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        self.assertIn("Nothing taken, and nothing else to apply", out)
+        self.assertEqual(fx.tree_hashes(self.base), before)
+        plan, out = self.plan_at("0.2.0", "--rerender")
+        proposal = (Path(plan["payload"]) / "render/AGENTS.md").read_bytes()
+        code, out, err = self.apply({"take": ["AGENTS.md"]})
+        self.assertEqual(code, 0, err)
+        self.assertEqual((self.base / "AGENTS.md").read_bytes(), proposal)
+        self.assertEqual(self.commit()[0], 0)
+        self.assertTrue(self.plan_at("0.2.0")[0]["up_to_date"])
+
+    def test_the_decisions_add_values_but_never_change_them(self):
+        # A taken file is the payload: .kb-onboard.json must still render it (review DE-3).
+        values = self.without_render_inputs()
+        self.plan(self.changes(), "--values", str(values))
+        self.assert_refused({"take": ["AGENTS.md"], "values": {"KB_NAME": "Other"}},
+                            "change KB_NAME", "(from --values)", "correct the values file")
+        fx.git(self.base, "checkout", "-q", "HEAD~1", "--", kt.ONBOARD_VALUES)  # tracked again
+        fx.git(self.base, "commit", "-qm", "render inputs back")
+        self.plan(self.changes())
+        self.assert_refused({"take": ["AGENTS.md"], "values": {"KB_OWNER": "Other"}},
+                            "change KB_OWNER")
+        # The same value again changes nothing, so it is no reason to refuse.
+        code, out, err = self.apply({"take": ["AGENTS.md"],
+                                     "values": {"KB_OWNER": fx.VALUES["KB_OWNER"]}})
+        self.assertEqual(code, 0, err)
+
+    def test_take_names_each_file_once(self):
+        self.plan(self.changes())
+        self.assert_refused({"take": ["AGENTS.md", "AGENTS.md"]}, "AGENTS.md more than once")
+
+    def test_a_file_without_a_full_rendering_cannot_be_taken(self):
+        self.plan(self.changes("# {{KB_NAME}}\n\n{{NEW_KEY}}\n"))
+        self.assert_refused({"take": ["AGENTS.md"]}, "not rendered in full")
+
+    def test_the_proposal_of_writing_style_can_be_taken(self):
+        # The one file under content/ an upgrade may write, here because the owner took it.
+        stamp = self.stamp()
+        stamp["rendered"][kt.WRITING_STYLE]["output_hash"] = None
+        fx.write_tree(self.base, {kt.STAMP: kt.dump_json(stamp),
+                                  kt.WRITING_STYLE: b"Language: mine\n"})
+        fx.git(self.base, "commit", "-qam", "older writing style")
+        new = "Language: {{PRIMARY_LANGUAGE}}\n\nNew rule.\n"
+        self.plan({"content/WRITING_STYLE.template.md": new})
+        code, out, err = self.apply({"take": [kt.WRITING_STYLE]})
+        self.assertEqual(code, 0, err)
+        self.assertIn("New rule.", (self.base / kt.WRITING_STYLE).read_text(encoding="utf-8"))
+
+    def test_values_created_in_the_base_after_the_dry_run(self):
+        values = self.without_render_inputs()
+        self.plan(self.changes(), "--values", str(values))
+        (self.base / kt.ONBOARD_VALUES).write_text(json.dumps(fx.VALUES), encoding="utf-8")
+        self.assert_refused({"take": ["AGENTS.md"]}, "changed since the dry run: .kb-onboard.json")
 
 
 class NoGitTest(ApplyCase):

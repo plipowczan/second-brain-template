@@ -152,6 +152,30 @@ class UndoTest(UndoCase):
         self.assertEqual(self.undo(backup)[0], 0)
         self.assertEqual((self.base / kt.ONBOARD_VALUES).read_bytes(), values)
 
+    def test_a_taken_proposal_and_the_values_from_a_file_are_put_back(self):
+        # Without git: a base without .kb-onboard.json, AGENTS.md with no output hash; the
+        # values come with --values and the proposal is taken (add-one-cycle-render-inputs).
+        values = self.tmp.path / "values.json"
+        values.write_bytes((self.base / kt.ONBOARD_VALUES).read_bytes())
+        (self.base / kt.ONBOARD_VALUES).unlink()
+        stamp = json.loads((self.base / kt.STAMP).read_text(encoding="utf-8"))
+        stamp["rendered"]["AGENTS.md"]["output_hash"] = None
+        (self.base / kt.STAMP).write_text(json.dumps(stamp), encoding="utf-8")
+        (self.base / "AGENTS.md").write_bytes(b"# My KB\n")
+        before = self.base_files()
+        backup = self.update("0.3.0", {"AGENTS.template.md": "# {{KB_NAME}}\n\nNew section.\n"},
+                             {"take": ["AGENTS.md"]}, "--values", str(values))
+        self.assertIn("New section.", (self.base / "AGENTS.md").read_text(encoding="utf-8"))
+        paths = self.record(backup)["paths"]
+        self.assertEqual(paths["AGENTS.md"]["before"], before["AGENTS.md"])
+        self.assertEqual(paths[kt.ONBOARD_VALUES]["before"], None)  # added by apply
+        self.assertEqual((backup / "AGENTS.md").read_bytes(), b"# My KB\n")
+        code, out, err = self.undo(backup)
+        self.assertEqual(code, 0, err)
+        self.assertEqual((self.base / "AGENTS.md").read_bytes(), b"# My KB\n")
+        self.assertFalse((self.base / kt.ONBOARD_VALUES).exists())
+        self.assertEqual(self.base_files(), before)
+
     @unittest.skipUnless(os.name == "posix", "only Linux and macOS have the bit on disk")
     def test_a_deleted_executable_comes_back_executable(self):
         tool = self.base / TOOL

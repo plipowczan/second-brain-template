@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
 import re
 import types
 from pathlib import Path
@@ -114,6 +115,45 @@ def read_values(instance: Path) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def values_file(path: str, instance: Path) -> dict:
+    """The render inputs `plan --values` passes (design D1): a JSON object, in a file
+    outside the base, for a base without .kb-onboard.json. They reach the base only
+    through apply, so the dry run still changes nothing."""
+    given, root = Path(path).resolve(), instance.resolve()
+    if given == root or root in given.parents:
+        raise kt.TemplateError(
+            f"--values {path} is inside the base. The base changes only through apply, so "
+            "the values go in a file outside it, in the temporary folder of the plan and the "
+            "decisions. Nothing was changed.")
+    if os.path.lexists(instance / kt.ONBOARD_VALUES):
+        raise kt.TemplateError(
+            f"this base has {kt.ONBOARD_VALUES}, and --values is for a base without it. A key "
+            "the new templates add is asked as a QUESTION and answered in the decisions' "
+            "\"values\"; a changed answer is an edit of the file itself. Nothing was changed.")
+    if kt.is_git_root(instance) and tracked(instance, kt.ONBOARD_VALUES):
+        # Deleted from the working tree only: the owner's own values are one restore away.
+        raise kt.TemplateError(
+            f"{kt.ONBOARD_VALUES} is gone from the working tree, but git still tracks it: "
+            f"restore it (git restore {kt.ONBOARD_VALUES}) and plan again without --values. "
+            "Nothing was changed.")
+    try:
+        # utf-8-sig: a byte-order mark, as Windows PowerShell 5 writes one, is accepted.
+        values = json.loads(given.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        values = e
+    if not isinstance(values, dict):
+        raise kt.TemplateError(
+            f"--values {path} must hold a JSON object of values, as .kb-onboard.json does "
+            f"({values if isinstance(values, Exception) else 'it holds ' + type(values).__name__}). "
+            "Nothing was changed.")
+    if not values:
+        # apply would save an empty .kb-onboard.json, and no file would render with it.
+        raise kt.TemplateError(
+            f"--values {path} holds no values: write the ones the warning of the dry run "
+            "without --values names. Nothing was changed.")
+    return values
+
+
 def tracked(instance: Path, path: str) -> bool:
     return kt.git(instance, "ls-files", "--error-unmatch", "--", path, check=False).returncode == 0
 
@@ -176,7 +216,7 @@ def action(path, kind, *, B=None, S=None, L=None, selected=None, note="", warnin
 
 def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, bytes],
                   previous: dict, requested: bool, *, adopt_files: dict | None = None,
-                  by_default: tuple = ()):
+                  by_default: tuple = (), values: dict | None = None):
     """Entries for CLAUDE.md, AGENTS.md and content/WRITING_STYLE.md.
 
     `new_files` is the tree whose templates would be rendered now (the source).
@@ -184,12 +224,15 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
     `adopt_files` is release R's tree: the stamp entry is decided against R's rendering.
     `by_default` names the outputs requested even though the owner did not ask, whenever
     their template differs from the one the stamp says they were rendered from and apply
-    can act on them.
+    can act on them. `values` are the render inputs `plan --values` passed; without
+    them, .kb-onboard.json.
     Returns (entries, payload {key: bytes}, questions).
     """
-    values = read_values(instance)
+    if values is None:
+        values = read_values(instance)
     code = find_render_py(new_files)
     entries, payload, questions = [], {}, []
+    git = None
     for out, template in sorted(manifest.rendered.items()):
         tpl = new_files.get(template)
         L = local(instance, out)
@@ -199,11 +242,15 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
              "rendered": None, "missing": [], "flags": [], "status": None, "entry": None,
              "record": False}
         prev = previous.get(out)
+        r_tpl = None
         if adopt_files is not None:
             r_tpl = adopt_files.get(template)
             r_out = None
             if r_tpl is not None and values is not None:
-                r_out, _, _ = render(find_render_py(adopt_files), r_tpl, values)
+                r_out, r_missing, _ = render(find_render_py(adopt_files), r_tpl, values)
+                # Values that leave R's rendering short record the file as not provably
+                # untouched; the summary names the keys (design D1).
+                e["r_missing"] = r_missing or []
             if r_tpl is not None and L is not None:
                 prev = {"template": template, "template_hash": kt.content_hash(r_tpl),
                         "output_hash": L if r_out is not None and kt.content_hash(r_out) == L else None}
@@ -217,6 +264,11 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
         elif values is None:
             e["status"] = "no-values"
             e["missing"], e["flags"] = needed_keys(code, tpl)
+            if r_tpl is not None:
+                # An adoption renders R's template too: the values must cover both (D1).
+                r_keys, r_flags = needed_keys(find_render_py(adopt_files), r_tpl)
+                e["missing"] = sorted(set(e["missing"]) | set(r_keys))
+                e["flags"] = sorted(set(e["flags"]) | set(r_flags))
         else:
             out_bytes, missing, err = render(code, tpl, values)
             if err:
@@ -248,6 +300,18 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
             e["writable"] = False
         else:
             e["writable"] = e["untouched"]
+        # A proposal apply writes whole when the decisions' "take" names it (design D2):
+        # an upgrade, a file the stamp records with no output hash, rendered in full, and
+        # no link on its path (a file kept as a link stays a proposal, as it always was).
+        e["takeable"] = (adopt_files is None and e["status"] == "edited" and bool(prev)
+                         and prev.get("output_hash") is None
+                         and kt.link_in_path(instance, out) is None)
+        if e["takeable"]:
+            # In a git base only a commit keeps the file as it was: apply makes no backup
+            # there, so a file git does not track (ignored, or never added) is not taken.
+            git = kt.is_git_root(instance) if git is None else git
+            if git and not tracked(instance, out):
+                e["takeable"], e["untracked"] = False, True
         entries.append(e)
     if code is not None:
         payload["render.py"] = code
@@ -348,7 +412,11 @@ def base_plan(instance: Path, mode: str, source: sources.Source) -> dict:
         "to_version": source.version,
         "stamp_before": kt.file_hash(stamp_file),
         "onboard_before": kt.file_hash(instance / kt.ONBOARD_VALUES),
+        # The render inputs `plan --values` passed, which apply saves to .kb-onboard.json.
+        "values": None,
         "up_to_date": False,
+        # Pending only because --rerender found a proposal "take" can write (design D3).
+        "take_only": False,
         "changelog": [],
         "actions": [],
         "executable": [],
@@ -387,8 +455,8 @@ def check_invariants(plan: dict) -> None:
 
 
 def render_inputs_warning(plan: dict) -> str | None:
-    """Without .kb-onboard.json nothing is re-rendered (design D3): which instruction
-    files that leaves behind, the values they need, and the way to refresh them."""
+    """Without render inputs nothing is re-rendered: which instruction files that leaves
+    behind, the values they need, and the one-cycle route to refresh them (design D4)."""
     lagging = [e for e in plan["rendered"] if e["status"] == "no-values"]
     if not lagging:
         return None
@@ -401,16 +469,22 @@ def render_inputs_warning(plan: dict) -> str | None:
                      for k in sorted({k for e in lagging for k in e["missing"]}))
     text = (f"{kt.ONBOARD_VALUES} is missing, so these instruction files cannot be "
             f"re-rendered: {files}. Without values the plan cannot compare a file with its "
-            "template, so a file not marked may be just as old. To refresh them, save values "
-            f"for {keys or 'the onboarding'} to {kt.ONBOARD_VALUES} in the base root and run "
-            "this dry run again. Each file is then re-rendered if the stamp proves it "
-            "untouched, and otherwise a proposal: review it with --diff, and take it whole "
-            "(copy the plan's payload/render/<path> over it, commit, plan again) or merge it "
-            "by hand.")
+            "template, so a file without that note may be just as out of date. To refresh "
+            f"them, write values for {keys or 'the onboarding'} as a JSON object to a file "
+            "outside the base and repeat this dry run with --values <file>; apply saves "
+            f"them to {kt.ONBOARD_VALUES}. Do not write {kt.ONBOARD_VALUES} into the base "
+            "first: that changes the base before any plan is approved. Each file the stamp "
+            "proves untouched is then re-rendered as usual, and every other file is a "
+            "proposal: review it with --diff, then list its path under \"take\" in the "
+            "decisions to have apply write it whole (a file with no output hash only), or "
+            "merge it by hand, after which later upgrades still only propose.")
     if plan["mode"] == "adopt":
-        text += (f" Saved before this adoption is applied, they also let it record a file "
-                 f"that equals release {plan['to_version']}'s rendering as untouched, so later "
-                 "upgrades re-render it.")
+        text += (f" Values passed with --values also let this adoption record as untouched "
+                 f"each file that equals release {plan['to_version']}'s rendering; take the "
+                 "other proposals in the upgrade that follows")
+        text += (", planned with --rerender: this adoption brings the base to the source's "
+                 "version, so without it that plan is up to date." if plan.get("onto_source")
+                 else ".")
     return text
 
 
@@ -422,24 +496,28 @@ def finish(plan: dict, instance: Path, payload: dict) -> dict:
     if lagging:
         plan["warnings"].append(lagging)
     if plan["git"]:
-        if (instance / kt.ONBOARD_VALUES).is_file() and not tracked(instance, kt.ONBOARD_VALUES):
+        untracked = ((instance / kt.ONBOARD_VALUES).is_file()
+                     and not tracked(instance, kt.ONBOARD_VALUES))
+        if untracked:
             # Only a commit tracks it, so the plan is not up to date while it is untracked.
             plan["track_onboard"] = True
-            plan["up_to_date"] = False
+            plan["up_to_date"] = plan["take_only"] = False
             plan["warnings"].append(
                 f"{kt.ONBOARD_VALUES} is not tracked by git; the commit will add it so "
                 "the render inputs travel with the base")
-            rule = ignore_rule(instance, kt.ONBOARD_VALUES)
-            if rule:
-                plan["onboard_ignored"] = rule
-                plan["warnings"].append(
-                    f"{kt.ONBOARD_VALUES} is ignored by line {rule['line']} of "
-                    f"{rule['file']} ({rule['pattern']}). The commit tracks the file anyway, "
-                    "but while the rule stays, git hides the file again whenever it becomes "
-                    "untracked. brain-upgrade does not change the rule for you: if the line "
-                    "is still there after the upgrade commit, remove it in a commit of its "
-                    f"own, or add !{kt.ONBOARD_VALUES} after it when it also covers other "
-                    "files")
+        # A file apply creates from --values is committed the same way (design D1).
+        rule = (ignore_rule(instance, kt.ONBOARD_VALUES)
+                if untracked or plan.get("values") is not None else None)
+        if rule:
+            plan["onboard_ignored"] = rule
+            plan["warnings"].append(
+                f"{kt.ONBOARD_VALUES} is ignored by line {rule['line']} of "
+                f"{rule['file']} ({rule['pattern']}). The commit tracks the file anyway, "
+                "but while the rule stays, git hides the file again whenever it becomes "
+                "untracked. brain-upgrade does not change the rule for you: if the line "
+                "is still there after the upgrade commit, remove it in a commit of its "
+                f"own, or add !{kt.ONBOARD_VALUES} after it when it also covers other "
+                "files")
         dirty = dirty_paths(instance, write_paths(plan) + [kt.STAMP])
         if dirty:
             plan["warnings"].append(
@@ -452,8 +530,10 @@ def finish(plan: dict, instance: Path, payload: dict) -> dict:
 def write_paths(plan: dict) -> list[str]:
     """Every path apply might write or delete under this plan."""
     paths = [a["path"] for a in plan["actions"] if a["kind"] != "keep"]
-    paths += [e["path"] for e in plan["rendered"] if e["writable"]]
+    paths += [e["path"] for e in plan["rendered"] if e["writable"] or e.get("takeable")]
     paths += [m["path"] for m in plan["modes"]]
+    if plan.get("values") is not None:
+        paths.append(kt.ONBOARD_VALUES)
     return sorted(set(paths))
 
 
@@ -476,7 +556,8 @@ def renamed_to(old: str, candidates) -> str | None:
     return None
 
 
-def plan_upgrade(instance: Path, source: sources.Source, *, rerender: bool = False) -> dict:
+def plan_upgrade(instance: Path, source: sources.Source, *, rerender: bool = False,
+                 values: dict | None = None) -> dict:
     stamp = kt.read_stamp(instance)
     if stamp is None:
         raise kt.TemplateError(
@@ -551,9 +632,10 @@ def plan_upgrade(instance: Path, source: sources.Source, *, rerender: bool = Fal
     # on request: notes are never touched unless the owner says so.
     entries, rpayload, questions = plan_rendered(
         instance, source.manifest, source.files, stamp["rendered"], rerender,
-        by_default=(AGENTS,))
+        by_default=(AGENTS,), values=values)
     payload.update(rpayload)
     plan["rendered"], plan["questions"] = entries, questions
+    plan["values"] = values
     plan["render_py"] = kt.content_hash(rpayload["render.py"]) if "render.py" in rpayload else None
 
     plan["stamp"] = {
@@ -570,9 +652,29 @@ def plan_upgrade(instance: Path, source: sources.Source, *, rerender: bool = Fal
     for e in entries:
         e["record"] = e["status"] == "current" and stamp["rendered"].get(e["path"]) != e["entry"]
     pending = [a for a in plan["actions"] if a["kind"] != "keep"]
-    plan["up_to_date"] = (source.version == stamp["version"] and not pending and not plan["modes"]
-                          and not any(e["requested"] and e["writable"] for e in entries)
-                          and not any(e["record"] for e in entries))
+    # Values from --values wait to be saved (design D1).
+    same = (source.version == stamp["version"] and not pending and not plan["modes"]
+            and not any(e["record"] for e in entries) and values is None)
+    requested = [e for e in entries if e["requested"] and e["writable"]]
+    # A refresh the owner asked for waits for the decisions while a proposal can be taken
+    # whole (design D3); without --rerender it does not, or a file the owner merged by
+    # hand would keep every plan pending.
+    takes = rerender and any(e["takeable"] for e in entries)
+    plan["up_to_date"] = same and not requested and not takes
+    # Pending only for a take: apply skips a requested file that already equals its
+    # rendering, so without a take there is nothing to write, and apply writes nothing.
+    plan["take_only"] = (same and takes
+                         and all(e["status"] == "current" for e in requested))
+    if values is not None:
+        # Values the agent rebuilt from the files: a file the stamp proves untouched, whose
+        # template did not change, renders the same with the values it was rendered with.
+        for e in entries:
+            if e["status"] == "writable" and not e["template_changed"]:
+                plan["warnings"].append(
+                    f"the values passed with --values do not reproduce {e['path']}, which the "
+                    "stamp proves untouched and whose template did not change, so they differ "
+                    "from the values it was rendered with: compare them with --diff before "
+                    "approving a re-render")
     known = set(source.index.files) | set(stamp["files"])
     plan["warnings"] += stale_warnings(
         instance, entries, owned_paths(known, source.manifest),
@@ -706,7 +808,7 @@ def base_tree(source: sources.Source, release: str, base: str | None, opener) ->
 
 
 def plan_adopt(instance: Path, source: sources.Source, *, base: str | None = None,
-               opener=sources.default_open) -> dict:
+               opener=sources.default_open, values: dict | None = None) -> dict:
     if kt.read_stamp(instance) is not None:
         raise kt.TemplateError(
             f"{instance} already has {kt.STAMP}; it is adopted. Run a plain upgrade "
@@ -717,6 +819,9 @@ def plan_adopt(instance: Path, source: sources.Source, *, base: str | None = Non
     R = rtree.owned(man)
     plan = base_plan(instance, "adopt", source)
     plan["to_version"] = release
+    # R is the source's version: the upgrade that follows is up to date unless it is
+    # planned with --rerender, which a take needs (design D3).
+    plan["onto_source"] = release == source.version
     plan["base"] = rtree.describe()
     plan["base"]["version"] = release
     changelog = source.files.get("CHANGELOG.md", b"").decode("utf-8", "replace")
@@ -780,9 +885,10 @@ def plan_adopt(instance: Path, source: sources.Source, *, base: str | None = Non
     plan_executable(plan, instance, man, R)
 
     entries, rpayload, questions = plan_rendered(instance, man, source.files, {}, False,
-                                                 adopt_files=rtree.files)
+                                                 adopt_files=rtree.files, values=values)
     payload.update(rpayload)
     plan["rendered"], plan["questions"] = entries, []
+    plan["values"] = values
     plan["render_py"] = kt.content_hash(rpayload["render.py"]) if "render.py" in rpayload else None
     # Once shipped means up to R: the index also holds later states, and a path R does not
     # ship yet was not removed.
@@ -827,6 +933,10 @@ def summary(plan: dict) -> str:
         lines.append(f"WARNING: {w}")
     if plan["up_to_date"]:
         lines.append("Up to date: nothing to change.")
+        # A proposal "take" could write needs a pending plan (design D3): say how to get one.
+        for e in plan["rendered"]:
+            if e.get("takeable"):
+                lines.append(f"  {e['path']}: {render_note(e, plan['mode'], True)}")
         return "\n".join(lines) + "\n"
 
     lines.append("")
@@ -861,10 +971,16 @@ def summary(plan: dict) -> str:
     lines.append("")
     lines.append("Instruction files (rendered):")
     for e in plan["rendered"]:
-        lines.append(f"  {e['path']}: {render_note(e, plan['mode'])}")
+        lines.append(f"  {e['path']}: {render_note(e, plan['mode'], plan['up_to_date'])}")
     for q in plan["questions"]:
         lines.append(f"QUESTION: {q['path']} needs values for {', '.join(q['missing'])} "
                      f"(saved to {kt.ONBOARD_VALUES})")
+    if plan.get("values") is not None:
+        # Shown in full: the owner approves what apply writes, and the values are rendered
+        # into the instruction files anyway (a flag written as "false" shows as a string).
+        lines.append(f"Values from --values, which apply saves to {kt.ONBOARD_VALUES}: "
+                     + (", ".join(f"{k} = {json.dumps(v, ensure_ascii=False)}"
+                                  for k, v in sorted(plan["values"].items())) or "none"))
     info = plan["info"]
     if info.get("handed_over"):
         lines.append("")
@@ -883,7 +999,7 @@ def summary(plan: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_note(e: dict, mode: str) -> str:
+def render_note(e: dict, mode: str, up_to_date: bool = False) -> str:
     s = e["status"]
     if s == "no-template":
         return "the source has no template for it"
@@ -898,15 +1014,29 @@ def render_note(e: dict, mode: str) -> str:
         return "matches the new template" + ("; the stamp will record it" if e.get("record") else "")
     changed = "template text changed upstream; " if e.get("template_changed") else ""
     if mode == "adopt":
+        short = (f" (the values lack {', '.join(e['r_missing'])} for release R's template)"
+                 if e.get("r_missing") else "")
         return ("not written during adoption; " +
                 ("untouched, so later upgrades may re-render it" if e["entry"] and e["entry"].get("output_hash")
-                 else "edited (or not provable), so later upgrades only propose") +
+                 else "edited (or not provable), so later upgrades only propose" + short) +
                 "; differs from the new template (see --diff)")
     if s == "writable":
         if e.get("by_default"):
             return changed + 'will be re-rendered by default (to keep it as it is, "rerender": [])'
         return changed + ("will be re-rendered" if e["requested"] else
                           "untouched; re-render on request (--rerender)")
+    if e.get("takeable"):
+        if up_to_date:
+            # Up to date means nothing to apply: a take needs a plan that is pending (D3).
+            return changed + ("not provably untouched (no output hash since adoption): a "
+                              "proposal (see --diff); to take it whole, plan again with --rerender")
+        return changed + ("not provably untouched (no output hash since adoption): a proposal "
+                          "(see --diff); apply writes it whole only if the decisions list it "
+                          "under \"take\"")
+    if e.get("untracked"):
+        return changed + ("not provably untouched (no output hash since adoption), and git does "
+                          "not track it, so no commit keeps it as it is: a proposal (see --diff) "
+                          "that can be taken whole once the file is committed")
     if e["entry"] and e["entry"].get("output_hash") is None:
         return changed + ("not provably untouched (no output hash since adoption): only a "
                           "proposal (see --diff), never written")

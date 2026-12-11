@@ -458,6 +458,45 @@ class DirtyBookkeepingTest(SafetyCase):
             encoding="utf-8"))["NEW_KEY"], "answer")
 
 
+class TakeLinkTest(LinkTest):
+    """An instruction file kept as a link is never taken whole (design D2): the plan
+    completes and shows it as a proposal, and a link made after the dry run stops apply."""
+    NEW = "# {{KB_NAME}}\n\nOwner: {{KB_OWNER}}\n\nNew section.\n"
+
+    def setUp(self):
+        super().setUp()
+        self.edit_stamp(lambda s: s["rendered"]["AGENTS.md"].update(output_hash=None))
+        (self.base / "AGENTS.md").write_text("# My KB\n", encoding="utf-8")
+
+    def entry(self):
+        plan = json.loads(self.planfile.read_text(encoding="utf-8"))
+        return {e["path"]: e for e in plan["rendered"]}["AGENTS.md"]
+
+    def test_a_linked_instruction_file_stays_a_proposal(self):
+        mine = self.base / "my-agents.md"
+        mine.write_text("# My KB\n", encoding="utf-8")
+        self.symlink(self.base / "AGENTS.md", mine)
+        code, out, err = self.plan(self.source(changes={"AGENTS.template.md": self.NEW}))
+        self.assertEqual(code, 0, err)
+        self.assertEqual((self.entry()["status"], self.entry()["takeable"]), ("edited", False))
+        code, out, err = self.apply({"take": ["AGENTS.md"]})
+        self.assertEqual(code, 1, out)
+        self.assertIn("reached through a link or junction", err)
+        self.assertEqual(mine.read_text(encoding="utf-8"), "# My KB\n")
+
+    def test_a_link_made_after_the_dry_run(self):
+        code, out, err = self.plan(self.source(changes={"AGENTS.template.md": self.NEW}))
+        self.assertEqual(code, 0, err)
+        self.assertTrue(self.entry()["takeable"])
+        note = self.base / "content" / "important.md"
+        note.write_text("# My KB\n", encoding="utf-8")
+        self.symlink(self.base / "AGENTS.md", note)  # same content: the stale check passes
+        code, out, err = self.apply({"take": ["AGENTS.md"]})
+        self.assertEqual(code, 1, out)
+        self.assertIn("link or junction", err)
+        self.assertEqual(note.read_text(encoding="utf-8"), "# My KB\n")
+
+
 class RaceTest(SafetyCase):
     """Something changes a checked target after resolve_mutations() and before (or
     between) the writes. Apply must notice at that step, put everything back, and write
@@ -1077,6 +1116,35 @@ class RollbackTest(SafetyCase):
                 expected.pop(target, None)
                 self.assertEqual(files, expected)
                 self.assertNotIn("applied", json.loads(self.planfile.read_text(encoding="utf-8")))
+
+
+class TakeRollbackTest(RollbackTest):
+    """The same faults, with a proposal taken whole and the values --values passed: a
+    failure at any step removes .kb-onboard.json and puts the taken file back."""
+    CHANGES = {**RollbackTest.CHANGES, "AGENTS.template.md": "# {{KB_NAME}}\n\nNew section.\n"}
+    DECISIONS = {"take": ["AGENTS.md"]}
+
+    def fresh(self, i):
+        self.base = make_instance(self.tmp.path / f"kb{i}")
+        onboard = self.base / kt.ONBOARD_VALUES
+        values = self.tmp.path / f"values{i}.json"
+        values.write_bytes(onboard.read_bytes())
+        onboard.unlink()
+        self.edit_stamp(lambda s: s["rendered"]["AGENTS.md"].update(output_hash=None))
+        (self.base / "AGENTS.md").write_text("# My KB\n", encoding="utf-8")
+        fx.git(self.base, "add", "-A")
+        fx.git(self.base, "commit", "-q", "-m", "older rendering")
+        code, out, err = self.plan(self.source(changes=self.CHANGES), "--values", str(values))
+        self.assertEqual(code, 0, err)
+        plan = json.loads(self.planfile.read_text(encoding="utf-8"))
+        self.assertTrue({e["path"]: e for e in plan["rendered"]}["AGENTS.md"]["takeable"])
+
+    def test_values_and_the_taken_file_are_written(self):
+        self.fresh("ok")
+        code, out, err = self.apply(self.DECISIONS)
+        self.assertEqual(code, 0, err)
+        self.assertTrue((self.base / kt.ONBOARD_VALUES).exists())
+        self.assertIn("New section.", (self.base / "AGENTS.md").read_text(encoding="utf-8"))
 
 
 # No test may leave a kb-upgrade-* folder in the temp directory (fixtures.py).

@@ -14,23 +14,23 @@ make every decision that can be computed; you drive the order and talk to the ow
 - **Consent before code runs.** The engine of a downloaded or named source is code from
   that source. Show the owner where it comes from and get an explicit yes before running
   it (Phase 1, step 5). No yes, nothing runs.
-- **Dry run first.** Nothing in the base changes until the owner approves a plan. One
-  exception: a base without `.kb-onboard.json` gets the values the owner confirms one by
-  one (Phase 4), so that the dry run can render. The file stays when the owner rejects the
-  plan, and without git `undo` does not remove it.
+- **Dry run first.** Nothing in the base changes until the owner approves a plan. That
+  holds for the values of a base without `.kb-onboard.json` too: they go to a file outside
+  the base, the dry run reads them with `--values`, and only `apply` saves them (Phase 3).
 - **Run the engine of the version being installed**, not this base's copy: the new
   version knows its own layout. The engine is `<source>/.claude/skills/brain-upgrade/scripts/upgrade.py`.
 - **Notes are never touched.** Nothing under `content/` is written, except
-  `content/WRITING_STYLE.md` when the owner asks for its re-render.
+  `content/WRITING_STYLE.md` when the owner asks for its re-render or takes its proposal.
 - **The base's own files stay its own.** No plan writes a seeded file (`content/`,
-  `README.md`, `schema.yml`). Besides `.kb-onboard.json`, the writes outside a plan are
-  in Phase 7: the declaration of note types and the replacement of names the release no
-  longer ships, each on the owner's yes and in a commit of its own.
+  `README.md`, `schema.yml`). The only writes outside a plan are in Phase 7: the
+  declaration of note types and the replacement of names the release no longer ships,
+  each on the owner's yes and in a commit of its own.
 - **One commit per cycle.** An adoption and the upgrade after it are two commits.
 - **One review table per cycle**, the same approve-or-edit form as `/b:import`. Ask
-  per file only for merges.
-- Plans and decision files go to the temp directory or your scratchpad, never into the
-  base.
+  per file only for merges and for taking a proposal whole (Phase 4).
+- Plans, decision files and values files go to the temp directory or your scratchpad,
+  never into the base. A values file goes in the first dry run's temporary folder, which
+  Phase 8 deletes.
 
 ## Phase 1 — The source, its provenance and the owner's consent
 
@@ -123,9 +123,28 @@ release's `.zip` and add `--base <zip>`.
 
 Read the summary and the plan file it names (`Plan: …`). Note every `Temporary folder
 (…): <path>` line, of every dry run: the download and the folder of the plan and its
-payload. A new dry run makes a new plan folder and supersedes the old one. If it says
-**Up to date**, report that, with every `WARNING` line above it in plain words (a
-missing `.kb-onboard.json` is handled as in Phase 4), and go to Phase 8.
+payload. A new dry run makes a new plan folder and supersedes the old one.
+
+**`.kb-onboard.json` is missing** (the oldest bases, onboarded before the file existed, or
+a clone of a base that kept it out of git): the warning names the instruction files that
+cannot be re-rendered and the keys their templates need. Collect the values before the
+review table. Propose a value for each key from the base's current `CLAUDE.md`,
+`AGENTS.md` and `content/WRITING_STYLE.md` (name, owner, language, topics); a key marked
+`(true or false)` turns a block of the template on or off: write it as JSON `true` or
+`false`, never as a string, which always turns it on. The source's `brain-onboard` skill
+holds the question behind each key. The owner confirms or corrects every value. Write the
+confirmed values as one JSON object to a file in this dry run's temporary folder, never
+into the base, and run the dry run again with the same options plus `--values <that
+file>` and `--diff` for the named files. The base is not touched: the plan shows each
+value, and `apply` saves them to `.kb-onboard.json`. When that plan still names a missing
+value, add it to the file and run the dry run again: a file without a full rendering
+cannot be taken. Review this last plan in Phase 4. Never write `.kb-onboard.json` into the
+base yourself, not even when an older text of this skill says so.
+
+If the summary says **Up to date**, report that, with every `WARNING` line above it in
+plain words (a missing `.kb-onboard.json` is handled as above). When it names a file with
+"to take it whole, plan again with --rerender", offer that: on a yes, run the dry run
+again with `--rerender` and go on with Phase 4. Otherwise go to Phase 8.
 
 ## Phase 4 — One review table
 
@@ -154,25 +173,24 @@ Show the owner, in one message:
      that was skipped until now starts to run;
    - instruction files: re-render untouched ones? (default no, except `AGENTS.md` when
      the plan says it will be re-rendered: there the default is yes; an edited file is
-     only a proposal either way). A file the plan calls **not provably untouched** has no
-     output hash since adoption, so upgrades can only propose. If the owner never edited
-     it, or does not need their edits, offer the way out: copy the plan's
-     `payload/render/<path>` over the file, commit it, and plan again. The file is then
-     current, `apply` records it, and later upgrades re-render it by default;
+     only a proposal either way);
+   - each file the plan says `apply` can write whole ("a proposal (see --diff); apply
+     writes it whole only if the decisions list it under "take""): it is **not provably
+     untouched**, with no output hash since adoption. After its diff, ask on its own:
+     take the proposal whole? Default no: the file stays as it is, with any edits in it,
+     and later upgrades keep proposing. On a yes its path goes in the decisions'
+     `"take"`; `apply` writes the proposal the owner saw and records the file, and later
+     upgrades re-render it by default. A file that cannot be taken (edited by hand,
+     behind a link, not tracked by git) stays a proposal: the owner may merge it by hand,
+     after which later upgrades still only propose. Never copy a proposal over a file by
+     hand: a take does it inside `apply`, with all of its checks;
    - **QUESTION** lines: a value for each new placeholder;
-   - **`.kb-onboard.json` is missing** (the oldest bases, onboarded before the file
-     existed, or a clone of a base that kept it out of git): the instruction files the
-     warning names cannot be re-rendered, and the ones whose template changed
-     lag behind. Propose a value for each key it lists from the base's current
-     `CLAUDE.md`, `AGENTS.md` and `content/WRITING_STYLE.md` (name, owner, language,
-     topics); a key marked `(true or false)` turns a block of the template on or off:
-     write it as JSON `true` or `false`, never as a string, which always turns it on. The
-     source's `brain-onboard` skill holds the question behind each key. The owner
-     confirms or corrects every value. Write the confirmed values as JSON to
-     `.kb-onboard.json` in the base root and run the dry run again with `--diff` for the
-     named files: each one is then a proposal, and the way out above applies. The commit
-     adds `.kb-onboard.json` to git. `content/WRITING_STYLE.md` is refreshed only when the
-     owner asks for it.
+   - the values a `--values` dry run passed (Phase 3): show each one as the summary lists
+     it, and the diff of every file the plan re-renders with them too: they were rebuilt
+     from the files, and a warning that they do not reproduce an untouched file means one
+     is wrong (correct the values file and run the dry run again). `apply` saves them to
+     `.kb-onboard.json`, and the commit adds it. `content/WRITING_STYLE.md` is refreshed
+     only when the owner asks for it or takes its proposal.
 5. Seeded changes (starter content, `README.md` and the template's default
    `schema.yml` upstream) as information only, and the files the summary names as
    **Now your base's own** (at the release that hands `schema.yml` over): kept exactly
@@ -189,6 +207,7 @@ Write the decisions to a JSON file outside the base:
 {
   "actions": {"path/of/file": true, "other/file": false, "conflicting/file": "merge"},
   "rerender": ["AGENTS.md"],
+  "take": ["CLAUDE.md"],
   "executable": true,
   "values": {"NEW_PLACEHOLDER": "the owner's answer"}
 }
@@ -198,11 +217,19 @@ Selectable rows take `true`/`false`; conflicts take `"keep"`, `"overwrite"` or
 `"merge"`; rows you leave out keep their default. `rerender` is a list of paths or
 `true` for all, and when you leave it out the plan's default holds (`"rerender": []`
 keeps `AGENTS.md` as it is); `executable` is `true`, `false` or a list of paths, and
-left out it means yes; `values` are saved to `.kb-onboard.json`.
+left out it means yes; `take` lists the files whose proposal the owner took whole, as the
+plan names them; `values` are saved to `.kb-onboard.json`. Use `values` to add keys
+only: a value the plan already rendered with is corrected in the values file (or in
+`.kb-onboard.json`) and planned again, and `apply` refuses such a change when the plan
+came from `--values` or the decisions take a file.
 
 ```bash
 python ENGINE apply --plan PLAN --decisions DECISIONS
 ```
+
+When `apply` says that nothing was taken and nothing was written (a plan made with
+`--rerender` only so that a proposal could be taken, and the owner took none), there is
+nothing to commit: go to Phase 8.
 
 `apply` checks every planned file first and writes nothing if one changed since the
 dry run (run the plan again), if a planned file has uncommitted work (ask the owner to
@@ -225,8 +252,8 @@ owner. The scripts never merge on their own.
 python ENGINE commit --plan PLAN
 ```
 
-It stages only the applied files, the stamp and `.kb-onboard.json` (when it becomes
-tracked) and makes one commit: `chore(template): adopt <repo> <R>` or
+It stages only the applied files, the stamp and `.kb-onboard.json` (when `apply` wrote
+it or it becomes tracked) and makes one commit: `chore(template): adopt <repo> <R>` or
 `chore(template): upgrade to <repo> <version>`. Other uncommitted work stays as it was.
 Without git it reports the backup folder instead. Last, it deletes the plan's own
 temporary folder (the plan and its payload); the download stays. A step that fails
@@ -252,7 +279,9 @@ Then:
   only on the owner's yes: the engine does not change the rule itself. A rule in
   `.git/info/exclude` or a global ignore file is outside the base: tell the owner where
   it is;
-- after an adoption, offer the upgrade cycle (Phase 3 without `--adopt`);
+- after an adoption, offer the upgrade cycle (Phase 3 without `--adopt`); when the
+  adoption's warning said to plan it with `--rerender`, add it, so that the owner can
+  take the proposals;
 - **once per run, after the last cycle's commit** (the upgrade, or an adoption no upgrade
   follows), offer a declaration of note types when the base now has
   `.claude/skills/brain-lint/scripts/note_types.py` and its `schema.yml` is missing or
@@ -296,7 +325,7 @@ engine is older than `0.5.0` has no `cleanup`: use `ENGINE`'s.
 ## Closing message
 
 ```
-<Adopted <repo> <R> | Upgraded to <repo> <version> | Refreshed <repo> <version> (same version: only the stamp or .kb-onboard.json)>: <commit or backup folder>
+<Adopted <repo> <R> | Upgraded to <repo> <version> | Refreshed <repo> <version> (same version: the stamp, .kb-onboard.json or a taken proposal)>: <commit or backup folder>
 Changed: <n> files (<added> added, <updated> updated, <deleted> deleted); kept yours: <k>
 Now your base's own: <paths> | —
 Note types: <declared in schema.yml (commit <sha>) | not declared: placement not checked; run note_types.py init later | already declared>
@@ -374,10 +403,10 @@ hand.
 
 To undo both the upgrade and the adoption before it, revert the newest commit first:
 the upgrade, then the adoption. Reverting the adoption alone runs into conflicts,
-because the upgrade changed the same files. An adoption that added `.kb-onboard.json`
-removes it again when reverted, although `.gitignore` still names it, so the file does
-not show in `git status`. Get it back with:
+because the upgrade changed the same files. An adoption or an upgrade that added
+`.kb-onboard.json` (from `--values`, or a file git did not track before) removes it
+again when reverted, and `git status` does not say so. Get the values back with:
 
 ```bash
-git restore --source=<adoption commit> -- .kb-onboard.json
+git restore --source=<the commit that added it> -- .kb-onboard.json
 ```
