@@ -325,7 +325,7 @@ engine is older than `0.5.0` has no `cleanup`: use `ENGINE`'s.
 ## Closing message
 
 ```
-<Adopted <repo> <R> | Upgraded to <repo> <version> | Refreshed <repo> <version> (same version: only the stamp or .kb-onboard.json)>: <commit or backup folder>
+<Adopted <repo> <R> | Upgraded to <repo> <version> | Refreshed <repo> <version> (same version: the stamp, .kb-onboard.json or a taken proposal)>: <commit or backup folder>
 Changed: <n> files (<added> added, <updated> updated, <deleted> deleted); kept yours: <k>
 Now your base's own: <paths> | —
 Note types: <declared in schema.yml (commit <sha>) | not declared: placement not checked; run note_types.py init later | already declared>
@@ -403,10 +403,10 @@ hand.
 
 To undo both the upgrade and the adoption before it, revert the newest commit first:
 the upgrade, then the adoption. Reverting the adoption alone runs into conflicts,
-because the upgrade changed the same files. An adoption that added `.kb-onboard.json`
-removes it again when reverted, although `.gitignore` still names it, so the file does
-not show in `git status`. Get it back with:
+because the upgrade changed the same files. An adoption or an upgrade that added
+`.kb-onboard.json` (from `--values`, or a file git did not track before) removes it
+again when reverted, and `git status` does not say so. Get the values back with:
 
 ```bash
-git restore --source=<adoption commit> -- .kb-onboard.json
+git restore --source=<the commit that added it> -- .kb-onboard.json
 ```
