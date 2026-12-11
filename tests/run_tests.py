@@ -137,6 +137,67 @@ def adoption_case():
         check("nothing left uncommitted", fx.git(base, "status", "--porcelain") == "")
 
 
+def one_cycle_case():
+    """brain-upgrade end to end, the route of a base without .kb-onboard.json whose
+    instruction files the stamp records with no output hash: the values come from a file
+    outside the base (plan --values), the owner takes the AGENTS.md proposal ("take"), and
+    one apply and one commit do it all."""
+    sys.path.insert(0, str(UPGRADE_SCRIPTS))
+    import fixtures as fx
+    import kbtemplate as kt
+
+    with tempfile.TemporaryDirectory() as d:
+        base = Path(d) / "kb"
+        fx.write_tree(base, fx.template("0.2.0"))
+        fx.git_init(base)
+        fx.git(base, "add", "-A")
+        fx.git(base, "commit", "-q", "-m", "clone")
+        fx.onboard(base)
+        stamp = json.loads((base / kt.STAMP).read_text(encoding="utf-8"))
+        for entry in stamp["rendered"].values():
+            entry["output_hash"] = None  # as an adoption without render inputs records
+        (base / kt.STAMP).write_text(json.dumps(stamp), encoding="utf-8")
+        (base / "AGENTS.md").write_text("# Test KB\n", encoding="utf-8")  # an older rendering
+        fx.git(base, "rm", "-q", "--cached", "--ignore-unmatch", kt.ONBOARD_VALUES)
+        (base / kt.ONBOARD_VALUES).unlink()
+        fx.git(base, "add", "-A")
+        fx.git(base, "commit", "-q", "-m", "an older base")
+        values = Path(d) / "values.json"
+        values.write_text(json.dumps(fx.VALUES), encoding="utf-8")
+        agents = "# {{KB_NAME}}\n\nOwner: {{KB_OWNER}}\n\nNew section.\n"
+
+        def cycle(name, version, template, decisions, *extra):
+            src = fx.write_tree(Path(d) / f"src-{name}",
+                                fx.template(version, {"AGENTS.template.md": template}))
+            plan, dec = str(Path(d) / f"{name}.json"), Path(d) / f"{name}-decisions.json"
+            dec.write_text(json.dumps(decisions), encoding="utf-8")
+            steps = [["plan", "--instance", str(base), "--source", str(src), "--out", plan,
+                      *fx.CONSENT, *extra],
+                     ["apply", "--plan", plan, "--decisions", str(dec)],
+                     ["commit", "--plan", plan]]
+            for args in steps:
+                r = run(UPGRADE, args)
+                check(f"brain-upgrade {name}: {args[0]}", r.returncode == 0, r.stdout + r.stderr)
+            return r
+
+        start = len(fx.git(base, "log", "--format=%H").splitlines())
+        cycle("one-cycle", "0.3.0", agents, {"take": ["AGENTS.md"]}, "--values", str(values))
+        head = set(fx.git(base, "show", "--name-only", "--format=", "HEAD").splitlines())
+        check("one cycle: one commit with the values, the taken file and the stamp",
+              len(fx.git(base, "log", "--format=%H").splitlines()) == start + 1
+              and {kt.ONBOARD_VALUES, "AGENTS.md", kt.STAMP} <= head, sorted(head))
+        check("one cycle: the taken file is the proposal",
+              "New section." in (base / "AGENTS.md").read_text(encoding="utf-8"))
+        check("one cycle: nothing left uncommitted", fx.git(base, "status", "--porcelain") == "")
+        src = fx.write_tree(Path(d) / "src-again", fx.template("0.3.0", {"AGENTS.template.md": agents}))
+        r = run(UPGRADE, ["plan", "--instance", str(base), "--source", str(src),
+                          "--out", str(Path(d) / "again.json"), *fx.CONSENT])
+        check("one cycle: the next dry run is up to date", "Up to date" in r.stdout, r.stdout + r.stderr)
+        cycle("later", "0.4.0", agents + "\nNewer section.\n", {})
+        check("one cycle: a later template change re-renders the taken file by default",
+              "Newer section." in (base / "AGENTS.md").read_text(encoding="utf-8"))
+
+
 def lint_warnings_case():
     """A note citing an inbox file that ingest has since archived is a warning with a
     ready fix, never one of the classes the pre-commit hook blocks on."""
@@ -249,6 +310,7 @@ def run_all(tmp):
     lint_warnings_case()
     hook_placement_case()
     adoption_case()
+    one_cycle_case()
 
     # curate skill: run its pure-function unit suites (scoring + link classification).
     r = subprocess.run([sys.executable, "-m", "unittest", "-v"],

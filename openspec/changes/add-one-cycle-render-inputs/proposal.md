@@ -40,7 +40,7 @@ change.
   base. `apply` saves them to `.kb-onboard.json` in its transaction (the check that
   nothing changed since the dry run, the backup and `undo` in a base without git, the
   rollback), and `commit` adds the file. `plan` refuses a values file inside the base, one
-  that is not a JSON object, a base that has `.kb-onboard.json`, and a base whose git still
+  that is not a JSON object or holds no values, a base that has `.kb-onboard.json`, and a base whose git still
   tracks a deleted `.kb-onboard.json`. In an adoption, `--values` also lets it record the
   output hash of a file that equals R's rendering.
 - **The decisions' `"take"`** lists instruction files whose proposal `apply` writes whole:

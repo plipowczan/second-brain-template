@@ -138,7 +138,8 @@ when:
 
 - the file, resolved, is the base or inside it: the base changes only through `apply`;
 - it is missing, not valid JSON in UTF-8 (a byte-order mark is accepted, as Windows
-  PowerShell 5 writes one), or not a JSON object;
+  PowerShell 5 writes one), not a JSON object, or an empty object (`apply` would save an
+  empty `.kb-onboard.json` that renders nothing);
 - the base has anything at `.kb-onboard.json`;
 - git tracks `.kb-onboard.json` although it is gone from the working tree: the owner's own
   values are one `git restore` away, and the message says so.

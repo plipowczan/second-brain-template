@@ -19,7 +19,7 @@ change them.
 - **THEN** `plan` refuses and nothing is changed
 
 #### Scenario: Values file without a JSON object
-- **WHEN** the file passed with `--values` is missing, is not valid JSON, or holds a JSON value that is not an object
+- **WHEN** the file passed with `--values` is missing, is not valid JSON, holds a JSON value that is not an object, or holds an empty object
 - **THEN** `plan` refuses and nothing is changed
 
 #### Scenario: Base that already has .kb-onboard.json

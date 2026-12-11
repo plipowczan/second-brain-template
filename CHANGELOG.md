@@ -19,6 +19,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 
   Existing bases: nothing to do. The upgrade to the release that ships this already plans
   with an engine that checks itself.
+- **A base without `.kb-onboard.json` refreshes its instruction files in one cycle, and
+  nothing changes before you approve the plan.** Until now the route took three dry runs
+  and two commits. `/b:upgrade` wrote your values into the base before any plan was
+  approved, and you copied a proposal over `AGENTS.md` by hand, outside `apply`'s checks.
+  Now the values go to a file outside the base, and the dry run reads them with
+  `plan --values <file>`. It shows each value and writes nothing; `apply` saves them to
+  `.kb-onboard.json`, and the commit adds it. The review table asks, after its diff,
+  whether to take the proposal of each file with no recorded output hash (the files an
+  adoption could not prove untouched). The default is no. A file you take goes in the
+  decisions' `"take"`. `apply` writes the proposal you saw, with all of its checks and
+  the backup without git, and records the file, so later upgrades re-render it by
+  default. A file edited by hand since the stamp recorded it is never taken. On a base
+  already on the newest release, a plan made with `--rerender` offers the take, and the
+  dry run says when to add it.
+
+  Existing bases: nothing to do. The upgrade to the release that ships this runs its
+  engine and gives the new route in its warning. Your base's own copy of the skill
+  describes the route from that release's next upgrade on.
 
 ### Fixed
 - **`/b:review`'s session digest no longer leaves out a base's sessions in a trace folder
