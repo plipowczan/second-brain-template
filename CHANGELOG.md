@@ -20,6 +20,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: nothing to do. The upgrade to the release that ships this already plans
   with an engine that checks itself.
 
+### Removed
+- **`README.md` no longer links to a live instance.** The maintainer's own base is no
+  longer published, so the link did not show what it promised.
+
+  Existing bases: nothing to do. `README.md` is yours and `/b:upgrade` never writes it. If
+  your copy still has the "Live instance" line, you can delete it.
+
 ### Fixed
 - **`/b:review`'s session digest no longer leaves out a base's sessions in a trace folder
   it shares with another path of the same folder name when that path's trace is the
