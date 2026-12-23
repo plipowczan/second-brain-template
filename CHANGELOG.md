@@ -5,7 +5,13 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-23
+
+A base without `.kb-onboard.json` now refreshes its instruction files in one cycle, and
+nothing changes before you approve the plan. The dry run of `/b:upgrade` warns when it is
+made by another engine than the one of the release it installs. `/b:review` no longer
+leaves out sessions in a trace folder shared with another path, and `README.md` no longer
+links to a live instance. Nothing is **BREAKING**, and an existing base has nothing to do.
 
 ### Added
 - **The dry run warns when it is not made by the engine of the release it installs.**
