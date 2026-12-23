@@ -27,6 +27,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: nothing to do before the upgrade. The next `/b:lint` may list notes it
   did not list before; each finding says what to change.
 
+### Changed
+- **The optional pre-commit hook also blocks a note without a `type`.** Every note must
+  have one, but the hook let such a note through: without a type it had no required fields
+  to check. It now blocks it as it blocks a note without frontmatter, and names it.
+
+  Existing bases: only if you turned the hook on (`git config core.hooksPath .githooks`),
+  run `/b:lint` before the upgrade and give a `type` to each note it lists as having none.
+  Until then every commit is blocked, also one that does not touch the note.
+
 ## [0.7.0] - 2026-12-23
 
 A base without `.kb-onboard.json` now refreshes its instruction files in one cycle, and

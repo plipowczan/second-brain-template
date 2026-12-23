@@ -399,13 +399,15 @@ class InitCommandTest(unittest.TestCase):
     def hook_view(self, scan):
         """The blocking classes as they are, and the notes with an unknown type (a
         declaration adds the closest type to their detail)."""
-        view = {k: sorted(scan["issues"][k]) for k in ("missing_frontmatter", "schema_violation")}
+        view = {k: sorted(scan["issues"][k])
+                for k in ("missing_frontmatter", "missing_type", "schema_violation")}
         view["bad_type"] = sorted(s.split(" (type=")[0] for s in scan["issues"]["bad_type"])
         return view
 
     def bases(self):
         common = {"content/T/NoFm.md": "# no frontmatter\n",
                   "content/T/Bare.md": '---\ntitle: "Bare"\ntype: tool\n---\n# Bare\n',
+                  "content/T/NoType.md": '---\ntitle: "NoType"\n---\n# x\n',
                   "content/T/Odd.md": note("mystery-note"),
                   "content/T/Mine.md": '---\ntitle: "Mine"\ntype: recipe-note\n---\n# x\n',
                   "content/T/TOOLS/A.md": note("tool"), "content/T/TOOLS/B.md": note("tool"),
