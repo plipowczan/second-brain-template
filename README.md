@@ -6,9 +6,11 @@
 RAG searches raw documents on every query. An LLM Wiki flips it: a Claude
 Code agent **incrementally builds and maintains** a living markdown vault —
 cross-linked, indexed, synthesized. Knowledge **compounds** instead of piling
-up. Because it's plain markdown with `type` frontmatter (the OKF minimum), the
-base stays portable — `git clone` and it's yours — and readable by agent and
-human alike.
+up. Because it's plain markdown with `type` frontmatter (the minimum of
+[OKF 0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)),
+the base stays portable — `git clone` and it's yours — and readable by agent and
+human alike. Wikilinks are not links in OKF, so another OKF reader will not see
+the connections between your notes.
 
 The trick that makes it scale without embeddings or a vector DB: **index-first
 reads**. The agent starts from a navigation map and opens only the relevant

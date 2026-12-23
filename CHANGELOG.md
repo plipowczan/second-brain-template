@@ -28,6 +28,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   did not list before; each finding says what to change.
 
 ### Changed
+- **`README.md` says which OKF version it means and what does not carry over.** It names
+  OKF 0.3, links the specification at its current address, and says that wikilinks are not
+  links in OKF, so another OKF reader will not see the connections between your notes.
+
+  Existing bases: nothing to do. `README.md` is yours and `/b:upgrade` never writes it.
 - **The optional pre-commit hook also blocks a note without a `type`.** Every note must
   have one, but the hook let such a note through: without a type it had no required fields
   to check. It now blocks it as it blocks a note without frontmatter, and names it.
