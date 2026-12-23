@@ -152,7 +152,8 @@ class AdoptTest(AdoptCase):
 
     def test_oldest_generation_without_render_inputs_has_a_route(self):
         # A base from before 0.1.0 without .kb-onboard.json, whose AGENTS.md names a skill
-        # path that 0.2.0 renamed: adoption, then the upgrade, then the route the plan gives.
+        # path that 0.2.0 renamed: adoption, then the upgrade with the route the plan gives
+        # (add-one-cycle-render-inputs): values outside the base, --values, "take".
         agents = "# My KB\n\nOwner: Me\n\nIngest with .claude/skills/ingest/SKILL.md.\n"
         base = self.instance(P0, rendered=False, edits={
             "AGENTS.md": agents, "CLAUDE.md": "@AGENTS.md\n",
@@ -161,30 +162,117 @@ class AdoptTest(AdoptCase):
         self.assertEqual(code, 0, err)
         self.assertIn("WARNING: .kb-onboard.json is missing", out)
         self.assertNotIn("no longer ships", out)  # release 0.1.0 still ships that path
+        self.assertIn("take the other proposals in the upgrade that follows.", out)
+        self.assertNotIn("planned with --rerender", out)  # R (0.1.0) is not the source
         self.apply_commit()
         code, out, err, plan = self.plan(base)
         self.assertEqual(code, 0, err)
         self.assertIn("WARNING: AGENTS.md names what this release no longer ships: "
                       ".claude/skills/ingest/SKILL.md (now .claude/skills/brain-ingest/SKILL.md)",
                       out)
-        self.assertIn("save values for KB_NAME, KB_OWNER, PRIMARY_LANGUAGE", out)
-        # The owner's values, then a second dry run: the file is a proposal with a diff.
-        fx.write_tree(base, {kt.ONBOARD_VALUES: json.dumps(VALUES).encode()})
-        code, out, err, plan = self.plan(base, None, "--diff", "AGENTS.md")
+        self.assertIn("write values for KB_NAME, KB_OWNER, PRIMARY_LANGUAGE as a JSON object "
+                      "to a file outside the base", out)
+        # The owner's values in a file outside the base, then a second dry run: the file
+        # is a proposal with a diff, and the base is as it was.
+        values = self.tmp.path / "values.json"
+        values.write_text(json.dumps(VALUES), encoding="utf-8")
+        before = fx.tree_hashes(base)
+        log = fx.git(base, "log", "--format=%s").splitlines()
+        code, out, err, plan = self.plan(base, None, "--values", str(values), "--diff", "AGENTS.md")
         self.assertEqual(code, 0, err)
-        self.assertEqual({x["path"]: x for x in plan["rendered"]}["AGENTS.md"]["status"], "edited")
+        self.assertEqual(fx.tree_hashes(base), before)
+        e = {x["path"]: x for x in plan["rendered"]}["AGENTS.md"]
+        self.assertEqual((e["status"], e["takeable"]), ("edited", True))
         self.assertIn("+# Test KB", out)
         proposal = (Path(plan["payload"]) / "render/AGENTS.md").read_bytes()
-        fx.write_tree(base, {"AGENTS.md": proposal})
-        fx.git(base, "commit", "-qm", "take the AGENTS.md proposal", "--", "AGENTS.md")
-        code, out, err, plan = self.plan(base)
-        self.assertEqual({x["path"]: x for x in plan["rendered"]}["AGENTS.md"]["status"], "current")
-        self.assertNotIn("no longer ships", out)
-        self.apply_commit()
+        self.apply_commit({"take": ["AGENTS.md"]})
+        self.assertEqual((base / "AGENTS.md").read_bytes(), proposal)
         stamp = json.loads((base / kt.STAMP).read_text(encoding="utf-8"))
         self.assertEqual((stamp["version"], stamp["rendered"]["AGENTS.md"]["output_hash"]),
                          ("0.2.0", kt.content_hash(proposal)))
         self.assertIn(kt.ONBOARD_VALUES, fx.git(base, "ls-files").splitlines())
+        self.assertEqual(len(fx.git(base, "log", "--format=%s").splitlines()), len(log) + 1)
+        self.assertEqual(fx.git(base, "status", "--porcelain"), "")
+
+    def test_values_passed_to_an_adoption(self):
+        base = self.instance(P1)
+        (base / kt.ONBOARD_VALUES).unlink()  # the old .gitignore kept it out of git
+        values = self.tmp.path / "values.json"
+        values.write_text(json.dumps(VALUES), encoding="utf-8")
+        before = fx.tree_hashes(base)
+        code, out, err, plan = self.plan(base, None, "--adopt", "--values", str(values))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(fx.tree_hashes(base), before)
+        self.assertEqual(plan["stamp"]["rendered"]["AGENTS.md"]["output_hash"],
+                         kt.content_hash((base / "AGENTS.md").read_bytes()))
+        self.apply_commit()
+        self.assertEqual(json.loads((base / kt.ONBOARD_VALUES).read_text(encoding="utf-8")), VALUES)
+        self.assertIn(kt.ONBOARD_VALUES, fx.git(base, "ls-files").splitlines())
+
+    def test_an_adoption_lists_the_keys_of_both_releases(self):
+        # R's template uses a key the source's does not: one values file serves both.
+        man = kt.Manifest(json.loads(fx.manifest("0.2.0")))
+        new = fx.template("0.2.0")
+        older = fx.template("0.1.0", {"AGENTS.template.md": "# {{KB_NAME}}\n\n{{OLD_KEY}}\n"})
+        base = fx.write_tree(self.tmp.path / "kb", {"AGENTS.md": b"# My KB\n"})
+        entries, _, _ = planner.plan_rendered(base, man, new, {}, False, adopt_files=older)
+        e = {x["path"]: x for x in entries}["AGENTS.md"]
+        self.assertEqual(e["missing"], ["KB_NAME", "KB_OWNER", "OLD_KEY"])
+        # With values that leave R's rendering short, the summary names the key.
+        entries, _, _ = planner.plan_rendered(base, man, new, {}, False, adopt_files=older,
+                                              values=VALUES)
+        e = {x["path"]: x for x in entries}["AGENTS.md"]
+        self.assertEqual(e["r_missing"], ["OLD_KEY"])
+        self.assertIn("the values lack OLD_KEY for release R's template",
+                      planner.render_note(e, "adopt"))
+
+    def test_a_take_in_an_adoption_is_refused(self):
+        base = self.instance(P0)
+        self.plan(base, None, "--adopt")
+        d = self.tmp.path / "take.json"
+        d.write_text(json.dumps({"take": ["AGENTS.md"]}), encoding="utf-8")
+        before = fx.tree_hashes(base)
+        code, out, err = fx.run("apply", "--plan", str(self.planfile), "--decisions", str(d))
+        self.assertEqual(code, 1, out)
+        self.assertIn("take its proposal in the upgrade that follows", err)
+        self.assertNotIn("--rerender", err)
+        self.assertEqual(fx.tree_hashes(base), before)
+
+    def test_adoption_onto_the_sources_version_then_a_take(self):
+        # R is the source's version: the upgrade that follows is up to date unless it is
+        # planned with --rerender, and the plan says so (add-one-cycle-render-inputs D3).
+        base = self.instance(fx.P3, rendered=False, edits={
+            "AGENTS.md": "# My KB\n", "CLAUDE.md": "@AGENTS.md\n",
+            "content/WRITING_STYLE.md": "Language: English\n"})
+        code, out, err, plan = self.plan(base, None, "--adopt")  # without values first
+        self.assertEqual(code, 0, err)
+        self.assertIn("take the other proposals in the upgrade that follows, planned with "
+                      "--rerender: this adoption brings the base to the source's version", out)
+        values = self.tmp.path / "values.json"
+        values.write_text(json.dumps(VALUES), encoding="utf-8")
+        code, out, err, plan = self.plan(base, None, "--adopt", "--values", str(values))
+        self.assertEqual(code, 0, err)
+        self.assertEqual((plan["to_version"], plan["onto_source"]), ("0.2.0", True))
+        d = self.tmp.path / "take.json"
+        d.write_text(json.dumps({"take": ["AGENTS.md"]}), encoding="utf-8")
+        code, out, err = fx.run("apply", "--plan", str(self.planfile), "--decisions", str(d))
+        self.assertEqual(code, 1, out)
+        self.assertIn("planned with --rerender", err)
+        self.apply_commit()
+        self.assertIsNone(json.loads((base / kt.STAMP).read_text(encoding="utf-8"))
+                          ["rendered"]["AGENTS.md"]["output_hash"])
+        code, out, err, plan = self.plan(base)
+        self.assertEqual(code, 0, err)
+        self.assertTrue(plan["up_to_date"])
+        self.assertIn("AGENTS.md: not provably untouched (no output hash since adoption): a "
+                      "proposal (see --diff); to take it whole, plan again with --rerender", out)
+        code, out, err, plan = self.plan(base, None, "--rerender")
+        self.assertEqual(code, 0, err)
+        self.assertTrue(plan["take_only"])
+        proposal = (Path(plan["payload"]) / "render/AGENTS.md").read_bytes()
+        self.apply_commit({"take": ["AGENTS.md"]})
+        self.assertEqual((base / "AGENTS.md").read_bytes(), proposal)
+        self.assertTrue(self.plan(base)[3]["up_to_date"])
 
     def test_adoption_does_not_name_a_path_newer_than_its_release(self):
         # The history index also holds states after R: a path R does not ship yet was

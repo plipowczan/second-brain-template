@@ -6,14 +6,19 @@ are installing, against your base:
 
 Subcommands:
   plan    [--source DIR|ZIP] [--ref REF] [--to VERSION] [--adopt] [--base DIR|ZIP]
-          [--rerender] [--diff PATH|all] [--out FILE] [--allow-repository OWNER/NAME]
+          [--rerender] [--values FILE] [--diff PATH|all] [--out FILE]
+          [--allow-repository OWNER/NAME]
           Dry run. Writes a JSON plan to the temp directory and prints a summary; changes
           nothing in the base. Without --source it downloads the release archive. It
           refuses a source from another repository than the stamp names, unless the
           owner agreed and that repository is passed with --allow-repository. It warns
-          when its own engine files differ from the source's.
+          when its own engine files differ from the source's. --values renders a base
+          without .kb-onboard.json with the values in FILE (a JSON object, outside the
+          base); apply saves them.
   apply   --plan FILE --decisions FILE
           Checks every planned path, then writes the approved actions and the stamp.
+          The decisions' "take" lists instruction files with no output hash whose
+          proposal apply writes whole, as the dry run showed it.
   commit  --plan FILE
           One git commit with exactly the applied paths, the stamp and .kb-onboard.json,
           then deletes the plan's temporary folder.
@@ -158,6 +163,7 @@ def cmd_plan(args, opener) -> int:
             f"{instance} has no {kt.STAMP}, so brain-upgrade cannot tell template files "
             "from your edits. Adopt the base first: run the same command with --adopt. "
             "Nothing was changed.")
+    values = planner.values_file(args.values, instance) if args.values else None
     repo = (stamp or {}).get("repository") or kt.DEFAULT_REPOSITORY
     src = sources.resolve(args.source, ref=args.ref, to=args.to, repository=repo, opener=opener)
     # A second line of defence: the real gate is the base's own `fetch`, run before this
@@ -173,9 +179,9 @@ def cmd_plan(args, opener) -> int:
         say(f"Downloaded {src.location}\n  to {src.archive}\n  (reuse it offline with "
             f"--source {src.archive})")
     if args.adopt:
-        plan = planner.plan_adopt(instance, src, base=args.base, opener=opener)
+        plan = planner.plan_adopt(instance, src, base=args.base, opener=opener, values=values)
     else:
-        plan = planner.plan_upgrade(instance, src, rerender=args.rerender)
+        plan = planner.plan_upgrade(instance, src, rerender=args.rerender, values=values)
     mismatch = engine_warning(src)
     if mismatch:
         plan["warnings"].insert(0, mismatch)
@@ -478,6 +484,12 @@ def cmd_apply(args) -> int:
         say("Plan rejected: nothing was written.")
         return 0
     if plan["up_to_date"]:
+        if decisions.get("take"):
+            # Up to date means nothing to apply: a take is refused, never ignored (design D3).
+            raise kt.TemplateError(
+                "this plan is up to date, so it writes nothing, and \"take\" needs a plan that "
+                "is pending: plan again with --rerender, then take the proposal in that plan's "
+                "decisions. Nothing was written.")
         say("Up to date: nothing to apply.")
         return 0
     # The plan sat in a temp folder: check its paths like any untrusted input before
@@ -517,6 +529,12 @@ def cmd_apply(args) -> int:
         raise kt.TemplateError(
             "choose keep, overwrite or merge for: " + ", ".join(unresolved) +
             ". Nothing was written.")
+    take = taken_proposals(plan, decisions.get("take"), instance)
+    if plan.get("take_only") and not take:
+        # Pending only so that "take" could act (design D3): nothing taken, nothing to do.
+        say("Nothing taken, and nothing else to apply: nothing was written, and there is "
+            "nothing to commit.")
+        return 0
 
     rr = decisions.get("rerender")
     if rr is True:
@@ -528,18 +546,29 @@ def cmd_apply(args) -> int:
     if plan["mode"] == "adopt":
         requested = set()
     new_values = decisions.get("values") or {}
+    if take or plan.get("values") is not None:
+        # A taken file is the payload, rendered with the plan's values: the decisions may
+        # add a key, never change one, so .kb-onboard.json still renders it (review DE-3).
+        rendered_with = (plan["values"] if plan.get("values") is not None
+                         else planner.read_values(instance)) or {}
+        changed = sorted(k for k in new_values
+                         if k in rendered_with and new_values[k] != rendered_with[k])
+        if changed:
+            raise kt.TemplateError(
+                "the decisions' \"values\" change " + ", ".join(changed) + ", which this plan "
+                "rendered with" + (" (from --values)" if plan.get("values") is not None else "")
+                + ": correct the values file and plan again. Nothing was written.")
     renders, proposals = [], []
     for e in plan["rendered"]:
-        if e["path"] not in requested or e["status"] == "current":
+        if e["path"] not in requested or e["status"] == "current" or e["path"] in take:
             continue
         if not e["writable"]:
             proposals.append(e["path"])
             continue
-        values = planner.read_values(instance)
+        values = render_values(plan, instance, new_values)
         if values is None:
             proposals.append(e["path"])
             continue
-        values.update(new_values)
         tpl = verified(plan, f"template/{e['template']}", e["S_template"])
         code = verified(plan, "render.py", plan.get("render_py"))
         out, missing, err = planner.render(code, tpl, values)
@@ -548,6 +577,9 @@ def cmd_apply(args) -> int:
                 f"cannot re-render {e['path']}: " + (err or "missing values for " + ", ".join(missing)) +
                 ". Add them under \"values\" in the decisions. Nothing was written.")
         renders.append((e, out))
+    # A proposal taken whole: the bytes the owner saw in the diff, as the plan hashed them.
+    renders += [(e, verified(plan, f"render/{e['path']}", e["rendered"]))
+                for e in plan["rendered"] if e["path"] in take]
 
     blobs = {a["path"]: verified(plan, f"src/{a['path']}", a["S"]) for a in writes}
     # The executable bit: a file a row covers follows the owner's answer to that row, and
@@ -570,9 +602,9 @@ def cmd_apply(args) -> int:
     mutations += [(m["path"], UNCHANGED, "action", m["L"], True) for m in plan["modes"]
                   if m["path"] in chosen_bits and m["path"] not in touched]
     mutations += [(e["path"], out, "render", e["L"], False) for e, out in renders]
-    if new_values:
-        values = planner.read_values(instance) or {}
-        values.update(new_values)
+    if new_values or plan.get("values") is not None:
+        # The values --values passed reach the base here, inside the transaction (design D1).
+        values = render_values(plan, instance, new_values) or dict(new_values)
         mutations.append((kt.ONBOARD_VALUES, kt.dump_json(values), "own", plan["onboard_before"], False))
     # Last: it names the new version.
     mutations.append((kt.STAMP, kt.dump_json(stamp), "own", plan["stamp_before"], False))
@@ -614,7 +646,7 @@ def cmd_apply(args) -> int:
         "merge": sorted(a["path"] for a in merges),
         # Paths whose bit apply set, written or not: the commit records them as executable.
         "executable": sorted(rel for rel, *_, executable in items if executable),
-        "onboard_values": bool(new_values),
+        "onboard_values": bool(new_values) or plan.get("values") is not None,
         "backup": str(backup) if backup else None,
         # What apply left at each path it wrote or deleted (None: absent), the stamp and
         # .kb-onboard.json included. commit checks these before it commits anything. A
@@ -658,6 +690,70 @@ def cmd_apply(args) -> int:
         say(f"To undo this update: python {ENGINE_IN_BASE} undo --backup {backup}"
             + (" (files you merge by hand are not part of it)" if ap["merge"] else ""))
     return 0
+
+
+def render_values(plan: dict, instance: Path, new_values: dict) -> dict | None:
+    """The values apply renders with and saves: the ones `plan --values` passed, else
+    .kb-onboard.json, with the decisions' "values" on top; None when there are none."""
+    values = dict(plan["values"]) if plan.get("values") is not None else planner.read_values(instance)
+    if values is None:
+        return None
+    values.update(new_values)
+    return values
+
+
+def taken_proposals(plan: dict, take, instance: Path) -> set[str]:
+    """The decisions' "take": instruction files whose proposal apply writes whole (design
+    D2). Only a file the plan marked takeable, named as the plan names it, once; anything
+    else stops apply before a write."""
+    if take is None:
+        return set()
+    if not isinstance(take, list) or not all(isinstance(p, str) for p in take):
+        raise kt.TemplateError('"take" in the decisions is a list of instruction file paths, '
+                               'for example ["AGENTS.md"]. Nothing was written.')
+    twice = sorted({p for p in take if take.count(p) > 1})
+    if twice:
+        raise kt.TemplateError('"take" names ' + ", ".join(twice) + " more than once. Nothing "
+                               "was written.")
+    entries = {e["path"]: e for e in plan["rendered"]}
+    for path in take:
+        e = entries.get(path)
+        if e is None:
+            raise kt.TemplateError(f'"take" names {path}, which is not an instruction file of '
+                                   "this plan (paths as the plan names them, for example "
+                                   "content/WRITING_STYLE.md). Nothing was written.")
+        if plan["mode"] == "adopt":
+            later = (", planned with --rerender (this adoption brings the base to the source's "
+                     "version)" if plan.get("onto_source") else "")
+            raise kt.TemplateError(f'"take" names {path}, but an adoption writes no instruction '
+                                   f"file: take its proposal in the upgrade that follows{later}. "
+                                   "Nothing was written.")
+        if not e.get("takeable"):
+            raise kt.TemplateError(
+                f'"take" names {path}, but only a file the plan calls not provably untouched '
+                f"can be taken whole, and {path} is {why_not_takeable(e)}. Nothing was written.")
+        if plan["git"] and not planner.tracked(instance, path):
+            # No backup in a git base: only a commit keeps the file as it was (review DE-2).
+            raise kt.TemplateError(
+                f'"take" names {path}, which git does not track, so nothing would keep it as '
+                "it is. Commit it, plan again, then take it. Nothing was written.")
+    return set(take)
+
+
+def why_not_takeable(e: dict) -> str:
+    if e["status"] == "current":
+        return "already its fresh rendering"
+    if e["status"] == "writable":
+        return 'proven untouched: re-render it instead ("rerender" in the decisions)'
+    if e["status"] != "edited":
+        return "not rendered in full by this plan"
+    if e["entry"] and e["entry"].get("output_hash"):
+        return "edited by hand: the stamp records its output hash, and the file differs"
+    if not e["entry"]:
+        return "not recorded in the stamp"
+    if e.get("untracked"):
+        return "not tracked by git, so no commit keeps it as it is"
+    return "reached through a link or junction"
 
 
 BACKUP_RECORD = "backup.json"
@@ -1255,6 +1351,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--adopt", action="store_true", help="adopt a base that has no stamp")
     p.add_argument("--base", help="adoption: release archive or folder of the nearest release")
     p.add_argument("--rerender", action="store_true", help="re-render untouched instruction files")
+    p.add_argument("--values", metavar="FILE",
+                   help="render inputs for a base without .kb-onboard.json: a JSON object in "
+                        "a file outside the base, which apply saves")
     p.add_argument("--diff", metavar="PATH|all", help="also print diffs")
     p.add_argument("--out", help="where to write the plan (default: temp directory)")
     p.add_argument("--allow-repository", metavar="OWNER/NAME",
