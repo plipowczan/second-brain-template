@@ -338,6 +338,14 @@ def run_all(tmp):
     # Template source only: dev/ (author class) never reaches an instance, and its
     # checks of every tracked file and of the Codex files would fail there.
     if DEV.is_dir():
+        # A note template is frontmatter too: YAML reads it before its {{variables}} are
+        # filled in. A base's own templates are its owner's business.
+        sys.path.insert(0, str(LINT_SCAN.parent))
+        import lint_scan
+        bad = {p.name: d for p in sorted((ROOT / "content" / "templates").glob("*.md"))
+               for d in [lint_scan.yaml_defects(p.read_text(encoding="utf-8"))]
+               if d is None or any(d.values())}
+        check("note templates read as YAML", bad == {}, bad)
         r = run(DEV / "check_manifest.py", cwd=str(ROOT))
         check("dev/check_manifest.py passes", r.returncode == 0, r.stdout + r.stderr)
         r = run(DEV / "build_codex_files.py", ["--check"], cwd=str(ROOT))

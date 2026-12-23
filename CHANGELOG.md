@@ -36,6 +36,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   run `/b:lint` before the upgrade and give a `type` to each note it lists as having none.
   Until then every commit is blocked, also one that does not touch the note.
 
+### Fixed
+- **The date in the five note templates is in quotes**: `date: "{{date:YYYY-MM-DD}}"`.
+  Obsidian's documentation puts a variable in a template's properties in quotes. Without
+  them PyYAML, which the template's own scripts use, could not read a template, and
+  Obsidian's Live Preview could overwrite the variable when you opened the template. The
+  space after the colon is gone too, because inside quotes it could become part of the
+  date. A new note gets the same date as before, now in quotes; every script of the
+  template reads both forms.
+
+  Existing bases: `content/templates/` is yours, so `/b:upgrade` does not change it. To
+  take the fix, change the `date:` line of each template by hand. Notes need no change.
+
 ## [0.7.0] - 2026-12-23
 
 A base without `.kb-onboard.json` now refreshes its instruction files in one cycle, and
