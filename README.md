@@ -10,7 +10,8 @@ up. Because it's plain markdown with `type` frontmatter (the minimum of
 [OKF 0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)),
 the base stays portable — `git clone` and it's yours — and readable by agent and
 human alike. Wikilinks are not links in OKF, so another OKF reader will not see
-the connections between your notes.
+the connections between your notes. For such a tool, `/b:export --okf` writes a
+copy with ordinary links; it is for your own use, not for sending on.
 
 The trick that makes it scale without embeddings or a vector DB: **index-first
 reads**. The agent starts from a navigation map and opens only the relevant
@@ -137,6 +138,7 @@ first. Don't want the workflow? Delete the file.
 | `/b:refactor` | Rename/move/merge/split notes with automatic wikilink repair. |
 | `/b:review` | Review the base since the last review: what came in, open contradictions, thin places, unanswered questions, link metrics with their trend, and three moves for the next week. Writes a report, never a note. |
 | `/b:learn` | Learn a topic from your notes: the agent explains it, you explain it back, and it names what the base, its sources or you missed. `--quiz` asks graded questions. |
+| `/b:export` | Pack selected notes into a zip that another base takes in with `/b:import`; `--public` redacts them first. `--okf` writes a copy of the base or of folders in the Open Knowledge Format, with ordinary links, for your own tools: titles and text are in it unchanged, so do not send it on. |
 | `/b:gaps` | Coverage analysis: weakly-connected notes, missing topics, thin areas. |
 | `/b:curate` | Staleness hygiene: score notes (age, isolation, dead links, duplication), propose archive/merge/refresh, retire confirmed notes to `_graveyard/` (reversible). |
 | `/b:watch` | Re-check tool notes: GitHub releases, archives, renames and licence changes, dead product URLs; research what changed, update each note's status box, report notes to refresh or retire. `--dry` for the report only. |
