@@ -33,19 +33,22 @@ refused with the reason.
 - **WHEN** the owner runs `/b:export --public --okf`
 - **THEN** nothing is written, and the message says that this version has no privacy layer for OKF and that `--public` alone still makes a redacted zip
 
-### Requirement: Notes the owner holds back stay out
+### Requirement: Only notes are copied
 
-The script SHALL leave out, without a question: anything in a folder that starts with `_` or
-`.`; notes in a folder named `private` or `templates`, in any letter case; notes whose header
-has `draft` or `private` set to anything but no, or `publish` set to no, in any letter case
-and with or without quotes; and files named `index.md` or `log.md` in any letter case. The
-report SHALL list each such note with its reason. Files that `graph.md` does not take for
-notes (`_raw`, `_indexes`, `_outputs`, `_graveyard`, `templates`, `_privacy*`) SHALL stay out
-without being listed.
+The copy SHALL hold only files that `graph.md` takes for notes, so nothing from `_raw`,
+`_indexes`, `_outputs`, `_graveyard` or `templates`, no `_privacy*` file and no attachment.
+Such files SHALL NOT be listed in the report.
 
 #### Scenario: Infrastructure
 - **WHEN** the base has files in `_raw/`, `_outputs/` and `templates/`, and `_privacy.md`
-- **THEN** none of them is in the copy or in the report
+- **THEN** none of them is in the copy, and the report does not list them
+
+### Requirement: Notes the owner holds back stay out
+
+Without a question, the script SHALL leave out notes in a folder named `private` or
+`templates` or starting with `_` or `.`; notes marked `draft` or `private` with anything but
+no, or `publish` with no; and notes named `index.md` or `log.md`. Letter case and quotes SHALL
+NOT matter. The report SHALL list each such note with its reason.
 
 #### Scenario: Marks in other spellings
 - **WHEN** three notes have `Draft: "TRUE"`, `private: yes` and `publish: 'False'`
