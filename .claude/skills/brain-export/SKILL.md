@@ -1,6 +1,6 @@
 ---
 name: brain-export
-description: 'Use when user says "export [[Note]] ...", "export #tag", "export FOLDER", "export --public ...", "wyeksportuj notatki", "create a bundle/pack of notes". Packs selected wiki notes into a portable zip bundle (manifest + notes) importable into any other brain via /b:import. Two privacy levels - me (default, verbatim) and --public (redaction pipeline for bundles leaving your trust boundary). Read-only for the vault (public level writes one local report).'
+description: 'Use when the user says "export [[Note]]", "export #tag", "export FOLDER", "export --public", "export --okf", "wyeksportuj notatki", "make a bundle of notes". Packs selected notes into a zip that /b:import reads (verbatim, or redacted with --public), or with --okf writes a copy of the base or of folders in the Open Knowledge Format, for the owner''s own tools only; never changes a note. Do NOT use for a report or summary of notes (use /b:output).'
 ---
 
 # EXPORT
@@ -10,6 +10,11 @@ description: 'Use when user says "export [[Note]] ...", "export #tag", "export F
 Trigger phrases: "export [[A]] [[B]]", "export #crypto", "export AI/TOOLS", "wyeksportuj",
 "make a bundle of X". Produces a `brain-pack-*.zip` that another kb-template brain imports
 with `/b:import`.
+
+**With `--okf`** ("export to OKF", "a copy other tools can read"): read
+[okf.md](okf.md), next to this file, and follow it instead of everything below. It writes a
+copy of the whole base or of folders as plain files with ordinary links. The copy is for the
+owner's own tools and is not to be sent on, so `--okf` does not work with `--public`.
 
 **Privacy levels:**
 
@@ -234,10 +239,29 @@ describes cuts and never quotes the always-cut terms: "client name ×2", "privat
 (file path)", never the name itself. Sweep hits go in by file, line and class, without their
 context lines.
 
+## Calibration
+
+An export goes wrong when notes come from a guess instead of the catalog, when a public
+bundle ships before the sweep and the audit are clean, or when an OKF copy is presented as
+something to share. Right: the owner approved the list or the folders, the numbers come from
+the script, and the closing message says who the result is for.
+
+## Closing message
+
+```
+Bundle: <path> (<n> notes, <size>)
+For: your own brains, verbatim | other people, redacted
+Omitted: <n> excluded, <n> dropped by verdict
+Report: <path of the redaction report, --public only>
+```
+
+With `--okf` the message is the one in [okf.md](okf.md).
+
 ## Scripts
 
 | Script | Purpose |
 |--------|---------|
 | `scripts/bundle.py` | `pack` / `unpack` / `same` — deterministic bundle format tool (shared with `/b:import`) |
 | `scripts/privacy_sweep.py` | report-only pattern and private-term sweep of redacted copies (`--public` net #1); `--terms` prints the always-cut list from `_privacy.md` and `_privacy.local.md` |
-| `scripts/test_bundle.py`, `scripts/test_privacy_sweep.py` | unit tests; run each with `python <path>` |
+| `scripts/okf_export.py` | `--okf`: preview, conversion, checks and report ([okf.md](okf.md)) |
+| `scripts/test_*.py` | unit tests; run each with `python <path>` |

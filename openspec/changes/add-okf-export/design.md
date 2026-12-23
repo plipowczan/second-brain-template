@@ -44,7 +44,7 @@ The base's notes are the files `build_indexes.py` puts in `graph.md`: `.md` file
 Anything else is not a note: it is not in the copy and not in the report.
 
 The scope is all of them, or those in the folders the owner names and below. A name that is
-no folder with notes stops the run.
+no folder with notes stops the run, and so does a folder that cannot be opened.
 
 A note in scope is left out, without a question, and listed with the first reason that fits:
 
@@ -79,7 +79,9 @@ The end of a line is LF or CRLF and does not count as part of it. Files are read
 written as bytes, so the line endings of a note stay as they are.
 
 A file that does not start with `---` has no header. That is allowed (§3.2). An empty header
-is not a mapping, so it is not written: the copy has a blank line in its place.
+is not a mapping, so it is not written: the copy has a blank line in its place. When another
+`---` line follows such a header, the note is left out, because that line would then look
+like the start of a header.
 
 `lint_scan.split_fm` is not used: it takes any line that begins with `---` for the end.
 

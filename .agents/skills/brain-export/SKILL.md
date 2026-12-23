@@ -1,6 +1,6 @@
 ---
 name: brain-export
-description: 'Use when user says "export [[Note]] ...", "export #tag", "export FOLDER", "export --public ...", "wyeksportuj notatki", "create a bundle/pack of notes". Packs selected wiki notes into a portable zip bundle (manifest + notes) importable into any other brain via /b:import. Two privacy levels - me (default, verbatim) and --public (redaction pipeline for bundles leaving your trust boundary). Read-only for the vault (public level writes one local report).'
+description: 'Use when the user says "export [[Note]]", "export #tag", "export FOLDER", "export --public", "export --okf", "wyeksportuj notatki", "make a bundle of notes". Packs selected notes into a zip that /b:import reads (verbatim, or redacted with --public), or with --okf writes a copy of the base or of folders in the Open Knowledge Format, for the owner''s own tools only; never changes a note. Do NOT use for a report or summary of notes (use /b:output).'
 ---
 
 This skill's instructions are in `.claude/skills/brain-export/SKILL.md`. Read that file and

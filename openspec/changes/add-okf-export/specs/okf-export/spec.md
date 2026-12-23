@@ -39,7 +39,13 @@ The script SHALL leave out, without a question: anything in a folder that starts
 `.`; notes in a folder named `private` or `templates`, in any letter case; notes whose header
 has `draft` or `private` set to anything but no, or `publish` set to no, in any letter case
 and with or without quotes; and files named `index.md` or `log.md` in any letter case. The
-report SHALL list each with its reason.
+report SHALL list each such note with its reason. Files that `graph.md` does not take for
+notes (`_raw`, `_indexes`, `_outputs`, `_graveyard`, `templates`, `_privacy*`) SHALL stay out
+without being listed.
+
+#### Scenario: Infrastructure
+- **WHEN** the base has files in `_raw/`, `_outputs/` and `templates/`, and `_privacy.md`
+- **THEN** none of them is in the copy or in the report
 
 #### Scenario: Marks in other spellings
 - **WHEN** three notes have `Draft: "TRUE"`, `private: yes` and `publish: 'False'`
