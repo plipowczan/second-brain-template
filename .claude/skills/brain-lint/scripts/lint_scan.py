@@ -150,21 +150,27 @@ def yaml_defects(text):
     split = split_fm(text)
     if split is None:
         return out
-    try:
-        root = yaml.compose(split[0], Loader=Loader)
-        yaml.safe_load(split[0])     # also refuses {{date}} as a key and an impossible date
-    except Exception as e:     # a value that does not fit its !!tag raises KeyError and the like
+    def failed(e):
         mark = getattr(e, "problem_mark", None) or getattr(e, "context_mark", None)
         line = f"line={mark.line + 1}, " if mark else ""
         problem = getattr(e, "problem", None) or (str(e).splitlines() or [""])[0]
         if not isinstance(e, (yaml.YAMLError, ValueError)):     # "'maybe'" alone says little
             problem = f"a value does not fit its !!tag ({type(e).__name__}: {problem})"
         out["invalid_yaml"].append(f"{line}problem={problem}")
+
+    try:
+        root = yaml.compose(split[0], Loader=Loader)
+    except (yaml.YAMLError, ValueError) as e:
+        failed(e)
         return out
+    try:
+        yaml.safe_load(split[0])     # refuses {{date}} as a key and an impossible date
+    except Exception as e:     # a value that does not fit its !!tag raises KeyError and the like
+        failed(e)
     if root is None:     # an empty block: the missing_* classes name it
         return out
     if not isinstance(root, yaml.MappingNode):
-        out["invalid_yaml"].append("problem=not a list of `key: value` lines")
+        out["invalid_yaml"] = out["invalid_yaml"] or ["problem=not a list of `key: value` lines"]
         return out
     loader = yaml.SafeLoader("")
 
@@ -172,7 +178,7 @@ def yaml_defects(text):
         """The key as a loaded header holds it: `yes` and `true` are one key there."""
         try:
             return loader.construct_object(key)
-        except yaml.YAMLError:     # `<<` and `=` are instructions, not values
+        except Exception:     # `<<` and `=` are instructions; others do not fit their !!tag
             return key.tag, key.value
 
     todo, seen = [root], set()
@@ -399,14 +405,17 @@ def layout_breach(name, at_root, has_fm, body):
             if heading and LINK_ITEM.match(line):
                 return None
         return "no list of [title](path) links under a heading"
-    days, entries = [], 0
+    days, entries, in_day = [], 0, False
     for line in unfenced_lines(body):
         m = HEADING.match(line)
         if m and len(m.group(1)) == 2:
             if not _is_day(m.group(2)):
                 return "heading is not a YYYY-MM-DD date"
             days.append(m.group(2))
-        elif days and LIST_ITEM.match(line):
+            in_day = True
+        elif m and len(m.group(1)) == 1:
+            in_day = False
+        elif in_day and LIST_ITEM.match(line):
             entries += 1
     if not days:
         return "no `## YYYY-MM-DD` heading"
