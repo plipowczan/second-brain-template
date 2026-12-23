@@ -622,6 +622,19 @@ class TestOkfDefects(unittest.TestCase):
                 found = self.header('"tags": [', "  a]", line)
                 self.assertEqual((found["missing_type"], found["invalid_yaml"]), ([], []))
 
+    def test_a_list_where_a_single_value_belongs_does_not_end_the_scan(self):
+        for key in ("type", '"type"', "title", "date", "agent-reviewed"):
+            with self.subTest(key):
+                found = self.header("tags: [a]", f"{key}:", "  - tool")
+                self.assertEqual(found["invalid_yaml"], [])
+                self.assertEqual(bool(found["bad_type"]), "type" in key)
+
+    def test_header_written_as_one_flow_mapping_has_its_keys(self):
+        found = self.header('{type: tool, title: N, date: 2026-01-02, tags: [a], summary: "s"}')
+        for key in ("missing_type", "missing_title", "missing_date", "missing_tags",
+                    "missing_summary", "bad_type", "schema_violation"):
+            self.assertEqual(found[key], [], key)
+
     def test_header_that_is_not_a_mapping(self):
         for line in ("- title", "just text"):
             with self.subTest(line):

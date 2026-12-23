@@ -40,6 +40,7 @@ YAML_CLASSES = ["invalid_yaml", "duplicate_key"]
 # template's own _outputs/log.md is a table, not an OKF log, and needs no exception here:
 # the scan never enters _outputs/ (EXCLUDE_TOP), which holds no notes.
 RESERVED = ("index", "log")
+ONE_VALUE = ("type", "title", "date", "agent-reviewed")
 HEADING = re.compile(r'^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$')
 LIST_ITEM = re.compile(r'^\s*[-*+]\s+\S')
 LINK_ITEM = re.compile(r'^\s*[-*+]\s+\[[^\]]+\]\([^)]+\)')
@@ -99,6 +100,24 @@ def parse_fm(text):
         else:
             last_key = None
     return fm, body
+
+
+def complete_fm(fm, text):
+    """Give fm, parse_fm's reading, the keys it cannot see but a loaded header has, such as
+    those of `{type: tool, title: N}`: a note is never told it lacks a field it carries.
+    A field that holds one value comes out as text even when the header gives it a list."""
+    try:
+        import yaml
+        data = yaml.safe_load(split_fm(text)[0])
+    except Exception:     # no PyYAML, or a header that does not load (yaml_defects names it)
+        data = None
+    for key, value in (data.items() if isinstance(data, dict) else ()):
+        if isinstance(key, str) and key not in fm:
+            fm[key] = ([str(v) for v in value] if isinstance(value, list)
+                       else "" if value is None else str(value))
+    for key in ONE_VALUE:
+        if isinstance(fm.get(key), list):
+            fm[key] = f"[{', '.join(fm[key])}]"
 
 
 def _flow_continuation(value, rest):
@@ -450,6 +469,8 @@ def iter_notes(root=ROOT):
             with open(path, encoding="utf-8") as f:
                 text = f.read()
             fm, body = parse_fm(text)
+            if fm is not None:
+                complete_fm(fm, text)
             yield {"path": path.replace("\\", "/"), "name": fn[:-3], "fm": fm or {},
                    "body": body, "has_fm": fm is not None, "raw": text}
 
