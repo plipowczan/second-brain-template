@@ -608,6 +608,13 @@ class TestOkfDefects(unittest.TestCase):
                 self.assertIn("problem=", finding)
                 self.assertNotIn("\n", finding)
 
+    def test_value_that_does_not_fit_its_tag(self):
+        # PyYAML raises KeyError, AttributeError, IndexError or ValueError for these
+        for line in ("enabled: !!bool maybe", "date: !!timestamp soon", "n: !!int ''", "n: !!int x"):
+            with self.subTest(line):
+                [finding] = self.header("type: tool", line)["invalid_yaml"]
+                self.assertIn("problem=", finding)
+
     def test_header_that_is_not_a_mapping(self):
         for line in ("- title", "just text"):
             with self.subTest(line):
@@ -636,6 +643,18 @@ class TestOkfDefects(unittest.TestCase):
     def test_repeated_key_below_the_top_level(self):
         found = self.header("type: tool", "sources:", "  - title: a", "    title: b")
         self.assertEqual(found["duplicate_key"], ["T/N.md (key=title, lines=4|5)"])
+
+    def test_repeated_key_in_two_spellings(self):
+        found = self.header("type: tool", "sources:", "  yes: a", "  true: b")
+        self.assertEqual(found["duplicate_key"], ["T/N.md (key=yes|true, lines=4|5)"])
+
+    def test_keys_that_only_look_alike_are_fine(self):
+        found = self.header("type: tool", "sources:", '  "1": a', "  1: b", "  True story: c")
+        self.assertEqual(found["duplicate_key"], [])
+
+    def test_merge_and_value_keys_do_not_stop_the_scan(self):
+        found = self.header("type: tool", "a: &x {k: 1}", "b:", "  <<: *x", "  =: 2")
+        self.assertEqual((found["invalid_yaml"], found["duplicate_key"]), ([], []))
 
     def test_same_key_in_two_mappings_is_fine(self):
         found = self.header("type: tool", "title: c", "sources:", "  - title: a", "  - title: b")

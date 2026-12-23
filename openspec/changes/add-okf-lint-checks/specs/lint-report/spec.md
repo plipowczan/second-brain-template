@@ -12,6 +12,10 @@ change the other findings of the note.
 - **WHEN** the second line of a note is `title: Talk: part two`
 - **THEN** the scanner lists the note under `invalid_yaml` with `line=2` and the parser's reason, and exits with code 0
 
+#### Scenario: A value that does not fit its tag
+- **WHEN** a note has `enabled: !!bool maybe`
+- **THEN** the scanner lists the note under `invalid_yaml` with the reason, and exits with code 0
+
 #### Scenario: Quoted value
 - **WHEN** the second line of a note is `title: "Talk: part two"`
 - **THEN** the scanner lists nothing under `invalid_yaml` for it
@@ -20,11 +24,16 @@ change the other findings of the note.
 
 The scanner SHALL list in an issue class `duplicate_key` every key that occurs more than
 once in the same mapping of a note's frontmatter, at any level, with the key and the lines
-it stands on.
+it stands on. Two spellings that PyYAML loads as one key, such as `yes` and `true`, SHALL
+count as the same key.
 
 #### Scenario: Two types
 - **WHEN** a note has `type: tool` on line 4 and `type: basic-note` on line 6
 - **THEN** the scanner lists the note under `duplicate_key` with `key=type` and the lines 4 and 6
+
+#### Scenario: One key in two spellings
+- **WHEN** a mapping has `yes: a` on line 4 and `true: b` on line 5
+- **THEN** the scanner lists the note under `duplicate_key` with `key=yes|true` and the lines 4 and 5
 
 #### Scenario: The same key in two mappings
 - **WHEN** a note has a list of two mappings, each with a key `title`

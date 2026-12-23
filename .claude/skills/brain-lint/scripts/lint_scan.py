@@ -143,10 +143,12 @@ def yaml_defects(text):
     try:
         root = yaml.compose(split[0], Loader=yaml.SafeLoader)
         yaml.safe_load(split[0])     # also refuses {{date}} as a key and an impossible date
-    except (yaml.YAMLError, ValueError) as e:
+    except Exception as e:     # a value that does not fit its !!tag raises KeyError and the like
         mark = getattr(e, "problem_mark", None) or getattr(e, "context_mark", None)
         line = f"line={mark.line + 1}, " if mark else ""
-        problem = getattr(e, "problem", None) or str(e).splitlines()[0]
+        problem = getattr(e, "problem", None) or (str(e).splitlines() or [""])[0]
+        if not isinstance(e, (yaml.YAMLError, ValueError)):     # "'maybe'" alone says little
+            problem = f"a value does not fit its !!tag ({type(e).__name__}: {problem})"
         out["invalid_yaml"].append(f"{line}problem={problem}")
         return out
     if root is None:     # an empty block: the missing_* classes name it
@@ -154,6 +156,15 @@ def yaml_defects(text):
     if not isinstance(root, yaml.MappingNode):
         out["invalid_yaml"].append("problem=not a list of `key: value` lines")
         return out
+    loader = yaml.SafeLoader("")
+
+    def loaded(key):
+        """The key as a loaded header holds it: `yes` and `true` are one key there."""
+        try:
+            return loader.construct_object(key)
+        except yaml.YAMLError:     # `<<` and `=` are instructions, not values
+            return key.tag, key.value
+
     todo, seen = [root], set()
     while todo:
         node = todo.pop(0)
@@ -167,10 +178,11 @@ def yaml_defects(text):
         for key, value in node.value:
             todo.append(value)
             if isinstance(key, yaml.ScalarNode):
-                lines.setdefault((key.tag, key.value), []).append(key.start_mark.line + 1)
+                lines.setdefault(loaded(key), []).append((key.value, key.start_mark.line + 1))
         out["duplicate_key"].extend(
-            f"key={name}, lines={'|'.join(map(str, at))}"
-            for (_, name), at in lines.items() if len(at) > 1)
+            f"key={'|'.join(dict.fromkeys(name for name, _ in at))}, "
+            f"lines={'|'.join(str(line) for _, line in at)}"
+            for at in lines.values() if len(at) > 1)
     return out
 
 
