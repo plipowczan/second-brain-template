@@ -102,9 +102,21 @@ def parse_fm(text):
     return fm, body
 
 
+def _as_text(value):
+    """One loaded value as text. A nested list or mapping, or a number too long to print, is
+    `[...]`: aliases let a few short lines stand for gigabytes once written out."""
+    if value is None:
+        return ""
+    try:
+        return "[...]" if isinstance(value, (list, tuple, dict, set)) else str(value)
+    except ValueError:
+        return "[...]"
+
+
 def complete_fm(fm, text):
-    """Give fm, parse_fm's reading, the keys it cannot see but a loaded header has, such as
-    those of `{type: tool, title: N}`: a note is never told it lacks a field it carries.
+    """Give fm, parse_fm's reading, what it cannot see but a loaded header has, such as the
+    keys of `{type: tool, title: N}` or a value on the line after its key: a note is never
+    told it lacks a field it carries.
     A field that holds one value comes out as text even when the header gives it a list."""
     try:
         import yaml
@@ -112,9 +124,9 @@ def complete_fm(fm, text):
     except Exception:     # no PyYAML, or a header that does not load (yaml_defects names it)
         data = None
     for key, value in (data.items() if isinstance(data, dict) else ()):
-        if isinstance(key, str) and key not in fm:
-            fm[key] = ([str(v) for v in value] if isinstance(value, list)
-                       else "" if value is None else str(value))
+        if isinstance(key, str) and not fm.get(key):
+            fm[key] = ([_as_text(v) for v in value] if isinstance(value, list)
+                       else _as_text(value))
     for key in ONE_VALUE:
         if isinstance(fm.get(key), list):
             fm[key] = f"[{', '.join(fm[key])}]"
@@ -224,8 +236,12 @@ def yaml_defects(text):
 
 
 def get_date(fm):
-    d = fm.get("date", "").strip().strip('"')
-    m = re.search(r'(\d{4})-(\d{2})-(\d{2})', d)
+    return _as_date(fm.get("date", ""))
+
+
+def _as_date(text):
+    """The first YYYY-MM-DD in text, or None when there is none or no such day exists."""
+    m = re.search(r'(\d{4})-(\d{2})-(\d{2})', text)
     if m:
         try:
             return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
@@ -538,11 +554,7 @@ def scan(root=ROOT, schema=None, extra_types=None, types=None):
         if todos:
             issues["todo"].append(f"{p} ({', '.join(sorted(set(todos)))})")
         d = get_date(fm)
-        rev = fm.get("agent-reviewed", "").strip().strip('"')
-        revd = None
-        m = re.search(r'(\d{4})-(\d{2})-(\d{2})', rev)
-        if m:
-            revd = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        revd = _as_date(fm.get("agent-reviewed", ""))
         if d and (TODAY - d).days > 365:
             if not revd or (TODAY - revd).days > 365:
                 issues["stale"].append(f"{p} (date={d})")

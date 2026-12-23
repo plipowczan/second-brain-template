@@ -635,6 +635,26 @@ class TestOkfDefects(unittest.TestCase):
                     "missing_summary", "bad_type", "schema_violation"):
             self.assertEqual(found[key], [], key)
 
+    def test_impossible_review_date_does_not_end_the_scan(self):
+        for key in ("agent-reviewed", '"agent-reviewed"'):
+            with self.subTest(key):
+                found = self.header("type: tool", "date: 2020-01-01", f"{key}: 2026-02-30")
+                self.assertEqual(len(found["invalid_yaml"]), 1)
+                self.assertEqual(len(found["stale"]), 1)
+
+    def test_value_on_the_next_line_is_the_value(self):
+        self.assertEqual(self.header("type:", "  tool")["missing_type"], [])
+
+    def test_values_too_big_to_write_out_are_not_written_out(self):
+        # Keys parse_fm does not read (a space in the name), so the loaded value is used.
+        fm = {}
+        lint_scan.complete_fm(fm, "---\na 0: &a0 [x]\n" + "".join(
+            f"a {n}: &a{n} [*a{n - 1}, *a{n - 1}]\n" for n in range(1, 16))
+            + "big: 0x" + "f" * 9000 + "\nlist: [0x" + "f" * 9000 + ", 2]\n---\n")
+        self.assertEqual(fm["a 0"], ["x"])
+        self.assertEqual(fm["a 15"], ["[...]", "[...]"])
+        self.assertEqual((fm["big"], fm["list"]), ("[...]", ["[...]", "2"]))
+
     def test_header_that_is_not_a_mapping(self):
         for line in ("- title", "just text"):
             with self.subTest(line):
