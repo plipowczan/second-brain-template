@@ -136,12 +136,22 @@ def yaml_defects(text):
         import yaml
     except ImportError:
         return None
+
+    class Loader(yaml.SafeLoader):
+        """An alias (`*k`) composes to the node it points at; keep the line it stands on."""
+        def compose_node(self, parent, index):
+            at = self.peek_event().start_mark if self.check_event(yaml.AliasEvent) else None
+            node = super().compose_node(parent, index)
+            if at is None or not isinstance(node, yaml.ScalarNode):
+                return node
+            return yaml.ScalarNode(node.tag, node.value, at, node.end_mark, node.style)
+
     out = {k: [] for k in YAML_CLASSES}
     split = split_fm(text)
     if split is None:
         return out
     try:
-        root = yaml.compose(split[0], Loader=yaml.SafeLoader)
+        root = yaml.compose(split[0], Loader=Loader)
         yaml.safe_load(split[0])     # also refuses {{date}} as a key and an impossible date
     except Exception as e:     # a value that does not fit its !!tag raises KeyError and the like
         mark = getattr(e, "problem_mark", None) or getattr(e, "context_mark", None)
@@ -392,10 +402,10 @@ def layout_breach(name, at_root, has_fm, body):
     days, entries = [], 0
     for line in unfenced_lines(body):
         m = HEADING.match(line)
-        if m and _is_day(m.group(2)):
+        if m and len(m.group(1)) == 2:
+            if not _is_day(m.group(2)):
+                return "heading is not a YYYY-MM-DD date"
             days.append(m.group(2))
-        elif m and len(m.group(1)) == 2:
-            return "heading is not a YYYY-MM-DD date"
         elif days and LIST_ITEM.match(line):
             entries += 1
     if not days:

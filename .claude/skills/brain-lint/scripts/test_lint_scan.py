@@ -648,6 +648,10 @@ class TestOkfDefects(unittest.TestCase):
         found = self.header("type: tool", "sources:", "  yes: a", "  true: b")
         self.assertEqual(found["duplicate_key"], ["T/N.md (key=yes|true, lines=4|5)"])
 
+    def test_repeated_key_written_as_an_alias(self):
+        found = self.header("&k type: tool", "title: a", "*k : basic-note")
+        self.assertEqual(found["duplicate_key"], ["T/N.md (key=type, lines=2|4)"])
+
     def test_keys_that_only_look_alike_are_fine(self):
         found = self.header("type: tool", "sources:", '  "1": a', "  1: b", "  True story: c")
         self.assertEqual(found["duplicate_key"], [])
@@ -692,6 +696,7 @@ class TestOkfDefects(unittest.TestCase):
 
     def test_breaches_of_the_log_layout(self):
         cases = {"# Log\n\nProse.\n": "no `## YYYY-MM-DD` heading",
+                 "# 2026-05-22\n* a\n": "no `## YYYY-MM-DD` heading",
                  "## 2026-05-22\n\nProse.\n": "no list entry under a date",
                  "## 22 May 2026\n* a\n": "heading is not a YYYY-MM-DD date",
                  "## 2026-02-30\n* a\n": "heading is not a YYYY-MM-DD date",
