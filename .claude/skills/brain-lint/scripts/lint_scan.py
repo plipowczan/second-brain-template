@@ -34,7 +34,7 @@ ONBOARD_FILE = ".kb-onboard.json"
 WARNINGS = ["missing_source_file", "contradiction", "outside_type_folder"]
 CONTRADICTION = re.compile(r'^\s*>\s*\[!contradiction\]', re.I)
 FENCE = re.compile(r'^\s*(`{3,}|~{3,})(.*)$')
-KEY = re.compile(r'^([A-Za-z0-9_-]+):\s*(.*)$')
+KEY = re.compile(r'''^["']?([A-Za-z0-9_-]+)["']?:\s*(.*)$''')
 YAML_CLASSES = ["invalid_yaml", "duplicate_key"]
 # File names OKF reserves for a folder's list of contents and its history of changes. The
 # template's own _outputs/log.md is a table, not an OKF log, and needs no exception here:
@@ -110,7 +110,7 @@ def _flow_continuation(value, rest):
     if not parts[0].startswith("[") or _flow_depth(parts[0]) <= 0:
         return None, 0
     for n, line in enumerate(rest, 1):
-        if re.match(r'^[A-Za-z0-9_-]+:(\s|$)', line):
+        if re.match(r'''^["']?[A-Za-z0-9_-]+["']?:(\s|$)''', line):
             return None, 0
         parts.append(_strip_comment(line))
         joined = " ".join(p for p in parts if p)
@@ -477,7 +477,7 @@ def scan(root=ROOT, schema=None, extra_types=None, types=None):
         for key, details in (yaml_defects(n["raw"]) or {}).items():
             issues[key].extend(f"{p} ({detail})" for detail in details)
         if n["name"] in RESERVED:
-            at_root = os.path.dirname(p) == root.replace("\\", "/").rstrip("/")
+            at_root = os.path.dirname(p) == os.fspath(root).replace("\\", "/").rstrip("/")
             breach = layout_breach(n["name"], at_root, n["has_fm"], body)
             if breach is None:
                 continue

@@ -616,6 +616,12 @@ class TestOkfDefects(unittest.TestCase):
                 [finding] = self.header("type: tool", line)["invalid_yaml"]
                 self.assertIn("problem=", finding)
 
+    def test_quoted_key_is_the_key(self):
+        for line in ('"type": tool', "'type': tool"):
+            with self.subTest(line):
+                found = self.header('"tags": [', "  a]", line)
+                self.assertEqual((found["missing_type"], found["invalid_yaml"]), ([], []))
+
     def test_header_that_is_not_a_mapping(self):
         for line in ("- title", "just text"):
             with self.subTest(line):
