@@ -8,6 +8,12 @@ declaration, a note outside its type's folders is listed (outside_type_folder), 
 unknown type names the closest declared one. A schema.yml that is not valid YAML is an
 error (exit 2), so the pre-commit hook blocks.
 
+Three classes follow the Open Knowledge Format (OKF 0.3), so that other tools can read
+the notes: frontmatter PyYAML cannot load (invalid_yaml), a key written twice
+(duplicate_key), and an index.md or log.md without the layout OKF reserves the name for
+(reserved_name). An index.md or log.md that has the layout is not checked as a note.
+Without PyYAML the first two cannot be checked, and `not_checked` names them.
+
 The classes named in WARNINGS (also printed as the report's `warnings` list) are
 advisory: a `_raw/` source path that does not exist, contradiction callouts left for the
 owner to resolve, and notes outside their type's folders. They never block a commit."""
@@ -29,16 +35,33 @@ WARNINGS = ["missing_source_file", "contradiction", "outside_type_folder"]
 CONTRADICTION = re.compile(r'^\s*>\s*\[!contradiction\]', re.I)
 FENCE = re.compile(r'^\s*(`{3,}|~{3,})(.*)$')
 KEY = re.compile(r'^([A-Za-z0-9_-]+):\s*(.*)$')
+YAML_CLASSES = ["invalid_yaml", "duplicate_key"]
+# File names OKF reserves for a folder's list of contents and its history of changes. The
+# template's own _outputs/log.md is a table, not an OKF log, and needs no exception here:
+# the scan never enters _outputs/ (EXCLUDE_TOP), which holds no notes.
+RESERVED = ("index", "log")
+HEADING = re.compile(r'^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$')
+LIST_ITEM = re.compile(r'^\s*[-*+]\s+\S')
+LINK_ITEM = re.compile(r'^\s*[-*+]\s+\[[^\]]+\]\([^)]+\)')
+ISO_DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
+
+
+def split_fm(text):
+    """(block, body), or None without frontmatter. The block starts right after the opening
+    `---`, on that line, so line n of the block is line n of the file."""
+    if not text.startswith("---"):
+        return None
+    end = text.find("\n---", 3)
+    if end == -1:
+        return None
+    return text[3:end], text[end + 4:]
 
 
 def parse_fm(text):
-    if not text.startswith("---"):
+    split = split_fm(text)
+    if split is None:
         return None, text
-    end = text.find("\n---", 3)
-    if end == -1:
-        return None, text
-    fm_raw = text[3:end].strip()
-    body = text[end + 4:]
+    fm_raw, body = split[0].strip(), split[1]
     fm = {}
     last_key = None
     lines = fm_raw.splitlines()
@@ -102,6 +125,53 @@ def _flow_depth(raw):
     for _, ch in _unquoted(raw):
         depth += (ch == "[") - (ch == "]")
     return depth
+
+
+def yaml_defects(text):
+    """What PyYAML finds wrong with a note's frontmatter, as {class: [detail]}, or None
+    when PyYAML is missing. parse_fm above is lenient on purpose, so it reads past both
+    defects; build_indexes.py loads the header with PyYAML, as other tools do, and loses
+    all of it, or one of the two values."""
+    try:
+        import yaml
+    except ImportError:
+        return None
+    out = {k: [] for k in YAML_CLASSES}
+    split = split_fm(text)
+    if split is None:
+        return out
+    try:
+        root = yaml.compose(split[0], Loader=yaml.SafeLoader)
+        yaml.safe_load(split[0])     # also refuses {{date}} as a key and an impossible date
+    except (yaml.YAMLError, ValueError) as e:
+        mark = getattr(e, "problem_mark", None) or getattr(e, "context_mark", None)
+        line = f"line={mark.line + 1}, " if mark else ""
+        problem = getattr(e, "problem", None) or str(e).splitlines()[0]
+        out["invalid_yaml"].append(f"{line}problem={problem}")
+        return out
+    if root is None:     # an empty block: the missing_* classes name it
+        return out
+    if not isinstance(root, yaml.MappingNode):
+        out["invalid_yaml"].append("problem=not a list of `key: value` lines")
+        return out
+    todo, seen = [root], set()
+    while todo:
+        node = todo.pop(0)
+        if id(node) in seen or isinstance(node, yaml.ScalarNode):
+            continue     # an anchor can make a header refer to itself
+        seen.add(id(node))
+        if isinstance(node, yaml.SequenceNode):
+            todo.extend(node.value)
+            continue
+        lines = {}
+        for key, value in node.value:
+            todo.append(value)
+            if isinstance(key, yaml.ScalarNode):
+                lines.setdefault((key.tag, key.value), []).append(key.start_mark.line + 1)
+        out["duplicate_key"].extend(
+            f"key={name}, lines={'|'.join(map(str, at))}"
+            for (_, name), at in lines.items() if len(at) > 1)
+    return out
 
 
 def get_date(fm):
@@ -266,23 +336,61 @@ def missing_sources(fm, root, processed_cache):
     return out
 
 
-def contradiction_count(body):
-    """Number of `> [!contradiction]` callouts, ignoring fenced code blocks. As in
-    CommonMark, a fence closes only on a line of the same character, at least as long as
-    the opening run and with nothing after it, so a ```` block can show ``` examples."""
-    count, fence = 0, None
+def unfenced_lines(body):
+    """The lines of body outside fenced code blocks. As in CommonMark, a fence closes only
+    on a line of the same character, at least as long as the opening run and with nothing
+    after it, so a ```` block can show ``` examples."""
+    fence = None
     for line in body.splitlines():
         m = FENCE.match(line)
         if fence is None:
             if m:
                 fence = m.group(1)
                 continue
-            if CONTRADICTION.match(line):
-                count += 1
+            yield line
         elif (m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence)
               and not m.group(2).strip()):
             fence = None
-    return count
+
+
+def contradiction_count(body):
+    """Number of `> [!contradiction]` callouts, ignoring fenced code blocks."""
+    return sum(1 for line in unfenced_lines(body) if CONTRADICTION.match(line))
+
+
+def _is_day(text):
+    try:
+        return bool(ISO_DAY.fullmatch(text) and date.fromisoformat(text))
+    except ValueError:
+        return False
+
+
+def layout_breach(name, at_root, has_fm, body):
+    """How an index.md or log.md breaches the layout OKF 0.3 gives it (§8 and §9), or None.
+    Only clear breaches count: prose next to the entries is accepted."""
+    if has_fm and not (name == "index" and at_root):
+        return "has frontmatter"
+    if name == "index":
+        heading = False
+        for line in unfenced_lines(body):
+            heading = heading or bool(HEADING.match(line))
+            if heading and LINK_ITEM.match(line):
+                return None
+        return "no list of [title](path) links under a heading"
+    days, entries = [], 0
+    for line in unfenced_lines(body):
+        m = HEADING.match(line)
+        if m and _is_day(m.group(2)):
+            days.append(m.group(2))
+        elif m and len(m.group(1)) == 2:
+            return "heading is not a YYYY-MM-DD date"
+        elif days and LIST_ITEM.match(line):
+            entries += 1
+    if not days:
+        return "no `## YYYY-MM-DD` heading"
+    if days != sorted(days, reverse=True):
+        return "newest date is not first"
+    return None if entries else "no list entry under a date"
 
 
 def iter_notes(root=ROOT):
@@ -326,12 +434,21 @@ def scan(root=ROOT, schema=None, extra_types=None, types=None):
 
     keys = ["missing_frontmatter", "missing_title", "missing_date", "missing_tags",
             "missing_type", "missing_summary", "bad_type", "stub", "todo", "stale",
-            "title_filename_mismatch", "schema_violation"] + WARNINGS
+            "title_filename_mismatch", "schema_violation", "reserved_name"
+            ] + YAML_CLASSES + WARNINGS
     issues = {k: [] for k in keys}
     processed_cache = {}
 
     for n in notes:
         fm, p, body = n["fm"], n["path"], n["body"]
+        for key, details in (yaml_defects(n["raw"]) or {}).items():
+            issues[key].extend(f"{p} ({detail})" for detail in details)
+        if n["name"] in RESERVED:
+            at_root = os.path.dirname(p) == root.replace("\\", "/").rstrip("/")
+            breach = layout_breach(n["name"], at_root, n["has_fm"], body)
+            if breach is None:
+                continue
+            issues["reserved_name"].append(f"{p} (layout={breach})")
         markers = contradiction_count(body)
         if markers:
             issues["contradiction"].append(
@@ -388,6 +505,7 @@ def scan(root=ROOT, schema=None, extra_types=None, types=None):
     return {"total": len(notes), "issues": issues,
             "counts": {k: len(v) for k, v in issues.items()},
             "warnings": list(WARNINGS),
+            "not_checked": [] if yaml_defects("") is not None else list(YAML_CLASSES),
             "types": {"source": types["source"] if types else None,
                       "problems": list(types["problems"]) if types else []}}
 
