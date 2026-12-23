@@ -610,7 +610,8 @@ class TestOkfDefects(unittest.TestCase):
 
     def test_value_that_does_not_fit_its_tag(self):
         # PyYAML raises KeyError, AttributeError, IndexError or ValueError for these
-        for line in ("enabled: !!bool maybe", "date: !!timestamp soon", "n: !!int ''", "n: !!int x"):
+        for line in ("enabled: !!bool maybe", "date: !!timestamp soon", "n: !!int ''", "n: !!int x",
+                     "!!seq foo: bar", "!!map foo: bar", "a: " + "[" * 2000 + "]" * 2000):
             with self.subTest(line):
                 [finding] = self.header("type: tool", line)["invalid_yaml"]
                 self.assertIn("problem=", finding)

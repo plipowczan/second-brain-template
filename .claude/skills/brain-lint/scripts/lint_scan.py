@@ -154,13 +154,13 @@ def yaml_defects(text):
         mark = getattr(e, "problem_mark", None) or getattr(e, "context_mark", None)
         line = f"line={mark.line + 1}, " if mark else ""
         problem = getattr(e, "problem", None) or (str(e).splitlines() or [""])[0]
-        if not isinstance(e, (yaml.YAMLError, ValueError)):     # "'maybe'" alone says little
-            problem = f"a value does not fit its !!tag ({type(e).__name__}: {problem})"
+        if not isinstance(e, (yaml.YAMLError, ValueError)):     # KeyError says only "'maybe'"
+            problem = f"{type(e).__name__}: {problem}"
         out["invalid_yaml"].append(f"{line}problem={problem}")
 
     try:
         root = yaml.compose(split[0], Loader=Loader)
-    except (yaml.YAMLError, ValueError) as e:
+    except Exception as e:     # RecursionError too: one note must not end the scan
         failed(e)
         return out
     try:
@@ -177,7 +177,9 @@ def yaml_defects(text):
     def loaded(key):
         """The key as a loaded header holds it: `yes` and `true` are one key there."""
         try:
-            return loader.construct_object(key)
+            value = loader.construct_object(key)
+            hash(value)
+            return value
         except Exception:     # `<<` and `=` are instructions; others do not fit their !!tag
             return key.tag, key.value
 
