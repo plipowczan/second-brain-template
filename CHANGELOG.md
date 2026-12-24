@@ -33,7 +33,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   links in OKF, so another OKF reader will not see the connections between your notes.
 
   Existing bases: nothing to do. `README.md` is yours and `/b:upgrade` never writes it.
-- **The optional pre-commit hook also blocks a note without a `type`.** Every note must
+- **BREAKING** if you turned the optional pre-commit hook on: **it also blocks a note
+  without a `type`.** Every note must
   have one, but the hook let such a note through: without a type it had no required fields
   to check. It now blocks it as it blocks a note without frontmatter, and names it.
 
@@ -42,6 +43,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Until then every commit is blocked, also one that does not touch the note.
 
 ### Fixed
+- **`/b:lint` reads a note's header fields the way YAML does.** A type in quotes
+  (`type: "tool"`), a quoted key, a value on the line after its key and a header written as
+  one `{...}` mapping are now recognised, so lint no longer reports a missing field or an
+  unknown type for them. An empty placeholder such as `type: # TODO` counts as a missing
+  type. A list where one value belongs, or a day that does not exist in `agent-reviewed`,
+  no longer stops the whole scan.
+
+  Existing bases: nothing to do.
 - **The date in the five note templates is in quotes**: `date: "{{date:YYYY-MM-DD}}"`.
   Obsidian's documentation puts a variable in a template's properties in quotes. Without
   them PyYAML, which the template's own scripts use, could not read a template, and
