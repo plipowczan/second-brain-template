@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lint_scan  # noqa: E402
@@ -367,8 +368,10 @@ class TestWarningsAndCompatibility(unittest.TestCase):
             (Path(d) / "content").mkdir()
             res = lint_scan.scan(str(Path(d) / "content"))
         # Every key and class of 0.2.1 is still there; add-type-homes added the `types`
-        # field and the outside_type_folder warning class.
-        self.assertEqual(set(res), {"total", "issues", "counts", "warnings", "types"})
+        # field and the outside_type_folder warning class, add-okf-lint-checks the
+        # `not_checked` field.
+        self.assertEqual(set(res), {"total", "issues", "counts", "warnings", "types",
+                                    "not_checked"})
         self.assertEqual(res["warnings"],
                          ["missing_source_file", "contradiction", "outside_type_folder"])
         for key in ("missing_frontmatter", "missing_title", "missing_date", "missing_tags",
@@ -562,6 +565,232 @@ types:
     def test_hook_classes_unchanged_by_placement(self):
         res = self.run_lint({"AI/BOOKS/T.md": "tool"})
         self.assertEqual(res["counts"]["missing_frontmatter"] + res["counts"]["schema_violation"], 0)
+
+
+class TestOkfDefects(unittest.TestCase):
+    """add-okf-lint-checks: frontmatter YAML cannot read, a key written twice, and a note
+    under a name OKF reserves (index.md, log.md)."""
+
+    BODY = "\n# N\n" + "x " * 200 + "\n"
+    LOG = ("# Directory update log\n\n## 2026-05-22\n* **Update**: added [A](a.md).\n\n"
+           "## 2026-05-15\n* **Creation**: the folder.\n")
+    INDEX = "# Notes\n\nWhat is here.\n\n* [A](a.md) - the first note\n- [B](sub/b.md)\n"
+
+    def scan(self, files):
+        with tempfile.TemporaryDirectory() as d:
+            for path, text in files.items():
+                target = Path(d) / "content" / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text, encoding="utf-8")
+            return lint_scan.scan(str(Path(d) / "content"))
+
+    def header(self, *lines):
+        """The issues of a note whose frontmatter is these lines (the first is line 2)."""
+        res = self.scan({"T/N.md": "---\n" + "\n".join(lines) + "\n---\n" + self.BODY})
+        return {k: [f.split("content/", 1)[1] for f in v] for k, v in res["issues"].items()}
+
+    def reserved(self, path, text):
+        return self.scan({path: text})["issues"]["reserved_name"]
+
+    # --- frontmatter that YAML cannot read
+
+    def test_unquoted_colon_is_named_with_its_line(self):
+        found = self.header('title: "N"', "summary: Talk: part two", "type: tool")
+        self.assertEqual(found["invalid_yaml"], [
+            "T/N.md (line=3, problem=mapping values are not allowed here)"])
+        self.assertEqual(found["missing_type"], [])      # the other checks still run
+
+    def test_other_headers_yaml_cannot_read(self):
+        for line in ('title: "N', "related: [[A]], [[B]]", "date: {{date: YYYY-MM-DD}}",
+                     "date: 2026-02-30", "title: a\x07b"):
+            with self.subTest(line):
+                [finding] = self.header("type: tool", line)["invalid_yaml"]
+                self.assertIn("problem=", finding)
+                self.assertNotIn("\n", finding)
+
+    def test_value_that_does_not_fit_its_tag(self):
+        # PyYAML raises KeyError, AttributeError, IndexError or ValueError for these
+        for line in ("enabled: !!bool maybe", "date: !!timestamp soon", "n: !!int ''", "n: !!int x",
+                     "!!seq foo: bar", "!!map foo: bar", "a: " + "[" * 2000 + "]" * 2000):
+            with self.subTest(line):
+                [finding] = self.header("type: tool", line)["invalid_yaml"]
+                self.assertIn("problem=", finding)
+
+    def test_quoted_key_is_the_key(self):
+        for line in ('"type": tool', "'type': tool"):
+            with self.subTest(line):
+                found = self.header('"tags": [', "  a]", line)
+                self.assertEqual((found["missing_type"], found["invalid_yaml"]), ([], []))
+
+    def test_a_list_where_a_single_value_belongs_does_not_end_the_scan(self):
+        for key in ("type", '"type"', "title", "date", "agent-reviewed"):
+            with self.subTest(key):
+                found = self.header("tags: [a]", f"{key}:", "  - tool")
+                self.assertEqual(found["invalid_yaml"], [])
+                self.assertEqual(bool(found["bad_type"]), "type" in key)
+
+    def test_header_written_as_one_flow_mapping_has_its_keys(self):
+        found = self.header('{type: tool, title: N, date: 2026-01-02, tags: [a], summary: "s"}')
+        for key in ("missing_type", "missing_title", "missing_date", "missing_tags",
+                    "missing_summary", "bad_type", "schema_violation"):
+            self.assertEqual(found[key], [], key)
+
+    def test_impossible_review_date_does_not_end_the_scan(self):
+        for key in ("agent-reviewed", '"agent-reviewed"'):
+            with self.subTest(key):
+                found = self.header("type: tool", "date: 2020-01-01", f"{key}: 2026-02-30")
+                self.assertEqual(len(found["invalid_yaml"]), 1)
+                self.assertEqual(len(found["stale"]), 1)
+
+    def test_type_is_what_a_loaded_header_holds(self):
+        for line in ("type: # TODO", 'type: ""', "type: ~"):
+            with self.subTest(line):
+                found = self.header(line)
+                self.assertEqual((len(found["missing_type"]), found["bad_type"]), (1, []))
+        found = self.header('type: "tool"  # a tool')
+        self.assertEqual((found["missing_type"], found["bad_type"]), ([], []))
+
+    def test_value_on_the_next_line_is_the_value(self):
+        self.assertEqual(self.header("type:", "  tool")["missing_type"], [])
+
+    def test_values_too_big_to_write_out_are_not_written_out(self):
+        # Keys parse_fm does not read (a space in the name), so the loaded value is used.
+        fm = {}
+        lint_scan.complete_fm(fm, "---\na 0: &a0 [x]\n" + "".join(
+            f"a {n}: &a{n} [*a{n - 1}, *a{n - 1}]\n" for n in range(1, 16))
+            + "big: 0x" + "f" * 9000 + "\nlist: [0x" + "f" * 9000 + ", 2]\n---\n")
+        self.assertEqual(fm["a 0"], ["x"])
+        self.assertEqual(fm["a 15"], ["[...]", "[...]"])
+        self.assertEqual((fm["big"], fm["list"]), ("[...]", ["[...]", "2"]))
+
+    def test_header_that_is_not_a_mapping(self):
+        for line in ("- title", "just text"):
+            with self.subTest(line):
+                [finding] = self.header(line)["invalid_yaml"]
+                self.assertIn("not a list of `key: value` lines", finding)
+
+    def test_headers_yaml_can_read(self):
+        for line in ('title: "Talk: part two"', "url: https://x.io/a#b", "related: [[A]]",
+                     "title: Bob's call", 'date: "2026-02-28"', "tags:\n- a\n- b", ""):
+            with self.subTest(line):
+                found = self.header("type: tool", line)
+                self.assertEqual((found["invalid_yaml"], found["duplicate_key"]), ([], []))
+
+    def test_empty_header_is_left_to_the_missing_classes(self):
+        res = self.scan({"T/N.md": "---\n---\n" + self.BODY})
+        self.assertEqual(res["counts"]["invalid_yaml"], 0)
+        self.assertEqual(res["counts"]["missing_type"], 1)
+
+    # --- a key written twice
+
+    def test_repeated_key_is_named_with_its_lines(self):
+        found = self.header('title: "N"', "type: tool", "tags: [a]", "type: basic-note")
+        self.assertEqual(found["duplicate_key"], ["T/N.md (key=type, lines=3|5)"])
+        self.assertEqual(found["invalid_yaml"], [])
+
+    def test_repeated_key_below_the_top_level(self):
+        found = self.header("type: tool", "sources:", "  - title: a", "    title: b")
+        self.assertEqual(found["duplicate_key"], ["T/N.md (key=title, lines=4|5)"])
+
+    def test_repeated_key_in_two_spellings(self):
+        found = self.header("type: tool", "sources:", "  yes: a", "  true: b")
+        self.assertEqual(found["duplicate_key"], ["T/N.md (key=yes|true, lines=4|5)"])
+
+    def test_repeated_key_next_to_a_value_yaml_cannot_load(self):
+        found = self.header("type: tool", "on: !!bool maybe", "type: basic-note")
+        self.assertEqual(found["duplicate_key"], ["T/N.md (key=type, lines=2|4)"])
+        self.assertEqual(len(found["invalid_yaml"]), 1)
+
+    def test_repeated_key_written_as_an_alias(self):
+        found = self.header("&k type: tool", "title: a", "*k : basic-note")
+        self.assertEqual(found["duplicate_key"], ["T/N.md (key=type, lines=2|4)"])
+
+    def test_keys_that_only_look_alike_are_fine(self):
+        found = self.header("type: tool", "sources:", '  "1": a', "  1: b", "  True story: c")
+        self.assertEqual(found["duplicate_key"], [])
+
+    def test_merge_and_value_keys_do_not_stop_the_scan(self):
+        found = self.header("type: tool", "a: &x {k: 1}", "b:", "  <<: *x", "  =: 2")
+        self.assertEqual((found["invalid_yaml"], found["duplicate_key"]), ([], []))
+
+    def test_same_key_in_two_mappings_is_fine(self):
+        found = self.header("type: tool", "title: c", "sources:", "  - title: a", "  - title: b")
+        self.assertEqual(found["duplicate_key"], [])
+
+    def test_header_that_refers_to_itself_does_not_hang(self):
+        found = self.header("type: tool", "a: &x [*x]")
+        self.assertEqual(found["duplicate_key"], [])
+
+    # --- reserved names
+
+    def test_note_under_a_reserved_name(self):
+        for name in ("index.md", "log.md"):
+            with self.subTest(name):
+                res = self.scan({f"T/{name}": note(VALID_FM)})
+                [finding] = res["issues"]["reserved_name"]
+                self.assertTrue(finding.endswith(f"T/{name} (layout=has frontmatter)"), finding)
+                self.assertEqual(res["counts"]["title_filename_mismatch"], 1)  # still a note
+
+    def test_reserved_files_with_the_layout_are_not_notes(self):
+        res = self.scan({"T/log.md": self.LOG, "log.md": self.LOG, "T/index.md": self.INDEX,
+                         "index.md": '---\nokf_version: "0.3"\n---\n' + self.INDEX})
+        self.assertEqual({k: v for k, v in res["counts"].items() if v}, {})
+
+    def test_root_index_frontmatter_is_still_read(self):
+        res = self.scan({"index.md": "---\ntitle: a: b\n---\n" + self.INDEX})
+        self.assertEqual({k: v for k, v in res["counts"].items() if v}, {"invalid_yaml": 1})
+
+    def test_breaches_of_the_index_layout(self):
+        for text in ("# Notes\n\nOnly prose.\n", "* [A](a.md)\n", "# Notes\n\n* [[A]]\n",
+                     "# Notes\n\n```\n* [A](a.md)\n```\n"):
+            with self.subTest(text):
+                [finding] = self.reserved("T/index.md", text)
+                self.assertIn("no list of [title](path) links under a heading", finding)
+
+    def test_breaches_of_the_log_layout(self):
+        cases = {"# Log\n\nProse.\n": "no `## YYYY-MM-DD` heading",
+                 "# 2026-05-22\n* a\n": "no `## YYYY-MM-DD` heading",
+                 "## 2026-05-22\n\nProse.\n": "no list entry under a date",
+                 "## 2026-05-22\n\n# Shopping\n- Milk\n": "no list entry under a date",
+                 "## 22 May 2026\n* a\n": "heading is not a YYYY-MM-DD date",
+                 "## 2026-02-30\n* a\n": "heading is not a YYYY-MM-DD date",
+                 "## 2026-05-15\n* a\n\n## 2026-05-22\n* b\n": "newest date is not first"}
+        for text, reason in cases.items():
+            with self.subTest(text):
+                [finding] = self.reserved("T/log.md", text)
+                self.assertIn(f"layout={reason}", finding)
+
+    def test_other_names_are_not_reserved(self):
+        res = self.scan({"T/Blog.md": note(VALID_FM), "T/_index.md": "x", "T/log/A.md": "x"})
+        self.assertEqual(res["counts"]["reserved_name"], 0)
+
+    def test_operation_log_of_the_template_gives_no_finding(self):
+        oplog = SCRIPT.parents[2] / "brain-reindex" / "scripts" / "oplog.py"
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "content").mkdir()
+            r = subprocess.run([sys.executable, str(oplog), "append", "--op", "ingest",
+                                "--count", "created=1"], cwd=d, capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue((Path(d) / "content" / "_outputs" / "log.md").is_file())
+            res = lint_scan.scan(str(Path(d) / "content"))
+        self.assertEqual({k: v for k, v in res["counts"].items() if v}, {})
+
+    # --- a check that did not run
+
+    def test_not_checked_names_the_yaml_classes_without_pyyaml(self):
+        text = "---\ntype: tool\ntype: tool\nsummary: a: b\n---\n" + self.BODY
+        self.assertEqual(self.scan({"T/N.md": text})["not_checked"], [])
+        with mock.patch.dict(sys.modules, {"yaml": None}):   # import yaml fails
+            res = self.scan({"T/N.md": text, "T/log.md": note(VALID_FM)})
+        self.assertEqual(res["not_checked"], ["invalid_yaml", "duplicate_key"])
+        self.assertEqual((res["counts"]["invalid_yaml"], res["counts"]["duplicate_key"]), (0, 0))
+        self.assertEqual(res["counts"]["reserved_name"], 1)
+
+    def test_new_classes_are_issues(self):
+        res = self.scan({})
+        for key in ("invalid_yaml", "duplicate_key", "reserved_name"):
+            self.assertIn(key, res["issues"])
+            self.assertNotIn(key, res["warnings"])
 
 
 if __name__ == "__main__":

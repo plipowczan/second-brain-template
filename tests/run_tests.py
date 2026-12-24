@@ -226,8 +226,9 @@ def lint_warnings_case():
 
 def hook_placement_case():
     """With the pre-commit hook on, a note outside its type's folders is a warning and the
-    commit goes through. A note without frontmatter in the same base is still blocked, which
-    shows the hook ran."""
+    commit goes through, and so does one with a key written twice, an issue that does not
+    block. A note without a type and one without frontmatter in the same base are blocked,
+    which shows the hook ran."""
     sys.path.insert(0, str(UPGRADE_SCRIPTS))
     import fixtures as fx
 
@@ -259,6 +260,18 @@ def hook_placement_case():
         r = commit("misplaced note")
         check("pre-commit hook lets a misplaced note through", r.returncode == 0,
               r.stdout + r.stderr)
+        note.write_text(NOTE_A.replace('tags: ["x"]', 'tags: ["x"]\ntags: ["y"]'),
+                        encoding="utf-8")
+        r = commit("key written twice")
+        check("pre-commit hook lets a repeated key through", r.returncode == 0,
+              r.stdout + r.stderr)
+        untyped = base / "content" / "AI" / "Untyped.md"
+        untyped.write_text(NOTE_B.replace("type: knowledge-note\n", ""), encoding="utf-8")
+        r = commit("note without a type")
+        check("pre-commit hook blocks a note without a type and names it",
+              r.returncode != 0 and "Untyped.md" in r.stderr and "no type" in r.stderr,
+              r.stdout + r.stderr)
+        untyped.unlink()
         (base / "content" / "AI" / "Bare.md").write_text("# Bare\n" + PAD, encoding="utf-8")
         r = commit("note without frontmatter")
         check("pre-commit hook still blocks a note without frontmatter",
@@ -325,6 +338,14 @@ def run_all(tmp):
     # Template source only: dev/ (author class) never reaches an instance, and its
     # checks of every tracked file and of the Codex files would fail there.
     if DEV.is_dir():
+        # A note template is frontmatter too: YAML reads it before its {{variables}} are
+        # filled in. A base's own templates are its owner's business.
+        sys.path.insert(0, str(LINT_SCAN.parent))
+        import lint_scan
+        bad = {p.name: d for p in sorted((ROOT / "content" / "templates").glob("*.md"))
+               for d in [lint_scan.yaml_defects(p.read_text(encoding="utf-8"))]
+               if d is None or any(d.values())}
+        check("note templates read as YAML", bad == {}, bad)
         r = run(DEV / "check_manifest.py", cwd=str(ROOT))
         check("dev/check_manifest.py passes", r.returncode == 0, r.stdout + r.stderr)
         r = run(DEV / "build_codex_files.py", ["--check"], cwd=str(ROOT))

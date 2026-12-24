@@ -5,6 +5,63 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
+## [Unreleased]
+
+### Added
+- **`/b:lint` names three defects that keep other tools from reading a note.** They come
+  from the Open Knowledge Format (OKF 0.3), and lint passed over all three until now:
+  - frontmatter that does not read as YAML, with the line and the reason. The usual cause
+    is a colon in an unquoted value (`title: Talk: part two`). The note looks fine, but
+    `/b:reindex` loses its title, type, tags and summary;
+  - a frontmatter key written twice, with both lines. Some tools take the last value
+    without a word, others reject the header;
+  - a note named `index.md` or `log.md`. OKF keeps these names for a folder's list of
+    contents and its history of changes, so an OKF reader never takes such a file for a
+    note. A file that does have the OKF layout is no longer reported for missing
+    frontmatter. The template's own log, `content/_outputs/log.md`, is not scanned, as
+    before.
+
+  They are issues, and the optional pre-commit hook does not block on them. When PyYAML is
+  missing, the report says that the first two were not checked.
+
+  Existing bases: nothing to do before the upgrade. The next `/b:lint` may list notes it
+  did not list before; each finding says what to change.
+
+### Changed
+- **`README.md` says which OKF version it means and what does not carry over.** It names
+  OKF 0.3, links the specification at its current address, and says that wikilinks are not
+  links in OKF, so another OKF reader will not see the connections between your notes.
+
+  Existing bases: nothing to do. `README.md` is yours and `/b:upgrade` never writes it.
+- **BREAKING** if you turned the optional pre-commit hook on: **it also blocks a note
+  without a `type`.** Every note must
+  have one, but the hook let such a note through: without a type it had no required fields
+  to check. It now blocks it as it blocks a note without frontmatter, and names it.
+
+  Existing bases: only if you turned the hook on (`git config core.hooksPath .githooks`),
+  run `/b:lint` before the upgrade and give a `type` to each note it lists as having none.
+  Until then every commit is blocked, also one that does not touch the note.
+
+### Fixed
+- **`/b:lint` reads a note's header fields the way YAML does.** A type in quotes
+  (`type: "tool"`), a quoted key, a value on the line after its key and a header written as
+  one `{...}` mapping are now recognised, so lint no longer reports a missing field or an
+  unknown type for them. An empty placeholder such as `type: # TODO` counts as a missing
+  type. A list where one value belongs, or a day that does not exist in `agent-reviewed`,
+  no longer stops the whole scan.
+
+  Existing bases: nothing to do.
+- **The date in the five note templates is in quotes**: `date: "{{date:YYYY-MM-DD}}"`.
+  Obsidian's documentation puts a variable in a template's properties in quotes. Without
+  them PyYAML, which the template's own scripts use, could not read a template, and
+  Obsidian's Live Preview could overwrite the variable when you opened the template. The
+  space after the colon is gone too, because inside quotes it could become part of the
+  date. A new note gets the same date as before, now in quotes; every script of the
+  template reads both forms.
+
+  Existing bases: `content/templates/` is yours, so `/b:upgrade` does not change it. To
+  take the fix, change the `date:` line of each template by hand. Notes need no change.
+
 ## [0.7.0] - 2026-12-23
 
 A base without `.kb-onboard.json` now refreshes its instruction files in one cycle, and

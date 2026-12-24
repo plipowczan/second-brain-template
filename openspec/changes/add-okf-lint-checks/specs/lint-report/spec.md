@@ -1,0 +1,130 @@
+## ADDED Requirements
+
+### Requirement: Frontmatter that YAML cannot read is an issue
+
+The scanner SHALL list in an issue class `invalid_yaml` every note whose frontmatter block
+PyYAML cannot load or that is not a mapping of keys to values, naming the note, the line in
+the file when the parser gives one, and the parser's reason. An empty block SHALL NOT be
+listed: the classes for missing fields name it. The finding SHALL NOT stop the scan or
+change the other findings of the note.
+
+#### Scenario: An unquoted colon
+- **WHEN** the second line of a note is `title: Talk: part two`
+- **THEN** the scanner lists the note under `invalid_yaml` with `line=2` and the parser's reason, and exits with code 0
+
+#### Scenario: A value that does not fit its tag
+- **WHEN** a note has `enabled: !!bool maybe`
+- **THEN** the scanner lists the note under `invalid_yaml` with the reason, and exits with code 0
+
+#### Scenario: Quoted value
+- **WHEN** the second line of a note is `title: "Talk: part two"`
+- **THEN** the scanner lists nothing under `invalid_yaml` for it
+
+### Requirement: A repeated key is an issue
+
+The scanner SHALL list in an issue class `duplicate_key` every key that occurs more than
+once in the same mapping of a note's frontmatter, at any level, with the key and the lines
+it stands on. Two spellings that PyYAML loads as one key, such as `yes` and `true`, SHALL
+count as the same key.
+
+#### Scenario: Two types
+- **WHEN** a note has `type: tool` on line 4 and `type: basic-note` on line 6
+- **THEN** the scanner lists the note under `duplicate_key` with `key=type` and the lines 4 and 6
+
+#### Scenario: One key in two spellings
+- **WHEN** a mapping has `yes: a` on line 4 and `true: b` on line 5
+- **THEN** the scanner lists the note under `duplicate_key` with `key=yes|true` and the lines 4 and 5
+
+#### Scenario: The same key in two mappings
+- **WHEN** a note has a list of two mappings, each with a key `title`
+- **THEN** the scanner lists nothing under `duplicate_key` for it
+
+### Requirement: A reserved file name without its layout is an issue
+
+`index.md` and `log.md` are reserved by OKF. The scanner SHALL list in an issue class
+`reserved_name` every file of that name among the notes whose layout breaches OKF 0.3 §8
+or §9, with what differs, and SHALL keep checking it as a note. A file of that name that
+has the layout SHALL NOT be checked as a note. The scanner SHALL keep skipping
+`content/_outputs/`, so the operation log there, which has a layout of its own, SHALL give
+no finding.
+
+#### Scenario: A note called log.md
+- **WHEN** `content/AI/log.md` is a note with frontmatter and prose
+- **THEN** the scanner lists it under `reserved_name`, saying that a log has no frontmatter
+
+#### Scenario: A log with the OKF layout
+- **WHEN** `content/AI/log.md` has no frontmatter and lists entries under `## 2026-05-22` and then `## 2026-05-15`
+- **THEN** the scanner gives no finding for it, `missing_frontmatter` included
+
+#### Scenario: The operation log
+- **WHEN** `oplog.py` has written `content/_outputs/log.md`
+- **THEN** the scanner gives no finding for it
+
+### Requirement: Classes that could not be checked are named
+
+The scanner's output SHALL have a field `not_checked` with the classes this run could not
+check: `invalid_yaml` and `duplicate_key` when PyYAML is not installed, otherwise none.
+The report SHALL name them and SHALL NOT count them as clean.
+
+#### Scenario: No PyYAML
+- **WHEN** the scanner runs on a Python without PyYAML
+- **THEN** it exits with code 0, `not_checked` holds `invalid_yaml` and `duplicate_key`, and the report says that both need `pip install -r requirements.txt`
+
+### Requirement: The hook blocks a note without a type
+
+The optional pre-commit hook SHALL block a commit when the scanner lists a note under
+`missing_type`, as it does for `missing_frontmatter` and `schema_violation`. The classes
+`invalid_yaml`, `duplicate_key` and `reserved_name` SHALL NOT block it.
+
+#### Scenario: Frontmatter without a type
+- **WHEN** a note has `title` and `date` but no `type`, and the owner commits with the hook on
+- **THEN** the commit is blocked and the message names the note
+
+#### Scenario: A repeated key
+- **WHEN** the only finding of a base is a note with `tags` twice, and the owner commits with the hook on
+- **THEN** the commit goes through
+
+## MODIFIED Requirements
+
+### Requirement: Warning classes never block
+
+The lint scanner SHALL name its warning classes in its output, and they SHALL include
+missing source paths and contradiction markers. Warning findings SHALL appear in the
+report under warnings, SHALL NOT block the optional pre-commit hook, and SHALL be listed
+apart from other issues in the scheduled maintenance summary. The scanner SHALL keep every
+existing class name and output field unchanged.
+
+#### Scenario: Existing consumer
+- **WHEN** a script reads `issues["missing_frontmatter"]` and `counts` from the scanner's output after this change
+- **THEN** it gets the same values it got before for the same notes; an `index.md` or `log.md` with the OKF layout is not a note and is in no class
+
+#### Scenario: Maintenance summary
+- **WHEN** the scheduled maintenance workflow runs on a base with three missing source paths
+- **THEN** its summary lists them under warnings, not under issues
+
+### Requirement: Notes valid before this change stay valid
+
+A note that produced no finding outside the warning classes under the previous scanner
+SHALL produce none under the new one, including notes that use `source:` and notes without
+the new sections. The exceptions are the defects the previous scanner passed over: the
+classes `invalid_yaml`, `duplicate_key` and `reserved_name`.
+
+#### Scenario: Note from version 0.2.1
+- **WHEN** the scanner runs on a note that had no findings under version `0.2.1`, reads as YAML, repeats no key and cites an existing file in `source:`
+- **THEN** the scanner reports no finding for it
+
+### Requirement: A note outside its type's folders is a warning
+
+The scanner SHALL list in a warning class `outside_type_folder` every note of a declared
+type that accepts at least one folder and lies in a topic outside all of them, naming the
+note, its type, its folder and the accepted folders. The class SHALL be in `warnings`,
+SHALL stay empty when the types come from a fallback, and SHALL NOT block the pre-commit
+hook. Lint SHALL NOT move a note.
+
+#### Scenario: A tool note among the books
+- **WHEN** `tool` accepts `TOOLS` and a tool note lies in `content/AI/BOOKS/`
+- **THEN** the scanner lists it under `outside_type_folder` with `type=tool`, `folder=BOOKS` and `accepted=TOOLS`, and a commit with the hook enabled is not blocked by it
+
+#### Scenario: No declaration yet
+- **WHEN** the types come from a `schema.yml` without `format: 2`
+- **THEN** `outside_type_folder` is empty, and the report says that placement is not checked and names `note_types.py init`
