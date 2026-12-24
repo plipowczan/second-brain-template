@@ -116,7 +116,8 @@ def _as_text(value):
 def complete_fm(fm, text):
     """Give fm, parse_fm's reading, what it cannot see but a loaded header has, such as the
     keys of `{type: tool, title: N}` or a value on the line after its key: a note is never
-    told it lacks a field it carries.
+    told it lacks a field it carries. The type is always the loaded one, so an empty
+    placeholder such as `type: # TODO` is a missing type.
     A field that holds one value comes out as text even when the header gives it a list."""
     try:
         import yaml
@@ -124,7 +125,7 @@ def complete_fm(fm, text):
     except Exception:     # no PyYAML, or a header that does not load (yaml_defects names it)
         data = None
     for key, value in (data.items() if isinstance(data, dict) else ()):
-        if isinstance(key, str) and not fm.get(key):
+        if key == "type" or isinstance(key, str) and not fm.get(key):
             fm[key] = ([_as_text(v) for v in value] if isinstance(value, list)
                        else _as_text(value))
     for key in ONE_VALUE:

@@ -642,6 +642,14 @@ class TestOkfDefects(unittest.TestCase):
                 self.assertEqual(len(found["invalid_yaml"]), 1)
                 self.assertEqual(len(found["stale"]), 1)
 
+    def test_type_is_what_a_loaded_header_holds(self):
+        for line in ("type: # TODO", 'type: ""', "type: ~"):
+            with self.subTest(line):
+                found = self.header(line)
+                self.assertEqual((len(found["missing_type"]), found["bad_type"]), (1, []))
+        found = self.header('type: "tool"  # a tool')
+        self.assertEqual((found["missing_type"], found["bad_type"]), ([], []))
+
     def test_value_on_the_next_line_is_the_value(self):
         self.assertEqual(self.header("type:", "  tool")["missing_type"], [])
 
