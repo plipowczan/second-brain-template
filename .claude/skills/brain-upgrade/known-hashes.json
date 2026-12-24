@@ -14,7 +14,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:4dec68983efd861fda1b1cef097867341c7c03e48d03b959e3bbde0367c76d6f": [
     109,
@@ -111,7 +114,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-enhance/SKILL.md": {
@@ -167,7 +173,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-export/SKILL.md": {
@@ -223,7 +232,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-gaps/SKILL.md": {
@@ -244,7 +256,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:f9e9789c0c71de7f3aa2c1d23fc3d5720f8e99cbf346f9c3b3148879924eb9d5": [
     109,
@@ -339,7 +354,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-ingest/SKILL.md": {
@@ -360,7 +378,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:c8898d217d7ab583382c556026837ec7b04f41641487d7ffe5edf93b88f6b617": [
     134,
@@ -430,7 +451,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-lint/SKILL.md": {
@@ -488,7 +512,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-onboard/SKILL.md": {
@@ -546,7 +573,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-output/SKILL.md": {
@@ -602,7 +632,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-qa/SKILL.md": {
@@ -625,7 +658,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:7e926d439a9b2bf2d79bbcbb3a390856b069ade1fc617a108afe817936b6c04b": [
     109,
@@ -718,7 +754,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-reindex/SKILL.md": {
@@ -774,7 +813,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-research-add-fields/SKILL.md": {
@@ -830,7 +872,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-research-add-items/SKILL.md": {
@@ -886,7 +931,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-research-deep/SKILL.md": {
@@ -942,7 +990,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-research-report/SKILL.md": {
@@ -998,7 +1049,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-research/SKILL.md": {
@@ -1054,7 +1108,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-review/SKILL.md": {
@@ -1073,7 +1130,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:ef1ec15e9a7d337d107c4b991f2d2e6c714761b8deb4353c5abb48b6aca6f88c": [
     134,
@@ -1145,7 +1205,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/brain-watch/SKILL.md": {
@@ -1201,7 +1264,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".agents/skills/excalidraw-diagram/SKILL.md": {
@@ -1257,7 +1323,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/agents/AGENTS.md": {
@@ -1372,7 +1441,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:aa0bd88be224cfd3ddc17ba8a2baa8f9a591ccad36c507a01a3a17eaeeac3b97": [
     11,
@@ -1570,7 +1642,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:bff7f64ad7d332ea9bccb69d22d49e1a651659c134c08f014dfd643b69e9c656": [
     9,
@@ -1731,7 +1806,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/agents/web-search-modules/chinese-tech.md": {
@@ -1887,7 +1965,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/agents/web-search-modules/general-web.md": {
@@ -2043,7 +2124,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/agents/web-search-modules/github-debug.md": {
@@ -2199,7 +2283,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/agents/web-search-modules/stackoverflow.md": {
@@ -2355,7 +2442,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/compile.md": {
@@ -2508,7 +2598,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/curate.md": {
@@ -2661,7 +2754,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/enhance.md": {
@@ -2814,7 +2910,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/export.md": {
@@ -2967,7 +3066,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/gaps.md": {
@@ -3120,7 +3222,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/import.md": {
@@ -3273,7 +3378,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/ingest.md": {
@@ -3426,7 +3534,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/learn.md": {
@@ -3457,7 +3568,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/lint.md": {
@@ -3610,7 +3724,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/onboard.md": {
@@ -3763,7 +3880,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/output.md": {
@@ -3916,7 +4036,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/qa.md": {
@@ -3935,7 +4058,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:08cb54b53e24d8fc1fe8d450fbe54338d7db440869a7c1f49314cfa157552b20": [
     11,
@@ -4228,7 +4354,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/reindex.md": {
@@ -4381,7 +4510,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/research-add-fields.md": {
@@ -4534,7 +4666,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/research-add-items.md": {
@@ -4687,7 +4822,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/research-deep.md": {
@@ -4840,7 +4978,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/research-report.md": {
@@ -4993,7 +5134,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/research.md": {
@@ -5146,7 +5290,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/review.md": {
@@ -5165,7 +5312,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:a5762b376588cc095d9378e3134fdc4a98154b814145545277f6b4a29c2f8b33": [
     134,
@@ -5315,7 +5465,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/b/watch.md": {
@@ -5385,7 +5538,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/commands/compile.md": {
@@ -5739,7 +5895,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/settings.json": {
@@ -5904,7 +6063,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-compile/SKILL.md": {
@@ -6047,7 +6209,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:e44dcfc03d3b072727e0ee87e2ab30fabb82376c272f8388284d5783619afec5": [
     134,
@@ -6094,7 +6259,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:669aee54df67c9f0b2506b31e96a555dba510956f9cf16b5b3afe8d6137fbada": [
     11,
@@ -6373,7 +6541,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-curate/scripts/curate_score.py": {
@@ -6526,7 +6697,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-curate/scripts/test_curate_links.py": {
@@ -6679,7 +6853,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-curate/scripts/test_curate_score.py": {
@@ -6832,7 +7009,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-enhance/SKILL.md": {
@@ -6863,7 +7043,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:7ceb815143a56541bbd62fd9315ff999f20167288157ae6b3d0c9d58aa4f1fd4": [
     81,
@@ -7054,7 +7237,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:c24bc1e375c8b90e6485135b67ba724e5665dd28bf4e90c69336c2621d5a26dd": [
     11,
@@ -7299,7 +7485,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-export/scripts/privacy_sweep.py": {
@@ -7325,7 +7514,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:764784b796618b3b7fa1598f6001c240459e3eadaaf62550678028f87c42eaa5": [
     136
@@ -7615,7 +7807,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-export/scripts/test_privacy_sweep.py": {
@@ -7778,7 +7973,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-gaps/SKILL.md": {
@@ -7867,7 +8065,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:ceab3a4e9895735c687e0c0f2a435b934a3957b97047b121b5a687afab1d2f28": [
     80,
@@ -8028,7 +8229,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:bb2fa87a556149fabb759c8485893c549f4c6d339f64ab937a46cf34db2eb169": [
     80,
@@ -8185,7 +8389,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:a948a0a49dc6a2f9cd60fa71a8de5c1455bf9ed726ee27068ea52b929a02de86": [
     80,
@@ -8410,7 +8617,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-ingest/SKILL.md": {
@@ -8545,7 +8755,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:b004bed9ac339ada0cb709764e50e9bd30289b2a383fd314e35ff93f8bff5382": [
     62,
@@ -8736,7 +8949,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-ingest/scripts/inbox_order.py": {
@@ -8767,7 +8983,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-ingest/scripts/test_inbox_order.py": {
@@ -8798,7 +9017,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-ingest/scripts/test_yt_fetch.py": {
@@ -8959,7 +9181,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-ingest/scripts/test_yt_fetch_start.py": {
@@ -9061,7 +9286,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-ingest/scripts/yt_fetch.py": {
@@ -9102,7 +9330,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:4660032e5791ae5165818e12bf1e976401f6de538e1758bd211caff05b89813b": [
     66,
@@ -9255,7 +9486,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-lint/SKILL.md": {
@@ -9343,7 +9577,8 @@
     157,
     158,
     159,
-    160
+    160,
+    161
    ],
    "sha256:1230f98319c94cdb90f515289b3eb778c19e917e3a1f85f833965f079a59388c": [
     81,
@@ -9399,6 +9634,10 @@
     131,
     132,
     133
+   ],
+   "sha256:7284ee1474d2e6c80045b18f8d16c2fdd2002e7ed025bea6a3673cf5935a0489": [
+    162,
+    163
    ],
    "sha256:d944d7f223da6c4f808feb07e61326c5bf9dcfbf96a0b5a647fd45c16b94ba2f": [
     134,
@@ -9571,7 +9810,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-lint/scripts/lint_scan.py": {
@@ -9588,7 +9830,8 @@
     157,
     158,
     159,
-    160
+    160,
+    161
    ],
    "sha256:25b28b06771ac40c9893810fbbd29503b3ec206a2cf329772055e4ed96f0682a": [
     52,
@@ -9720,6 +9963,10 @@
     132,
     133
    ],
+   "sha256:a16bbcc2a6ce632914145c8ad9261546f14e069705d01ec3a6ec3c159fa887ba": [
+    162,
+    163
+   ],
    "sha256:d40bab82b17c71855a2af675ec4de39f443d46d7dadab7e8f69526e245e8a946": [
     134,
     135,
@@ -9771,7 +10018,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-lint/scripts/note_types.py": {
@@ -9788,7 +10038,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-lint/scripts/test_lint_links.py": {
@@ -9819,7 +10072,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:99ed16a9970e8b649519fc83628bae92bf0ea8cdced055120fe25c6aa32911bb": [
     52,
@@ -9953,6 +10209,10 @@
     78,
     79
    ],
+   "sha256:8e93f806d99690365110d9c78fc51b33e535189dbbbf2f0aebde81dacb1dcfb0": [
+    162,
+    163
+   ],
    "sha256:9295fe43754614b687901cf7abec850a05aa9cb1c9dba77264effa31e9e5fbea": [
     83,
     84
@@ -9970,7 +10230,8 @@
     157,
     158,
     159,
-    160
+    160,
+    161
    ],
    "sha256:b5dfc67a101e438d708a877975fdd32cfcbffd2ff85621b2ddb036238cad821e": [
     11,
@@ -10099,7 +10360,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:8219039ed25b8adf67ac29fb51df696f3fb68ea1711c64746e08f3a7c752664a": [
     134,
@@ -10120,7 +10384,12 @@
     157,
     158,
     159,
-    160
+    160,
+    161
+   ],
+   "sha256:63162888a3520703fa946f249b48353af74a0bc82d919068a9da0b2f93e00654": [
+    162,
+    163
    ]
   },
   ".claude/skills/brain-onboard/SKILL.md": {
@@ -10230,7 +10499,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:dfb69cdb2faf511038437d76cabb107dc205937a462b761d9a1e918684d1586a": [
     62,
@@ -10434,7 +10706,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-onboard/scripts/test_render.py": {
@@ -10587,7 +10862,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-output/SKILL.md": {
@@ -10740,7 +11018,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-qa/SKILL.md": {
@@ -10772,7 +11053,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:6b90cc4d44b06dff234af682dd0d1c0e35a745745323aba0346d087fa78045d1": [
     144,
@@ -10924,7 +11208,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-refactor/SKILL.md": {
@@ -11079,7 +11366,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-refactor/scripts/refactor.py": {
@@ -11232,7 +11522,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-refactor/scripts/test_refactor.py": {
@@ -11385,7 +11678,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-reindex/SKILL.md": {
@@ -11538,7 +11834,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-reindex/scripts/build_indexes.py": {
@@ -11567,7 +11866,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:30330f22e64f70ad33660ea94ee925fcba39349efc290de34873df1eb14d75c0": [
     11,
@@ -11714,7 +12016,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:b2f24392a69fc27e3b029054c24b736ac3d89a299ef7ec4f2f20236f8eb56f23": [
     134,
@@ -11761,7 +12066,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-reindex/scripts/test_oplog.py": {
@@ -11787,7 +12095,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:c3722019fd4c0e9b16bd956db9f25398e2abdf17bf9f5383eb0853528c30180a": [
     139,
@@ -11949,7 +12260,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-research-add-items/SKILL.md": {
@@ -12102,7 +12416,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-research-deep/SKILL.md": {
@@ -12255,7 +12572,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-research-report/SKILL.md": {
@@ -12408,7 +12728,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-research/SKILL.md": {
@@ -12561,7 +12884,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-research/validate_json.py": {
@@ -12714,7 +13040,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-review/SKILL.md": {
@@ -12733,7 +13062,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:ace3b7bb207477248c4cfa0618f647845cffe99e05d6be4d570044be38305b89": [
     138,
@@ -12774,7 +13106,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:f15ea6de55415da409579bcfa7afa185f87344000580fd9b54833c63c8da315a": [
     138,
@@ -12793,7 +13128,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:6135029bc41f483a350f51e453c41038a2b8ca3fc54f155ba978597834355e65": [
     146,
@@ -12824,7 +13162,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:4b9745f4e539f24f78c903897679a8a4db03767c9e4f39fafc8eeef5c8194ac3": [
     134,
@@ -12861,7 +13202,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-upgrade/SKILL.md": {
@@ -12897,7 +13241,10 @@
    ],
    "sha256:27e0a163f5c01bc76e996e34f9d88ccc52126521054c70ea9f6b62bbe214e3e7": [
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:394d6ee5c2f988f7ac353579c7d3e342b012c218db621902644a0510f7f4ecdb": [
     68,
@@ -13136,7 +13483,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:a01ec193d00f209ff24694c20d7a13052a0446404afc140343d7fad3d799fab8": [
     22,
@@ -13328,7 +13678,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-upgrade/scripts/planner.py": {
@@ -13407,7 +13760,10 @@
    ],
    "sha256:8bf79943635cd23954b248ccf9c9c6a4b0635c63e4f75c3250e3f38eae1cd869": [
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:927bd212da3e6ec744de4b4a78bdf928afecc06c06c36b26a2616a733c881616": [
     22
@@ -13614,7 +13970,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:bca1f74270f8856fedb2d4117a89cbb8f8e50823071ed8760150b9e0138912d3": [
     23,
@@ -13737,7 +14096,10 @@
    ],
    "sha256:b91b0fec007b399641c0040bdad747a4baec139fc1e3f5756d2bfb2a3447bbfc": [
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:c26f31baabb164ccb447205efb089932031d2cd14cf9a3f808b59fb83f06ca4f": [
     50,
@@ -13928,7 +14290,10 @@
    ],
    "sha256:c9ca676ac13d3980d5c0a8eb98f43285f2900f4f063282eb02c96e687c4fee6e": [
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:f15364b8329bfc29d6570549e1a758a9b75269afdd800cb72ee97a5b69db594e": [
     134,
@@ -14034,7 +14399,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-upgrade/scripts/test_kbtemplate.py": {
@@ -14065,7 +14433,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:74a57d5720d1683a300e5d4aeb07d59d436a9e467d120fd01da1a7df6126df6d": [
     24,
@@ -14183,7 +14554,10 @@
   ".claude/skills/brain-upgrade/scripts/test_planner.py": {
    "sha256:12f527755d8dca66509e1eb2a29d0771170698118b691c46daa054c1ce6e5442": [
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:1e645c556704c5096a7f98f1b09aafe5f2f1bfd3340cab66c8d4d91e686cd4a0": [
     127,
@@ -14445,7 +14819,10 @@
    ],
    "sha256:95746598420f531e0240d2ec497574b71d7a71949ae3ef9f0b791a67ba1e0bb2": [
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:a450205db639285d207e475f47326b61e29fc6f3672b4894e8983c38c9a7ac96": [
     42
@@ -14527,7 +14904,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:749c27037b8103102abb7f1c616b215dc7c5b0d6dbb21f1804d7eff458607052": [
     68,
@@ -14614,7 +14994,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:ce3f95124828a3d28c24ee15603058102d851f83501a3e7e3633b042225300d2": [
     22,
@@ -14865,7 +15248,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-upgrade/scripts/test_temp_folders.py": {
@@ -14896,7 +15282,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-upgrade/scripts/test_undo.py": {
@@ -14929,13 +15318,19 @@
    ],
    "sha256:e63441fc8abbca78116bd1303852b45c701367ee9ae90a1f5b2a63a838a547dc": [
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-upgrade/scripts/upgrade.py": {
    "sha256:0a12d2655b1821f9b5ad4cb651912af67b46dc7024f879e484ce58e1bf1d0898": [
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:0ebff4be709f6c30eeb8002d78587cf0407ff66ee24ded7ecab6bb4f7e86db98": [
     50,
@@ -15186,7 +15581,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-watch/fields.yaml": {
@@ -15256,7 +15654,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/brain-watch/scripts/test_watch.py": {
@@ -15333,7 +15734,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:bab199ac1bae04f12a381b21c2d66b961528fe7ee3072d7d992fe145ba7ca004": [
     99
@@ -15420,7 +15824,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:e339bae247e7456d5cb4789687c5ebc2e58b5aa61c45ab11a462aa5205081abd": [
     103
@@ -15692,7 +16099,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/excalidraw-diagram/README.md": {
@@ -15857,7 +16267,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/excalidraw-diagram/SKILL.md": {
@@ -16022,7 +16435,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/excalidraw-diagram/references/color-palette.md": {
@@ -16187,7 +16603,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/excalidraw-diagram/references/element-templates.md": {
@@ -16352,7 +16771,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/excalidraw-diagram/references/json-schema.md": {
@@ -16517,7 +16939,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/excalidraw-diagram/references/pyproject.toml": {
@@ -16682,7 +17107,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/excalidraw-diagram/references/render_excalidraw.py": {
@@ -16847,7 +17275,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/excalidraw-diagram/references/render_template.html": {
@@ -17012,7 +17443,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".claude/skills/export/SKILL.md": {
@@ -17574,7 +18008,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".editorconfig": {
@@ -17739,7 +18176,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".gitattributes": {
@@ -17910,7 +18350,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".githooks/pre-commit": {
@@ -18077,7 +18520,12 @@
     157,
     158,
     159,
-    160
+    160,
+    161
+   ],
+   "sha256:c24eb2864219a87f47f0d6c5321944272b3aef23cb38cb6e10833e1109c490e5": [
+    162,
+    163
    ]
   },
   ".github/workflows/kb-maintain.yml": {
@@ -18201,7 +18649,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:b79f2b1924763bf57171f53b0d0fb1acc95c65a6d57e2d70cb5f7a67c72c79e2": [
     78
@@ -18281,7 +18732,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:93a10d5d596e4c28c598d30a59b11eda31b35bdb73606963e2563b44fbe1738b": [
     62,
@@ -18527,7 +18981,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:f741d22584268486fe0ed1515c9df6384f9f358cb8912b80cb73aa82927f9719": [
     95,
@@ -18627,8 +19084,13 @@
     107,
     108
    ],
+   "sha256:7c0354ab8648c4c769ef11679264e2658605fcf6b56d92a39bf9eddcf288c2b0": [
+    163
+   ],
    "sha256:9422aefca0de5aaa80d2e2df740dfd2ced6d14cc931ad96940fbe222be9d4d8c": [
-    160
+    160,
+    161,
+    162
    ],
    "sha256:a212037ac5fff538e0a1bbb121d0127911ab3e22d901bcef95b8267bd0163495": [
     153,
@@ -18871,7 +19333,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   ".prettierrc": {
@@ -19036,7 +19501,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "CHANGELOG.md": {
@@ -19190,6 +19658,9 @@
    "sha256:68d2a552ff7982caeb85b55a52dead00d2de86e58c91d46924ee66f28ef7317e": [
     139
    ],
+   "sha256:6c710862583a3f1bedbcb7c8298489ee750b95200aba5bdd6026b69f80586e59": [
+    162
+   ],
    "sha256:763fad8c5a7c49ee89de79d7cc34e2342acd50fa6b6f09774376ee9c45f226dd": [
     111,
     112,
@@ -19203,6 +19674,9 @@
     31,
     32,
     33
+   ],
+   "sha256:84a705ce0e38629ae2b18a0e7d2c1395798c433f8a9f7a15e48ffa642172a6c8": [
+    163
    ],
    "sha256:8539a73fcfa968ecf6226b909bba1b907a9c8539e75862ec1088b62c4e00d5c8": [
     156,
@@ -19267,7 +19741,8 @@
     108
    ],
    "sha256:bd2fb1f7d5459d971a222bf2ec1da724ccc4877d99347d5de18af90e209358d2": [
-    160
+    160,
+    161
    ],
    "sha256:bf883e67f8d65b96ad5b18e8a4965a3786a2277b7143a2c55fa82538d000ba14": [
     91
@@ -19430,7 +19905,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:52e61db45e3c1e74e4c120b9528f62005afd613f53588ae9c22b633eae7c805f": [
     40,
@@ -19641,7 +20119,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:7d45f3fd97f7bd058ac1c29845f0166223bc196e89ea927adf5992974e379084": [
     114,
@@ -19860,7 +20341,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "LIMITS.md": {
@@ -19949,7 +20433,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "dev/build_codex_files.py": {
@@ -20015,7 +20502,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "dev/build_known_hashes.py": {
@@ -20152,7 +20642,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "dev/check_manifest.py": {
@@ -20223,7 +20716,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:f9b20a54211082d792cc859157bb4ad182f4e7091f1c3a13c65edfdfaad98d98": [
     68,
@@ -20432,7 +20928,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "dev/test_build_codex_files.py": {
@@ -20498,7 +20997,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "dev/test_check_manifest.py": {
@@ -20644,7 +21146,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/add-codex-support/.openspec.yaml": {
@@ -21060,6 +21565,36 @@
   "openspec/changes/add-gap-research/tasks.md": {
    "sha256:a2a9d415ed1cad6dfd153aed82bee07db07e91f4c93a70817e81d3ba82ca51f6": [
     144
+   ]
+  },
+  "openspec/changes/add-okf-lint-checks/.openspec.yaml": {
+   "sha256:02d71e63d91683947dd85faadef351f63a5acdcebe1fe783922ce6466b748ec8": [
+    162,
+    163
+   ]
+  },
+  "openspec/changes/add-okf-lint-checks/README.md": {
+   "sha256:96f3246653ba16cc13d4f2879e1c2f9286e99fd16008df34b87c17df120d0e16": [
+    162,
+    163
+   ]
+  },
+  "openspec/changes/add-okf-lint-checks/proposal.md": {
+   "sha256:126a836a9bb3725474be2aa8fd4ce35ec3c60b9cca13d1d7c0e676a3ddf8e3fd": [
+    162,
+    163
+   ]
+  },
+  "openspec/changes/add-okf-lint-checks/specs/lint-report/spec.md": {
+   "sha256:0416e05df45e4803e20c530e1de0cbf3f74326baaf495c871f68c57ada56adae": [
+    162,
+    163
+   ]
+  },
+  "openspec/changes/add-okf-lint-checks/tasks.md": {
+   "sha256:89ad8ee46f96fe70f94beacf2b6b555bce628906633583fd0fe73bcecd42cdab": [
+    162,
+    163
    ]
   },
   "openspec/changes/add-one-cycle-render-inputs/.openspec.yaml": {
@@ -22978,7 +23513,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/.openspec.yaml": {
@@ -23082,7 +23620,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/README.md": {
@@ -23186,7 +23727,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/design.md": {
@@ -23290,7 +23834,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/proposal.md": {
@@ -23394,7 +23941,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/review.md": {
@@ -23498,7 +24048,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/specs/instance-stamp/spec.md": {
@@ -23602,7 +24155,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/specs/template-adoption/spec.md": {
@@ -23706,7 +24262,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/specs/template-manifest/spec.md": {
@@ -23810,7 +24369,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/specs/template-releases/spec.md": {
@@ -23914,7 +24476,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/specs/template-upgrade/spec.md": {
@@ -24018,7 +24583,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-10-13-add-template-updates/tasks.md": {
@@ -24122,7 +24690,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-05-fix-upgrade-path/.openspec.yaml": {
@@ -24205,7 +24776,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-05-fix-upgrade-path/README.md": {
@@ -24288,7 +24862,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-05-fix-upgrade-path/design.md": {
@@ -24371,7 +24948,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-05-fix-upgrade-path/proposal.md": {
@@ -24454,7 +25034,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-05-fix-upgrade-path/review.md": {
@@ -24537,7 +25120,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-05-fix-upgrade-path/specs/template-adoption/spec.md": {
@@ -24620,7 +25206,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-05-fix-upgrade-path/specs/template-manifest/spec.md": {
@@ -24703,7 +25292,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-05-fix-upgrade-path/specs/template-upgrade/spec.md": {
@@ -24786,7 +25378,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-05-fix-upgrade-path/tasks.md": {
@@ -24869,7 +25464,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-16-add-codex-support/.openspec.yaml": {
@@ -24910,7 +25508,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-16-add-codex-support/README.md": {
@@ -24951,7 +25552,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-16-add-codex-support/design.md": {
@@ -24992,7 +25596,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-16-add-codex-support/proposal.md": {
@@ -25033,7 +25640,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-16-add-codex-support/review.md": {
@@ -25073,7 +25683,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:7e2693e4884567186defdc9380bc34b4c38dd436951369ee1ea6ba89035bd495": [
     124
@@ -25117,7 +25730,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-16-add-codex-support/specs/template-manifest/spec.md": {
@@ -25158,7 +25774,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-16-add-codex-support/tasks.md": {
@@ -25199,7 +25818,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-21-fix-upgrade-replay-findings/README.md": {
@@ -25222,7 +25844,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:fab0e3ad294d47c3a10930df30f2f80fd8a802de68104341b7f6f6b04fd881a1": [
     130,
@@ -25271,7 +25896,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-21-fix-upgrade-replay-findings/proposal.md": {
@@ -25306,7 +25934,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-21-fix-upgrade-replay-findings/review.md": {
@@ -25341,7 +25972,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-21-fix-upgrade-replay-findings/specs/template-upgrade/spec.md": {
@@ -25376,7 +26010,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-21-fix-upgrade-replay-findings/tasks.md": {
@@ -25411,7 +26048,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-24-slim-qa-navigation/.openspec.yaml": {
@@ -25435,7 +26075,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-24-slim-qa-navigation/README.md": {
@@ -25459,7 +26102,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-24-slim-qa-navigation/design.md": {
@@ -25483,7 +26129,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-24-slim-qa-navigation/proposal.md": {
@@ -25507,7 +26156,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-24-slim-qa-navigation/specs/qa-navigation/spec.md": {
@@ -25531,7 +26183,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-24-slim-qa-navigation/tasks.md": {
@@ -25555,7 +26210,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/.openspec.yaml": {
@@ -25578,7 +26236,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/README.md": {
@@ -25601,7 +26262,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/design.md": {
@@ -25624,7 +26288,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/proposal.md": {
@@ -25647,7 +26314,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/review.md": {
@@ -25670,7 +26340,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/specs/answer-capture/spec.md": {
@@ -25693,7 +26366,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/specs/contradiction-markers/spec.md": {
@@ -25716,7 +26392,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/specs/ingest-coverage/spec.md": {
@@ -25739,7 +26418,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/specs/ingest-plan/spec.md": {
@@ -25762,7 +26444,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/specs/lint-report/spec.md": {
@@ -25785,7 +26470,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/specs/method-limits/spec.md": {
@@ -25808,7 +26496,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/specs/source-traceability/spec.md": {
@@ -25831,7 +26522,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-quality-guards/tasks.md": {
@@ -25854,7 +26548,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/.openspec.yaml": {
@@ -25877,7 +26574,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/README.md": {
@@ -25900,7 +26600,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/design.md": {
@@ -25923,7 +26626,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/proposal.md": {
@@ -25946,7 +26652,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/review.md": {
@@ -25969,7 +26678,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/specs/ingest-backlog/spec.md": {
@@ -25992,7 +26704,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/specs/ingest-plan/spec.md": {
@@ -26015,7 +26730,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/specs/learning-sessions/spec.md": {
@@ -26038,7 +26756,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/specs/onboarding-note-types/spec.md": {
@@ -26061,7 +26782,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/specs/operation-log/spec.md": {
@@ -26084,7 +26808,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/specs/periodic-review/spec.md": {
@@ -26107,7 +26834,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/specs/skill-descriptions/spec.md": {
@@ -26130,7 +26860,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/specs/template-upgrade/spec.md": {
@@ -26153,7 +26886,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/specs/vault-metrics/spec.md": {
@@ -26176,7 +26912,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-11-27-add-review-loop/tasks.md": {
@@ -26199,7 +26938,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/.openspec.yaml": {
@@ -26219,7 +26961,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/README.md": {
@@ -26241,7 +26986,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/design.md": {
@@ -26261,7 +27009,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/proposal.md": {
@@ -26281,7 +27032,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/review.md": {
@@ -26301,7 +27055,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/specs/answer-capture/spec.md": {
@@ -26321,7 +27078,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/specs/gap-research/spec.md": {
@@ -26341,7 +27101,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/specs/ingest-backlog/spec.md": {
@@ -26361,7 +27124,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/specs/ingest-plan/spec.md": {
@@ -26381,7 +27147,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/specs/method-limits/spec.md": {
@@ -26401,7 +27170,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/specs/operation-log/spec.md": {
@@ -26421,7 +27193,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/specs/qa-navigation/spec.md": {
@@ -26441,7 +27216,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-gap-research/tasks.md": {
@@ -26461,7 +27239,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-question-log/.openspec.yaml": {
@@ -26479,7 +27260,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-question-log/README.md": {
@@ -26490,7 +27274,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:182fddc2163fb7b755f76d89c3044cc5b78d6a790bcfe4ddc4e6401010ccd896": [
     147,
@@ -26517,7 +27304,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-question-log/proposal.md": {
@@ -26535,7 +27325,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-question-log/review.md": {
@@ -26553,7 +27346,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-question-log/specs/answer-capture/spec.md": {
@@ -26571,7 +27367,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-question-log/specs/periodic-review/spec.md": {
@@ -26589,7 +27388,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-question-log/specs/question-log/spec.md": {
@@ -26607,7 +27409,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-question-log/specs/session-digest/spec.md": {
@@ -26625,7 +27430,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-question-log/tasks.md": {
@@ -26643,7 +27451,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/.openspec.yaml": {
@@ -26659,7 +27470,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/README.md": {
@@ -26677,7 +27491,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/design.md": {
@@ -26693,7 +27510,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/proposal.md": {
@@ -26709,7 +27529,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/review.md": {
@@ -26725,7 +27548,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/specs/compile-plan/spec.md": {
@@ -26741,7 +27567,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/specs/ingest-plan/spec.md": {
@@ -26757,7 +27586,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/specs/instance-stamp/spec.md": {
@@ -26773,7 +27605,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/specs/lint-report/spec.md": {
@@ -26789,7 +27624,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/specs/note-types/spec.md": {
@@ -26805,7 +27643,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/specs/onboarding-note-types/spec.md": {
@@ -26821,7 +27662,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/specs/operation-log/spec.md": {
@@ -26837,7 +27681,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/specs/template-manifest/spec.md": {
@@ -26853,7 +27700,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/specs/template-upgrade/spec.md": {
@@ -26869,7 +27719,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-07-add-type-homes/tasks.md": {
@@ -26885,7 +27738,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/README.md": {
@@ -26896,7 +27752,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:eabc133fa5a00b8d6b373fb6201cf17a777b45f10c8005da8d0922e7dd6b5a7b": [
     152,
@@ -26913,7 +27772,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/proposal.md": {
@@ -26926,7 +27788,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/review.md": {
@@ -26939,7 +27804,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/review/comprehension_report.md": {
@@ -26952,7 +27820,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/review/consolidated_review_report.md": {
@@ -26965,7 +27836,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/review/critic_report.md": {
@@ -26978,7 +27852,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/review/goldfish_review_report.md": {
@@ -26991,7 +27868,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/review/implementation_readiness_report.md": {
@@ -27004,7 +27884,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/review/intermediate_zoom_out_report.md": {
@@ -27017,7 +27900,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/review/zoom_out_report.md": {
@@ -27030,7 +27916,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/specs/template-manifest/spec.md": {
@@ -27043,7 +27932,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/specs/template-upgrade/spec.md": {
@@ -27056,7 +27948,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-08-fix-upgrade-trial-findings/tasks.md": {
@@ -27069,7 +27964,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-10-add-engine-mismatch-warning/.openspec.yaml": {
@@ -27077,7 +27975,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-10-add-engine-mismatch-warning/README.md": {
@@ -27086,6 +27987,11 @@
     158,
     159,
     160
+   ],
+   "sha256:b3d40032b61b9c1c685e57e4de22a7c881c30d5c8c9a9997e3f4f1bfe7307231": [
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-10-add-engine-mismatch-warning/proposal.md": {
@@ -27093,7 +27999,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-10-add-engine-mismatch-warning/review.md": {
@@ -27101,7 +28010,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-10-add-engine-mismatch-warning/specs/template-upgrade/spec.md": {
@@ -27109,7 +28021,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/archive/2026-12-10-add-engine-mismatch-warning/tasks.md": {
@@ -27117,7 +28032,101 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/.openspec.yaml": {
+   "sha256:8df4cb20a0ccadff5195469b115609e22bf72235eeef48ec9a5019c9e6c478c4": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/README.md": {
+   "sha256:24695319e9e6b6f9b71e919e9effad5f410fd57fe89e52dbb4c1c8eef8cfa724": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/design.md": {
+   "sha256:0fc6a0747f3b2e2304586b6b4b680ba415039ccc0eaa08ef4f7506dda44b99fe": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/proposal.md": {
+   "sha256:45141f1f5b64f4abfbf8fcfd52facab09da54d99b48007767e5922a5c8537c4d": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/review.md": {
+   "sha256:7fdd474b3a513a5312747977019b0919761eda8f70b055816f687f9c634d34f8": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/review/comprehension_report.md": {
+   "sha256:43800d2b31025674edcfb56f8436240f3dc02ba0816ea19aec8c7d7825f20261": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/review/design_report.md": {
+   "sha256:615f8af795e73d313423275b7991142703213943e0679026081efd1ac4865526": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/review/resolution.md": {
+   "sha256:369fbdd7719ec45110566bf8f269fbd48da2a8c217c7b1f72ae8310afbf2f868": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/review/structure_report.md": {
+   "sha256:f8b8a050ea09a9d3cfedbc9f581cd61b55cc29042816a9663c93833f320e7ae3": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/review/style_report.md": {
+   "sha256:305c6272de9d0b811e7cdbc648aea1cb0a958ad463bf1a72642f1b6c637f5b62": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/specs/template-adoption/spec.md": {
+   "sha256:8daf1414f8170c6a2c49c5dbd490f0d24d46a283596b8d3e91896599eba9824e": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/specs/template-upgrade/spec.md": {
+   "sha256:3f5124146b455fa5484d9c4df097b942de43b2c3f18e9af5db17a008d8877b68": [
+    161,
+    162,
+    163
+   ]
+  },
+  "openspec/changes/archive/2026-12-23-add-one-cycle-render-inputs/tasks.md": {
+   "sha256:bf5a22775fcc2fe945afd532b9c2c5db7e18d2dcd212544346d3350be1decf08": [
+    161,
+    162,
+    163
    ]
   },
   "openspec/changes/fix-upgrade-path/.openspec.yaml": {
@@ -27511,7 +28520,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/.gitkeep": {
@@ -27655,7 +28667,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/answer-capture/spec.md": {
@@ -27673,7 +28688,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:6728a79f0aeb013de837131dea11a0ee8e1a7ede112537d1baec7c06c91b676f": [
     145,
@@ -27723,7 +28741,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/compile-plan/spec.md": {
@@ -27739,7 +28760,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/contradiction-markers/spec.md": {
@@ -27762,7 +28786,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/gap-research/spec.md": {
@@ -27782,7 +28809,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/ingest-backlog/spec.md": {
@@ -27807,7 +28837,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/ingest-coverage/spec.md": {
@@ -27830,7 +28863,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/ingest-plan/spec.md": {
@@ -27846,7 +28882,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:b55284a7a91f3951ee5ad3b77f4a1430750af605bb96fce40d578dbb22d27df1": [
     142,
@@ -27963,7 +29002,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/learning-sessions/spec.md": {
@@ -27986,7 +29028,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/lint-report/spec.md": {
@@ -28011,7 +29056,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/method-limits/spec.md": {
@@ -28036,7 +29084,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/note-types/spec.md": {
@@ -28052,7 +29103,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/onboarding-note-types/spec.md": {
@@ -28068,7 +29122,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:86f0c2612fb59ce30e6870af01b6fac6211764beafc9f06bc2d83004a1fe9190": [
     142,
@@ -28104,7 +29161,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/periodic-review/spec.md": {
@@ -28129,7 +29189,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/qa-navigation/spec.md": {
@@ -28155,7 +29218,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/question-log/spec.md": {
@@ -28173,7 +29239,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/session-digest/spec.md": {
@@ -28191,7 +29260,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/skill-descriptions/spec.md": {
@@ -28214,7 +29286,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/source-traceability/spec.md": {
@@ -28237,7 +29312,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/template-adoption/spec.md": {
@@ -28344,6 +29422,11 @@
     158,
     159,
     160
+   ],
+   "sha256:6c6917004f702934fd90a9c594ab8c9fd50c3d471d4c4bfe579fc7a55de60d48": [
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/template-manifest/spec.md": {
@@ -28428,7 +29511,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:fbd7799501dde5a631226468ac5e3afb509456b7947b328027ba4b9226998f5f": [
     124,
@@ -28559,7 +29645,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "openspec/specs/template-upgrade/spec.md": {
@@ -28570,6 +29659,11 @@
     146,
     147,
     148
+   ],
+   "sha256:2f287ea1cf16aa9e3675f1990f483edd6a1f3664123b321869260e6c6497c621": [
+    161,
+    162,
+    163
    ],
    "sha256:4aa9713c3658535c27695336f059cbca6c09e609bdc0791a3910c4023134195d": [
     157,
@@ -28700,7 +29794,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "package.json": {
@@ -28840,7 +29937,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ],
    "sha256:c37a11ca8f08cc8e9d3b54f14bf3d92de77f3e328835b639d85e9fcbe9e8ac5a": [
     0,
@@ -29032,7 +30132,10 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "tests/run_skill_tests.py": {
@@ -29145,10 +30248,17 @@
     157,
     158,
     159,
-    160
+    160,
+    161,
+    162,
+    163
    ]
   },
   "tests/run_tests.py": {
+   "sha256:0dff1ff97ee98e966f641b408648262e99fa3861dc334bf43341e3983cda27a4": [
+    162,
+    163
+   ],
    "sha256:4f4eb6567f2a94041eadc181c9437ab5b31f8e0d43cf96aea875c1ffc3d108b0": [
     134,
     135,
@@ -29297,7 +30407,8 @@
    ],
    "sha256:df46554a149368b2880f18d4313aed967d52f0331761fe8dbe2b80f90ca226db": [
     159,
-    160
+    160,
+    161
    ],
    "sha256:eebb3ced7fa83a6698bed7ce6eabf16fb79190598ffbba3af4b62126ae6afe70": [
     21,
@@ -29351,7 +30462,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29369,7 +30481,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29387,7 +30500,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29405,7 +30519,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29423,7 +30538,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29441,7 +30557,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29459,7 +30576,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29477,7 +30595,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29495,7 +30614,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29513,7 +30633,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29531,7 +30652,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.1.0"
   },
@@ -29548,7 +30670,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29565,7 +30688,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29582,7 +30706,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29599,7 +30724,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29616,7 +30742,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29633,7 +30760,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29650,7 +30778,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29667,7 +30796,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29684,7 +30814,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29701,7 +30832,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29718,7 +30850,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29735,7 +30868,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29752,7 +30886,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29769,7 +30904,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29786,7 +30922,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29803,7 +30940,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29820,7 +30958,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29837,7 +30976,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29854,7 +30994,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29871,7 +31012,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29888,7 +31030,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29905,7 +31048,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29922,7 +31066,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29939,7 +31084,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29956,7 +31102,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29973,7 +31120,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -29990,7 +31138,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30007,7 +31156,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30024,7 +31174,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30041,7 +31192,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30058,7 +31210,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30075,7 +31228,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30092,7 +31246,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30109,7 +31264,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30126,7 +31282,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30143,7 +31300,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30160,7 +31318,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30177,7 +31336,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30194,7 +31354,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30211,7 +31372,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30228,7 +31390,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30245,7 +31408,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30262,7 +31426,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30279,7 +31444,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30296,7 +31462,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30313,7 +31480,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30330,7 +31498,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30347,7 +31516,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30364,7 +31534,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30381,7 +31552,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.2.0"
   },
@@ -30397,7 +31569,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30413,7 +31586,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30429,7 +31603,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30445,7 +31620,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30461,7 +31637,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.2.1"
   },
@@ -30476,7 +31653,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30491,7 +31669,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30506,7 +31685,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30521,7 +31701,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30536,7 +31717,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30550,7 +31732,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30564,7 +31747,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30578,7 +31762,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30592,7 +31777,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30606,7 +31792,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30620,7 +31807,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30634,7 +31822,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30649,7 +31838,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30664,7 +31854,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30679,7 +31870,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30694,7 +31886,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30709,7 +31902,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30724,7 +31918,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30739,7 +31934,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30754,7 +31950,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30769,7 +31966,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30784,7 +31982,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30799,7 +31998,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30814,7 +32014,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30829,7 +32030,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30844,7 +32046,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30859,7 +32062,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30874,7 +32078,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30889,7 +32094,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.3.0"
   },
@@ -30903,7 +32109,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30917,7 +32124,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30931,7 +32139,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30945,7 +32154,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30959,7 +32169,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30973,7 +32184,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -30987,7 +32199,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31001,7 +32214,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31015,7 +32229,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31029,7 +32244,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31043,7 +32259,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31057,7 +32274,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31071,7 +32289,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31085,7 +32304,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31099,7 +32319,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31113,7 +32334,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31127,7 +32349,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31141,7 +32364,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31155,7 +32379,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31169,7 +32394,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31183,7 +32409,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31197,7 +32424,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31211,7 +32439,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31225,7 +32454,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31239,7 +32469,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31253,7 +32484,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31267,7 +32499,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31281,7 +32514,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31295,7 +32529,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.4.0"
   },
@@ -31308,7 +32543,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31321,7 +32557,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31334,7 +32571,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31347,7 +32585,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31360,7 +32599,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31373,7 +32613,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31386,7 +32627,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31399,7 +32641,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31412,7 +32655,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.4.1"
   },
@@ -31424,7 +32668,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31436,7 +32681,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31448,7 +32694,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.5.0"
   },
@@ -31459,7 +32706,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31470,7 +32718,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31481,7 +32730,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31492,7 +32742,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31503,7 +32754,8 @@
     "0.5.1",
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.5.1"
   },
@@ -31513,7 +32765,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31523,7 +32776,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31533,7 +32787,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31543,7 +32798,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31553,7 +32809,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31563,7 +32820,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31573,7 +32831,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31583,7 +32842,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31593,7 +32853,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31603,7 +32864,8 @@
    "in": [
     "0.6.0",
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.6.0"
   },
@@ -31612,7 +32874,8 @@
    "date": "2026-12-08",
    "in": [
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31621,7 +32884,8 @@
    "date": "2026-12-08",
    "in": [
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31630,7 +32894,8 @@
    "date": "2026-12-08",
    "in": [
     "0.6.1",
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": "0.6.1"
   },
@@ -31638,7 +32903,8 @@
    "commit": "8bd3ddf75b4b1d16a65c93cccb2ccd5da3584a76",
    "date": "2026-12-08",
    "in": [
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31646,7 +32912,8 @@
    "commit": "d48945de79b422dc4ce9c16e7336549504fd796b",
    "date": "2026-12-10",
    "in": [
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31654,7 +32921,8 @@
    "commit": "969bfe38b006f57364bb68b9d097361c216926bf",
    "date": "2026-12-10",
    "in": [
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31662,7 +32930,8 @@
    "commit": "becd533b420176f3432d4f273a691aa2bc15261c",
    "date": "2026-12-10",
    "in": [
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31670,7 +32939,8 @@
    "commit": "b47fda713f1035b1248d0b76a4174a6fef8174ef",
    "date": "2026-12-22",
    "in": [
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
    ],
    "release": null
   },
@@ -31678,17 +32948,43 @@
    "commit": "6d27e3f6f6904b540f1dcb19df559498e62147f2",
    "date": "2026-12-23",
    "in": [
-    "0.7.0"
+    "0.7.0",
+    "0.8.0"
+   ],
+   "release": null
+  },
+  {
+   "commit": "898fb5c2ff1a37e04eb67552db71d780eaf51c1f",
+   "date": "2026-12-23",
+   "in": [
+    "0.7.0",
+    "0.8.0"
+   ],
+   "release": "0.7.0"
+  },
+  {
+   "commit": "334b8503e2d374a0382e1fabaa3a4411d024be66",
+   "date": "2026-12-23",
+   "in": [
+    "0.8.0"
+   ],
+   "release": null
+  },
+  {
+   "commit": "2090f85938c2dedcaf8c426fe6195caf2bbbdfc8",
+   "date": "2026-12-24",
+   "in": [
+    "0.8.0"
    ],
    "release": null
   },
   {
    "commit": null,
-   "date": "2026-12-23",
+   "date": "2026-12-24",
    "in": [
-    "0.7.0"
+    "0.8.0"
    ],
-   "release": "0.7.0"
+   "release": "0.8.0"
   }
  ]
 }
