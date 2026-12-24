@@ -5,7 +5,12 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
-## [Unreleased]
+## [0.8.0] - 2026-12-24
+
+`/b:lint` now names what keeps other tools that follow the Open Knowledge Format (OKF 0.3)
+from reading a note, and it reads a note's header the way YAML does. **BREAKING** only for a
+base with the optional pre-commit hook turned on: run `/b:lint` before the upgrade and give
+a `type` to each note it lists as having none. Without the hook there is nothing to do.
 
 ### Added
 - **`/b:lint` names three defects that keep other tools from reading a note.** They come
