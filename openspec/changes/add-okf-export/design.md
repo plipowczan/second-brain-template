@@ -74,7 +74,9 @@ The same function reads the notes and, later, the finished copy. A header:
   a blank line or a space before or after it makes the header unreadable for OKF;
 - ends at the next line that starts with `---` followed by nothing but white space, and
   that line is exactly `---` too, so `--- ` makes the header unreadable. An indented `---`
-  is a line of a YAML value, such as a block scalar, and does not end the header;
+  does not end the header. Inside a block scalar (`|`, `>`) or a quoted value it is a line of
+  that value; anywhere else it makes the header unreadable, because it is more likely an end
+  typed with a space in front, and a mark like `publish: false` above it would be lost;
 - is a YAML mapping, and no key is written twice, at any depth.
 
 The end of a line is LF or CRLF and does not count as part of it. Files are read and

@@ -250,6 +250,18 @@ class Headers(Base):
                          "---\ntype: x\ndescription: |\n  Before\n  ---\n  After\n---\n"
                          "See [Mint](Mint.md)\n")
 
+    def test_an_indented_dash_line_elsewhere_makes_the_header_unreadable(self):
+        self.put("HERBS/Quoted.md", '---\ntype: x\ntitle: "Before\n  ---\n  after"\n---\nB\n')
+        for name, text in {
+                "mark": "---\npublish: false\n ---\n# Heading\n\n---\nBody\n",
+                "list": "---\ntype: x\ntags:\n  - a\n  ---\n---\nBody\n",
+        }.items():
+            self.put(f"HERBS/{name}.md", text)
+        folder, report = self.export()
+        self.assertEqual(sorted((x["path"], x["reason"]) for x in report["left_out"]),
+                         [("HERBS/list.md", "header"), ("HERBS/mark.md", "header")])
+        self.assertTrue((folder / "HERBS/Quoted.md").is_file())
+
     def test_windows_line_endings_stay(self):
         text = note("Line [[Sage]]\nNext\n", summary='"S"', source='"_raw/processed/a.md"')
         self.put("HERBS/Mint.md", text.replace("\n", "\r\n"))

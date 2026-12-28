@@ -182,7 +182,25 @@ def read_header(text):
     twice = repeated_key(node, set())
     if twice:
         raise HeaderError(f"line {twice.start_mark.line + 2}: the key {twice.value!r} is there twice")
+    for at, dashes in enumerate(lines[1:number - 1]):
+        if dashes.strip() == "---" and not in_written_value(node, at, set()):
+            raise HeaderError(f"line {at + 2}: an indented --- outside a | or > or quoted value")
     return Header(start, end, end + len(line) + 1, data, node)
+
+
+def in_written_value(node, line, seen):
+    """Whether a line of the header lies inside a block scalar (| or >) or a quoted one. An
+    indented `---` anywhere else is more likely a mistyped end than part of a value."""
+    if node is None or id(node) in seen:
+        return False
+    seen.add(id(node))
+    if isinstance(node, yaml.ScalarNode):
+        end = node.end_mark
+        return (node.style in ("|", ">", '"', "'") and node.start_mark.line < line
+                and (line < end.line or line == end.line and end.column > 0))
+    children = node.value if isinstance(node, yaml.SequenceNode) else \
+        [x for pair in node.value for x in pair]
+    return any(in_written_value(child, line, seen) for child in children)
 
 
 def repeated_key(node, seen):
