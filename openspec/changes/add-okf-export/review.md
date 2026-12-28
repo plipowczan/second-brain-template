@@ -15,3 +15,9 @@ Checks: `python tests/run_tests.py` — ALL PASS; `python tests/run_skill_tests.
 2 skipped (Linux and macOS only); `python dev/build_codex_files.py --check`,
 `python dev/check_manifest.py` and `openspec validate add-okf-export --strict` pass (Windows,
 local)
+
+Follow-up to R1-3, outside the Codex review: an automated security check of 652d048 found
+that the fix let `publish: false` followed by an indented `---` through as the value
+`false ---`, so a held-back note would be copied. An indented `---` is now accepted only inside
+a block scalar or a quoted value; anywhere else the header is unreadable and the note stays
+home. A new test covers both cases. Fixed in 4b9f567.
