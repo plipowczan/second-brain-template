@@ -72,7 +72,9 @@ The same function reads the notes and, later, the finished copy. A header:
 
 - starts on the first line of the file, and that line is exactly `---`. A byte order mark,
   a blank line or a space before or after it makes the header unreadable for OKF;
-- ends at the next `---` line, which is exactly `---` too;
+- ends at the next line that starts with `---` followed by nothing but white space, and
+  that line is exactly `---` too, so `--- ` makes the header unreadable. An indented `---`
+  is a line of a YAML value, such as a block scalar, and does not end the header;
 - is a YAML mapping, and no key is written twice, at any depth.
 
 The end of a line is LF or CRLF and does not count as part of it. Files are read and

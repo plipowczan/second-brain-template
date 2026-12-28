@@ -240,6 +240,16 @@ class Headers(Base):
         self.assertTrue(all(x["detail"] for x in report["left_out"]), report["left_out"])
         self.assertEqual(report["notes"]["exported"], 1)
 
+    def test_an_indented_dash_line_in_a_value_does_not_end_the_header(self):
+        self.put("HERBS/Rule.md", "---\ntype: x\nsummary: |\n  Before\n  ---\n  After\n---\n"
+                                  "See [[Mint]]\n")
+        self.put("HERBS/Mint.md", note())
+        folder, report = self.export()
+        self.assertEqual(report["notes"]["left_out"], {})
+        self.assertEqual((folder / "HERBS/Rule.md").read_text(encoding="utf-8"),
+                         "---\ntype: x\ndescription: |\n  Before\n  ---\n  After\n---\n"
+                         "See [Mint](Mint.md)\n")
+
     def test_windows_line_endings_stay(self):
         text = note("Line [[Sage]]\nNext\n", summary='"S"', source='"_raw/processed/a.md"')
         self.put("HERBS/Mint.md", text.replace("\n", "\r\n"))

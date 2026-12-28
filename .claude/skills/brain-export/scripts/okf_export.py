@@ -159,7 +159,9 @@ def read_header(text):
         return None
     start = end = len(lines[0]) + 1
     for number, line in enumerate(lines[1:], 2):
-        if line.strip() == "---":
+        # `--- ` ends it for other tools, so it makes the header unreadable below; an
+        # indented `---` is a line of a YAML value
+        if line.rstrip() == "---":
             break
         end += len(line) + 1
     else:
