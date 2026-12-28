@@ -43,6 +43,8 @@ Not in this version because they are not needed to see the connections:
 
 - Selecting by tag or by note.
 - Links to headings: they would need the reader's own rule for heading anchors.
+- Asking for a title, a description or a licence: the title is the name of the base, and a
+  copy that is not given to anybody needs no licence.
 - Importing or updating an OKF folder.
 
 ## Capabilities
