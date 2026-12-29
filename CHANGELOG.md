@@ -26,12 +26,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 - **`/b:lint` names two frontmatter mistakes that make `/b:export --okf` keep a note at
   home.** Until now only the export noticed them:
   - a line `---` with a space in front, inside the frontmatter and outside a `|` or `>`
-    block or a quoted value. It is most likely an end line typed with a space. YAML reads it
-    as part of the value above it, so `publish: false` turns into `false ---`, while
-    `/b:reindex` ends the frontmatter at that line and loses the keys below it;
+    block or a quoted value. It is most likely an end line typed with a space. YAML, and
+    with it `/b:reindex`, reads it as part of the value above it, so `publish: false`
+    turns into `false ---`;
   - a closing line with something after its `---`, such as `--- ` or `----`. OKF ends the
     frontmatter only at a line that is exactly `---`, so a tool that follows it reads past
-    this one into the note; after `----`, `/b:reindex` loses the whole frontmatter.
+    this one into the note, while `/b:lint` and `/b:reindex` end the frontmatter there.
 
   Both are listed under the new issue class `frontmatter_end`, with the line and what to
   change. The optional pre-commit hook does not block on it. When PyYAML is missing, the
@@ -57,6 +57,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   without `--public`, works as before. Images and other files are not copied.
 
   Existing bases: nothing to do. The option comes with `/b:upgrade`.
+
+### Fixed
+- **`/b:reindex` keeps the frontmatter keys that follow a `---` line inside a value.** The
+  index builder ended a note's frontmatter at any line that reads `---` once spaces are
+  stripped, also inside a `|` or `>` block or a quoted value. Every key after that line, such
+  as the title, tags or date, was missing from `catalog.md`, `graph.md` and `vault-map.md`.
+  The rest of the frontmatter was read as the note's text, so a `[[link]]` in it became a
+  link of `graph.md`. The builder now ends the frontmatter where `/b:lint` ends it: at the
+  next line that starts with `---`, with no space in front.
+
+  A few other notes read differently too, each now as `/b:lint` reads it. After a closing
+  line such as `----`, the indexes lost the whole frontmatter; now they have it. A ` ---`
+  with a space in front, typed as the end, used to work as one, and so did a first line with
+  a tab after its `---`. Now the indexes show such a note without frontmatter, or with
+  frontmatter that does not read as YAML. When a `---` rule further down follows that
+  ` ---`, the text between them counts as frontmatter, so its links leave `graph.md` until
+  the end is fixed. Lint lists each such note.
+
+  Existing bases: after the upgrade, run `/b:lint` and fix what it lists, then `/b:reindex`.
+  Only the entries of the notes described here change. With the `kb-maintain` workflow on,
+  its next run opens one index-refresh pull request for them.
 
 ## [0.8.0] - 2026-12-24
 

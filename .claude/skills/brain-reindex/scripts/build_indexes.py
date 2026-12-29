@@ -27,22 +27,22 @@ def rel(path: str) -> str:
 
 
 def parse_frontmatter(text: str):
-    """Return (meta_dict, body). meta is {} if no frontmatter."""
+    """Return (meta_dict, body). meta is {} if no frontmatter.
+
+    The frontmatter is the block /b:lint takes (brain-lint's lint_scan.split_fm): the file
+    starts with `---`, and the block ends at the next line that starts with `---`. An
+    indented `---` is a line of a YAML value, such as a `|` block, so it does not end the
+    block. Every note whose header is lost here is a note lint names: as missing
+    frontmatter, or as frontmatter that does not load. test_build_indexes.py runs both on
+    the same headers. The body is the text after the closing line."""
     if not text.startswith("---"):
         return {}, text
-    # split: --- \n ... \n --- \n body
-    parts = text.split("\n")
-    if parts[0].strip() != "---":
+    end = text.find("\n---", 3)
+    if end == -1:
         return {}, text
-    end = None
-    for i in range(1, len(parts)):
-        if parts[i].strip() == "---":
-            end = i
-            break
-    if end is None:
-        return {}, text
-    fm_text = "\n".join(parts[1:end])
-    body = "\n".join(parts[end + 1:])
+    fm_text = text[3:end]
+    after = text.find("\n", end + 1)
+    body = "" if after == -1 else text[after + 1:]
     try:
         meta = yaml.safe_load(fm_text) or {}
         if not isinstance(meta, dict):

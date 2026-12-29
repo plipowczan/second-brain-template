@@ -259,7 +259,7 @@ def frontmatter_ends(text, root):
       are not named here.
     - An indented `---`, a line that is `---` once white space is stripped, outside a block
       scalar (| or >) or a quoted value: most likely an end typed with a space in front.
-      YAML reads it as part of the value above it, build_indexes.py ends the header there.
+      YAML, and with it build_indexes.py, reads it as part of the value above it.
       root is the composed YAML, or None when it did not compose: invalid_yaml names that.
     - The line split_fm ends at, when it is not exactly `---` (`--- `, `----`): a reader
       that follows OKF reads on. Lint still ends there, so no other finding changes. The

@@ -1,0 +1,50 @@
+## ADDED Requirements
+
+### Requirement: The index builder ends a note's header where lint ends it
+
+`build_indexes.py` SHALL take for a note's frontmatter the block that `/b:lint` takes
+(`lint_scan.split_fm`). The file starts with `---`, and the block ends at the next line that
+starts with `---`. A line with white space before its `---` SHALL NOT end the block. The
+note's body SHALL be the text after the closing line. A line break, LF or CRLF, SHALL NOT
+change where the block ends.
+
+#### Scenario: Dashes in a block value
+- **WHEN** a note's frontmatter is `type: tool`, `summary: |`, `  a`, `  ---`, `title: N`, `tags: [x]`, `date: 2026-01-02` and `related: "[[Other]]"`, followed by a closing `---` and a body that links to `[[Real]]`
+- **THEN** `catalog.md` lists the note with the title `N`, the type `tool`, the tag `x` and the date `2026-01-02`, `vault-map.md` counts the tag `x`, and `graph.md` has an edge from the note to `Real` and none to `Other`
+
+#### Scenario: Dashes in a quoted value
+- **WHEN** a quoted value of a note's frontmatter spans lines and one of them is `  ---`
+- **THEN** the indexes have every key of that frontmatter
+
+#### Scenario: An end typed with a space in front
+- **WHEN** a note's frontmatter has `publish: false`, then ` ---`, and no later line of the file starts with `---`
+- **THEN** the indexes list the note with its file name as the title and the type `untyped`, as lint reads it: without frontmatter
+
+#### Scenario: A first or closing line with more after its dashes
+- **WHEN** the first line of a note is `--- `, or the closing line of its frontmatter is `--- `, `----` or `---x`
+- **THEN** the indexes have every key of that frontmatter
+
+#### Scenario: Line breaks of Windows
+- **WHEN** every line of a note ends with CRLF, and its frontmatter has a `|` block with an indented `---` line
+- **THEN** the indexes have every key of that frontmatter
+
+### Requirement: The index builder and lint read the same keys
+
+A test SHALL run `build_indexes.py` and `lint_scan.split_fm`, followed by PyYAML, on the same
+table of headers, and SHALL fail when the title, type or tags of a note in `catalog.md` differ
+from lint's reading. Where lint finds no frontmatter, or the frontmatter does not load, the
+entry SHALL have the file name as its title, the type `untyped` and no tags.
+
+#### Scenario: The table of headers
+- **WHEN** the test runs on valid headers and on headers with indented, mistyped and missing ends
+- **THEN** for every note the title, type and tags in `catalog.md` are those of lint's reading
+
+### Requirement: Entries of notes without such lines stay as they are
+
+For a note whose first line is exactly `---`, whose closing line is `---` with nothing after
+it but white space, and whose frontmatter has no line with white space before a `---`, the
+indexes SHALL be the same as before this change.
+
+#### Scenario: The template's starter content
+- **WHEN** `build_indexes.py` runs from the root of the template repository
+- **THEN** the files in `content/_indexes` differ from the committed ones only in their `updated:` lines
