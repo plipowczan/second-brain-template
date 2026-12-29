@@ -59,4 +59,6 @@ The branch stood on `change/lint-okf-checks`. After `add-okf-lint-checks` was re
 
 ## 6. Pull request
 
-- [ ] 6.1 Push and pull request to `main` after the maintainer says so; the maintainer merges.
+- [x] 6.1 Push and pull request to `main` after the maintainer says so; the maintainer merges.
+      Done 2026-12-29: PR #58, squash-merged on the maintainer's word after three Codex review
+      rounds (`review.md`).
