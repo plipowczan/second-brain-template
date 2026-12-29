@@ -53,8 +53,10 @@ A note that stays home for the reason `header` has a mistake in its frontmatter:
 note and the `detail`, because the owner can fix it. One such mistake is an indented `---`
 outside a `|` or `>` block or a quoted value: it is more likely an end line typed with a space
 in front, and a mark such as `publish: false` above it would be lost. `/b:lint` lists most of
-these notes too, but not this one, nor a closing line with anything after its `---`: for
-those two the `detail` is the only pointer.
+these notes too: this one, and a closing line with anything after its `---`, under
+`frontmatter_end`. It does not list a first line with spaces after its `---`, nor a value
+that holds itself through an alias (`a: &x [*x]`): for those two the `detail` is the only
+pointer.
 
 Another choice of folders needs a new preview. Another place is passed as `--out <folder>`; it
 must be new and outside the base.

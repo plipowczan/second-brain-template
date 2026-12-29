@@ -8,11 +8,13 @@ declaration, a note outside its type's folders is listed (outside_type_folder), 
 unknown type names the closest declared one. A schema.yml that is not valid YAML is an
 error (exit 2), so the pre-commit hook blocks.
 
-Three classes follow the Open Knowledge Format (OKF 0.3), so that other tools can read
+Four classes follow the Open Knowledge Format (OKF 0.3), so that other tools can read
 the notes: frontmatter PyYAML cannot load (invalid_yaml), a key written twice
-(duplicate_key), and an index.md or log.md without the layout OKF reserves the name for
-(reserved_name). An index.md or log.md that has the layout is not checked as a note.
-Without PyYAML the first two cannot be checked, and `not_checked` names them.
+(duplicate_key), a line where other readers end the frontmatter and lint does not, or the
+other way round (frontmatter_end), and an index.md or log.md without the layout OKF
+reserves the name for (reserved_name). An index.md or log.md that has the layout is not
+checked as a note. Without PyYAML the first three cannot be checked, and `not_checked`
+names them.
 
 The classes named in WARNINGS (also printed as the report's `warnings` list) are
 advisory: a `_raw/` source path that does not exist, contradiction callouts left for the
@@ -35,7 +37,9 @@ WARNINGS = ["missing_source_file", "contradiction", "outside_type_folder"]
 CONTRADICTION = re.compile(r'^\s*>\s*\[!contradiction\]', re.I)
 FENCE = re.compile(r'^\s*(`{3,}|~{3,})(.*)$')
 KEY = re.compile(r'''^["']?([A-Za-z0-9_-]+)["']?:\s*(.*)$''')
-YAML_CLASSES = ["invalid_yaml", "duplicate_key"]
+YAML_CLASSES = ["invalid_yaml", "duplicate_key", "frontmatter_end"]
+INDENTED_END = "an indented --- outside a | or > or quoted value"
+CLOSING_END = "the closing line is not exactly ---"
 # File names OKF reserves for a folder's list of contents and its history of changes. The
 # template's own _outputs/log.md is a table, not an OKF log, and needs no exception here:
 # the scan never enters _outputs/ (EXCLUDE_TOP), which holds no notes.
@@ -194,7 +198,9 @@ def yaml_defects(text):
         root = yaml.compose(split[0], Loader=Loader)
     except Exception as e:     # RecursionError too: one note must not end the scan
         failed(e)
+        out["frontmatter_end"] = frontmatter_ends(text, None)
         return out
+    out["frontmatter_end"] = frontmatter_ends(text, root)
     try:
         yaml.safe_load(split[0])     # refuses {{date}} as a key and an impossible date
     except Exception as e:     # a value that does not fit its !!tag raises KeyError and the like
@@ -234,6 +240,51 @@ def yaml_defects(text):
             f"lines={'|'.join(str(line) for _, line in at)}"
             for at in lines.values() if len(at) > 1)
     return out
+
+
+def frontmatter_ends(text, root):
+    """Where other readers end the frontmatter and lint does not, or the other way round,
+    as `line=N, problem=…` details. The rules are those by which brain-export's
+    okf_export.read_header reads a header (OKF 0.3 §4), so that every note the export keeps
+    at home for its end is named here; a test runs both on the same headers.
+    - An indented `---`, a line that is `---` once white space is stripped, outside a block
+      scalar (| or >) or a quoted value: most likely an end typed with a space in front.
+      YAML reads it as part of the value above it, build_indexes.py ends the header there.
+      root is the composed YAML, or None when it did not compose: invalid_yaml names that.
+    - The line split_fm ends at, when it is not exactly `---` (`--- `, `----`): a reader
+      that follows OKF reads on. Lint still ends there, so no other finding changes. The
+      line break, LF or CRLF, is not part of the line."""
+    block = split_fm(text)[0].split("\n")     # line n of the block is line n of the file
+    out = []
+    if root is not None:
+        out = [f"line={number}, problem={INDENTED_END}"
+               for number, line in enumerate(block[1:], 2)
+               if line.strip() == "---" and not in_written_value(root, number - 1)]
+    if text.split("\n")[len(block)].removesuffix("\r") != "---":
+        out.append(f"line={len(block) + 1}, problem={CLOSING_END}")
+    return out
+
+
+def in_written_value(root, line):
+    """Whether a line of the YAML (0-based) lies inside a block scalar (| or >) or a quoted
+    one: the test of okf_export.in_written_value, walked without recursion, so that a
+    deeply nested header cannot end the scan."""
+    import yaml
+    todo, seen = [root], set()
+    while todo:
+        node = todo.pop()
+        if node is None or id(node) in seen:
+            continue     # an anchor can make a header refer to itself
+        seen.add(id(node))
+        if isinstance(node, yaml.ScalarNode):
+            end = node.end_mark
+            if (node.style in ("|", ">", '"', "'") and node.start_mark.line < line
+                    and (line < end.line or line == end.line and end.column > 0)):
+                return True
+            continue
+        todo.extend(node.value if isinstance(node, yaml.SequenceNode) else
+                    [x for pair in node.value for x in pair])
+    return False
 
 
 def get_date(fm):
