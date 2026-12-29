@@ -185,66 +185,125 @@ def read_header(text):
         raise HeaderError("not a list of `key: value` lines")
     if data is None and "".join(lines[number:]).lstrip().startswith("---"):
         raise HeaderError("an empty header, and another --- line right after it")
-    twice = repeated_key(node, set())
+    twice = repeated_key(node)
     if twice:
         raise HeaderError(f"line {twice.start_mark.line + 2}: the key {twice.value!r} is there twice")
-    loop = in_itself(node, set(), set())
+    loop = in_itself(node)
     if loop:
         raise HeaderError(f"line {loop.start_mark.line + 2}: a value that holds itself through an alias")
     for at, dashes in enumerate(lines[1:number - 1]):
-        if dashes.strip() == "---" and not in_written_value(node, at, set()):
+        if dashes.strip() == "---" and not in_written_value(node, at):
             raise HeaderError(f"line {at + 2}: an indented --- outside a | or > or quoted value")
+    deep = too_deep(node)
+    if deep:
+        raise HeaderError(f"line {deep.start_mark.line + 2}: more than {MAX_NESTING} lists and "
+                          "mappings inside one another")
     return Header(start, end, end + len(line) + 1, data, node)
 
 
-def in_written_value(node, line, seen):
+# The walks below keep the nodes still to visit in a list, not on the stack: PyYAML composes
+# a header a few hundred levels deep, deeper than a walk that calls itself per level can go.
+
+# How many lists and mappings a header may hold inside one another, aliases followed. The copy
+# writes a header in braces or with aliases out with PyYAML, which calls itself per level.
+MAX_NESTING = 100
+
+
+def children(node):
+    """The nodes in a list or mapping, keys too, in the order of the text."""
+    return node.value if isinstance(node, yaml.SequenceNode) else \
+        [x for pair in node.value for x in pair]
+
+
+def in_written_value(node, line):
     """Whether a line of the header lies inside a block scalar (| or >) or a quoted one. An
     indented `---` anywhere else is more likely a mistyped end than part of a value."""
-    if node is None or id(node) in seen:
-        return False
-    seen.add(id(node))
-    if isinstance(node, yaml.ScalarNode):
-        end = node.end_mark
-        return (node.style in ("|", ">", '"', "'") and node.start_mark.line < line
-                and (line < end.line or line == end.line and end.column > 0))
-    children = node.value if isinstance(node, yaml.SequenceNode) else \
-        [x for pair in node.value for x in pair]
-    return any(in_written_value(child, line, seen) for child in children)
+    todo, seen = [node], set()
+    while todo:
+        node = todo.pop()
+        if node is None or id(node) in seen:
+            continue
+        seen.add(id(node))
+        if isinstance(node, yaml.ScalarNode):
+            end = node.end_mark
+            if (node.style in ("|", ">", '"', "'") and node.start_mark.line < line
+                    and (line < end.line or line == end.line and end.column > 0)):
+                return True
+            continue
+        todo.extend(children(node))
+    return False
 
 
-def in_itself(node, open_, done):
+def in_itself(node):
     """The first list or mapping that holds itself, as `a: &x [*x]` does, or None. PyYAML loads
     it, but it cannot be written out again."""
-    if node is None or isinstance(node, yaml.ScalarNode) or id(node) in done:
-        return None
-    if id(node) in open_:
-        return node
-    open_.add(id(node))
-    children = node.value if isinstance(node, yaml.SequenceNode) else \
-        [x for pair in node.value for x in pair]
-    found = next((x for x in (in_itself(c, open_, done) for c in children) if x), None)
-    open_.discard(id(node))
-    done.add(id(node))
-    return found
-
-
-def repeated_key(node, seen):
-    """The first key written twice in one mapping, at any depth, or None."""
-    if node is None or isinstance(node, yaml.ScalarNode) or id(node) in seen:
-        return None
-    seen.add(id(node))
-    keys = set()
-    for child in node.value:
-        if isinstance(node, yaml.MappingNode):
-            key, child = child
-            if isinstance(key, yaml.ScalarNode):
-                if (key.tag, key.value) in keys:
-                    return key
-                keys.add((key.tag, key.value))
-        found = repeated_key(child, seen)
-        if found:
-            return found
+    todo, open_, done = [(node, False)], set(), set()     # open_: the nodes on the way down
+    while todo:
+        node, leaving = todo.pop()
+        if leaving:
+            open_.discard(id(node))
+            done.add(id(node))
+        elif node is None or isinstance(node, yaml.ScalarNode) or id(node) in done:
+            continue
+        elif id(node) in open_:
+            return node
+        else:
+            open_.add(id(node))
+            todo.append((node, True))
+            todo.extend((child, False) for child in reversed(children(node)))
     return None
+
+
+def repeated_key(node):
+    """The first key written twice in one mapping, at any depth, in the order of the text, or
+    None."""
+    todo, seen = [node], set()
+    while todo:
+        node = todo.pop()
+        if isinstance(node, tuple):         # a key, and the keys before it in its mapping
+            key, keys = node
+            if (key.tag, key.value) in keys:
+                return key
+            keys.add((key.tag, key.value))
+        elif node is None or isinstance(node, yaml.ScalarNode) or id(node) in seen:
+            continue
+        elif isinstance(node, yaml.SequenceNode):
+            seen.add(id(node))
+            todo.extend(reversed(node.value))
+        else:
+            seen.add(id(node))
+            keys = set()
+            for key, value in reversed(node.value):
+                todo.append(value)
+                if isinstance(key, yaml.ScalarNode):
+                    todo.append((key, keys))
+    return None
+
+
+def too_deep(root):
+    """The first list or mapping past MAX_NESTING of them on the deepest way down, aliases
+    followed, or None when no way is that deep. No value may hold itself (in_itself)."""
+    def inner(node):
+        return [c for c in children(node) if not isinstance(c, yaml.ScalarNode)]
+
+    depth, todo = {}, [root]        # lists and mappings from a node down, the node included
+    while todo:
+        node = todo[-1]
+        if node is None or isinstance(node, yaml.ScalarNode) or id(node) in depth:
+            todo.pop()
+            continue
+        missing = [c for c in inner(node) if id(c) not in depth]
+        if missing:                 # their depth first; then this node again
+            todo.extend(missing)
+            continue
+        depth[id(node)] = 1 + max((depth[id(c)] for c in inner(node)), default=0)
+        todo.pop()
+    if depth.get(id(root), 0) <= MAX_NESTING:
+        return None
+    node = root
+    for _ in range(MAX_NESTING):
+        node = max(inner(node), key=lambda c: depth[id(c)])
+    return node
 
 
 def held_back(data):

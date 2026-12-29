@@ -378,6 +378,73 @@ class Headers(Base):
         self.assertEqual(self.header(folder, "HERBS/Shared.md")["keywords"], ["a"])
         self.assertTrue((folder / "HERBS/Mint.md").is_file())
 
+    def test_a_header_nested_too_deep_keeps_only_its_note_home(self):
+        # PyYAML composes a header a few hundred levels deep; the walks over it, and the writer
+        # of a header in braces or with aliases, used to end the run. Where depends on the stack,
+        # so the depths are spread out, and the last one is too deep even for PyYAML.
+        limit = okf.MAX_NESTING
+
+        def nested(n, inner="x"):   # a value n lists deep
+            return "[" * n + inner + "]" * n
+
+        def braces(n):
+            return f"---\n{{type: x, a: {nested(n)}}}\n---\nB\n"
+
+        def alias(n):
+            return f"---\ntype: x\nk: &k y\nz: *k\na: {nested(n)}\n---\nB\n"
+
+        self.put("HERBS/Mint.md", note())
+        self.put("HERBS/Braces at the limit.md", braces(limit - 1))
+        self.put("HERBS/Alias at the limit.md", alias(limit - 1))
+        deep = {"HERBS/Deep through an alias.md":     # 1 + 50 + 50: counted as the copy writes it
+                f"---\ntype: x\na: &a {nested(limit // 2)}\nb: {nested(limit // 2, '*a')}\n---\nB\n"}
+        for n in (limit, 250, 360, 450, 2000):
+            deep[f"HERBS/Dash {n}.md"] = f"---\ntype: tool\na: {nested(n)}\nb: c\n ---\n---\nB\n"
+            deep[f"HERBS/Block {n}.md"] = f"---\ntype: x\na: {nested(n)}\nb: c\n---\nB\n"
+            deep[f"HERBS/Braces {n}.md"] = braces(n)
+            deep[f"HERBS/Alias {n}.md"] = alias(n)
+        for path, text in deep.items():
+            self.put(path, text)
+        folder, report = self.export()
+        self.assertEqual({x["path"]: x["reason"] for x in report["left_out"]},
+                         dict.fromkeys(deep, "header"))
+        self.assertTrue(all(x["detail"] for x in report["left_out"]), report["left_out"])
+        self.assertEqual(report["notes"]["exported"], 3)
+        self.assertEqual(self.header(folder, "HERBS/Braces at the limit.md")["a"],
+                         yaml.safe_load(nested(limit - 1)))
+        self.assertTrue((folder / "HERBS/Alias at the limit.md").is_file())
+
+    def test_the_walks_over_a_header_need_no_stack(self):
+        """Nodes nested deeper than any stack allows: each walk answers as for a shallow header."""
+        def mark(line):
+            return yaml.Mark("", 0, line, 0, None, None)
+
+        def scalar(value, line=0, end=None, style=None):
+            return yaml.ScalarNode("tag:yaml.org,2002:str", value, mark(line), mark(end or line), style)
+
+        def chain(n, inner):
+            for _ in range(n):
+                inner = yaml.SequenceNode("tag:yaml.org,2002:seq", [inner])
+            return inner
+
+        twice = yaml.MappingNode("tag:yaml.org,2002:map", [(scalar("a", 1), scalar("1", 1)),
+                                                           (scalar("a", 2), scalar("2", 2))])
+        self.assertIs(okf.repeated_key(chain(5000, twice)), twice.value[1][0])
+        self.assertIsNone(okf.repeated_key(chain(5000, scalar("a"))))
+        loop = yaml.SequenceNode("tag:yaml.org,2002:seq", [])
+        loop.value.append(chain(5000, loop))
+        self.assertIs(okf.in_itself(loop), loop)
+        self.assertIsNone(okf.in_itself(chain(5000, scalar("a"))))
+        block = chain(5000, scalar("a\n---\n", 2, 5, "|"))
+        self.assertTrue(okf.in_written_value(block, 3))
+        self.assertFalse(okf.in_written_value(block, 5))
+        root = chain(5000, scalar("x"))
+        expected = root
+        for _ in range(okf.MAX_NESTING):
+            expected = expected.value[0]
+        self.assertIs(okf.too_deep(root), expected)
+        self.assertIsNone(okf.too_deep(chain(okf.MAX_NESTING, scalar("x"))))
+
 
 class Sources(Base):
     def sources(self, lines, counts=None):
