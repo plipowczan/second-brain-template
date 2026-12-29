@@ -27,6 +27,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 
   Existing bases: nothing to do. The option comes with `/b:upgrade`.
 
+### Fixed
+- **`/b:reindex` keeps the frontmatter keys that follow a `---` line inside a value.** The
+  index builder ended a note's frontmatter at any line that reads `---` once spaces are
+  stripped, also inside a `|` or `>` block or a quoted value. Every key after that line, such
+  as the title, tags or date, was missing from `catalog.md`, `graph.md` and `vault-map.md`.
+  The rest of the frontmatter was read as the note's text, so a `[[link]]` in it became a
+  link of `graph.md`. The builder now ends the frontmatter where `/b:lint` ends it: at the
+  next line that starts with `---`, with no space in front.
+
+  Two other kinds of note read differently too. After a closing line such as `----`, the
+  indexes lost the whole frontmatter; now they have it. A ` ---` with a space in front,
+  typed as the end, used to work as one. Now the indexes show that note as `/b:lint` reads
+  it: without frontmatter, or with frontmatter that does not read as YAML. Lint lists each
+  such note.
+
+  Existing bases: after the upgrade, run `/b:lint` and fix what it lists, then `/b:reindex`.
+  Only the entries of the notes described here change. With the `kb-maintain` workflow on,
+  its next run opens one index-refresh pull request for them.
+
 ## [0.8.0] - 2026-12-24
 
 `/b:lint` now names what keeps other tools that follow the Open Knowledge Format (OKF 0.3)
