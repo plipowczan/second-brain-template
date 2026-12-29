@@ -162,6 +162,10 @@ def read_header(text):
         first = next((x for x in (y.replace("\ufeff", "").strip() for y in lines) if x), "")
         if first == "---":
             raise HeaderError("the first line of the file is not exactly ---")
+        # `----` or `--- # c` opens no header here, but lint reads the lines below it as
+        # one: a `publish: false` there would be lost
+        if lines[0].startswith("---"):
+            raise HeaderError("line 1: the opening line is not exactly ---")
         return None
     start = end = len(lines[0]) + 1
     for number, line in enumerate(lines[1:], 2):
