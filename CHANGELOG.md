@@ -87,6 +87,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   its next run opens one index-refresh pull request for them.
 
 ### Security
+- **The scripts start `git`, `gh`, `yt-dlp` and `ffmpeg` only from `PATH`.** On Windows a
+  program started by its name is looked for in the current folder first, and the skills run
+  with your base as that folder. A file of that name in the base could so run instead of the
+  installed program. The scripts now take each program from the absolute folders of `PATH` and
+  start it by its full path. `/b:ingest` runs yt-dlp in an empty temporary folder, because
+  yt-dlp starts helpers of its own.
+
+  Existing bases: nothing to do. A program that only an entry such as `.` in `PATH` led to
+  counts as not installed. `YT_DLP_CMD` works as before.
 - **`/b:upgrade` names a foreign repository also when the base has no stamp.** `fetch --repo`
   with a repository other than the base's own needs `--allow-repository`. A base without
   `.kb-template.json` names no repository, so there the check was skipped. Now it is compared

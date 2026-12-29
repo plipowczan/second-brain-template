@@ -12,6 +12,10 @@ command the owner sets, such as `YT_DLP_CMD`, SHALL be used as given.
 - **WHEN** a script runs with a base as the current folder, and the base has a file `gh.bat`, `git.exe` or `yt-dlp.bat` in its root
 - **THEN** that file is not started
 
+#### Scenario: Helpers that yt-dlp starts
+- **WHEN** the ingest runs yt-dlp and `YT_DLP_CMD` is not set
+- **THEN** yt-dlp runs in an empty temporary folder, not in the base, and the folder is deleted afterwards
+
 #### Scenario: Not installed
 - **WHEN** no absolute folder of `PATH` has the program
 - **THEN** the script behaves as it does without that program

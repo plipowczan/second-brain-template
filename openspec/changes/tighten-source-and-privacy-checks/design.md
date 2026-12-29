@@ -77,6 +77,10 @@ function that walks the absolute folders of `PATH` (and the endings in `PATHEXT`
 and passes the full path it found to `subprocess`. An empty or relative entry of `PATH` is
 skipped, on every system.
 
+yt-dlp starts helpers of its own, such as ffmpeg, by name. So the ingest runs it in an empty
+temporary folder instead of the base. A `YT_DLP_CMD` the owner sets still runs in the current
+folder, because it may be a relative path.
+
 The function is repeated in the scripts that need it (`kbtemplate.py`, `metrics.py`,
 `review_data.py`, `watch.py`, `yt_fetch.py`) instead of living in one module. A skill can be
 upgraded or kept by its owner on its own, so a script must not import from another skill. This

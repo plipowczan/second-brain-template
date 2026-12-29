@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import sys
@@ -132,10 +133,31 @@ def shown(path: Path) -> str:
         return path.as_posix()
 
 
+def find_program(name):
+    """The full path of a program in an absolute folder of PATH, or None. On Windows a program
+    started by its bare name, and shutil.which, look in the current folder first, and that is
+    a base here: a file in it must not run as `git`. Copied into each script that starts a
+    program, because a skill works without the others; brain-upgrade's test_find_program.py
+    compares the copies."""
+    folders = [f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep)]
+    endings = [""]
+    if os.name == "nt":     # by ending, so that an .exe anywhere beats a .bat
+        endings = (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(os.pathsep)
+    for ending in endings:
+        for folder in folders:
+            path = os.path.join(folder, name + ending)
+            if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    return None
+
+
 def git(root: Path, *args: str):
     """stdout as text, or None when git fails or is missing."""
+    exe = find_program("git")
+    if exe is None:
+        return None
     try:
-        r = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=root,
+        r = subprocess.run([exe, "-c", "core.quotePath=false", *args], cwd=root,
                            capture_output=True, timeout=300)
     except (OSError, subprocess.TimeoutExpired):
         return None

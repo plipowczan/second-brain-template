@@ -66,7 +66,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True  # importing review_data must not leave a __pycache__ behind
 
-from review_data import is_note  # noqa: E402  lint's definition of a note
+from review_data import find_program, is_note  # noqa: E402  is_note: lint's definition of a note
 
 DEFAULT_DAYS = 30
 TOP = 20
@@ -137,8 +137,11 @@ def folder_name(path: str) -> str:
 
 
 def git_worktrees(root: Path) -> list[str]:
+    exe = find_program("git")
+    if exe is None:
+        return []
     try:
-        r = subprocess.run(["git", "-C", str(root), "worktree", "list", "--porcelain"],
+        r = subprocess.run([exe, "-C", str(root), "worktree", "list", "--porcelain"],
                            capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return []

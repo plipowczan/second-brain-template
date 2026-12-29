@@ -25,7 +25,7 @@ Each task is one commit with its tests, which fail before the change.
 
 ## 2. Programs
 
-- [ ] 2.1 Programs come from absolute folders of `PATH` (design D3): `kbtemplate.py`,
+- [x] 2.1 Programs come from absolute folders of `PATH` (design D3): `kbtemplate.py`,
       `metrics.py`, `review_data.py`, `session_digest.py`, `watch.py`, `yt_fetch.py`. Tests: a
       program in the current folder is not found, an empty or relative entry is skipped, the
       copies of the function are the same text.

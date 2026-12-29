@@ -285,12 +285,30 @@ def resolve(fm, title, stem, body, override=None):
 
 # ---------------------------------------------------------------- GitHub and URLs
 
+def find_program(name):
+    """The full path of a program in an absolute folder of PATH, or None. On Windows a program
+    started by its bare name, and shutil.which, look in the current folder first, and that is
+    a base here: a file in it must not run as `git`. Copied into each script that starts a
+    program, because a skill works without the others; brain-upgrade's test_find_program.py
+    compares the copies."""
+    folders = [f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep)]
+    endings = [""]
+    if os.name == "nt":     # by ending, so that an .exe anywhere beats a .bat
+        endings = (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(os.pathsep)
+    for ending in endings:
+        for folder in folders:
+            path = os.path.join(folder, name + ending)
+            if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    return None
+
+
 class GitHub:
     """Read-only GitHub REST access: gh if installed, else HTTPS (token if set)."""
 
     def __init__(self):
         self.token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-        self.gh = shutil.which("gh")
+        self.gh = find_program("gh")
         self.mode = "gh" if self.gh else ("token" if self.token else "anonymous")
         self.blocked = False
 
