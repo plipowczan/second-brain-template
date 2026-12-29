@@ -1,4 +1,6 @@
+import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -10,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lint_scan  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parent / "lint_scan.py"
+OKF_EXPORT = SCRIPT.parents[2] / "brain-export" / "scripts" / "okf_export.py"
 
 
 class TestSchemaFunctions(unittest.TestCase):
@@ -782,7 +785,7 @@ class TestOkfDefects(unittest.TestCase):
         self.assertEqual(self.scan({"T/N.md": text})["not_checked"], [])
         with mock.patch.dict(sys.modules, {"yaml": None}):   # import yaml fails
             res = self.scan({"T/N.md": text, "T/log.md": note(VALID_FM)})
-        self.assertEqual(res["not_checked"], ["invalid_yaml", "duplicate_key"])
+        self.assertEqual(res["not_checked"], ["invalid_yaml", "duplicate_key", "frontmatter_end"])
         self.assertEqual((res["counts"]["invalid_yaml"], res["counts"]["duplicate_key"]), (0, 0))
         self.assertEqual(res["counts"]["reserved_name"], 1)
 
@@ -791,6 +794,178 @@ class TestOkfDefects(unittest.TestCase):
         for key in ("invalid_yaml", "duplicate_key", "reserved_name"):
             self.assertIn(key, res["issues"])
             self.assertNotIn(key, res["warnings"])
+
+
+def load_okf_export():
+    """brain-export's okf_export, loaded by file location, or None without PyYAML or the
+    file: it exits at import when PyYAML is missing."""
+    try:
+        import yaml  # noqa: F401
+    except ImportError:
+        return None
+    if not OKF_EXPORT.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("_okf_export_for_lint_tests", OKF_EXPORT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TestFrontmatterEnd(unittest.TestCase):
+    """add-frontmatter-end-check: an indented `---` outside a written value, and a closing
+    line with something after its `---`. /b:export --okf keeps such a note at home."""
+
+    BODY = TestOkfDefects.BODY
+    INDENTED = "an indented --- outside a | or > or quoted value"
+    CLOSING = "the closing line is not exactly ---"
+
+    def scan(self, text):
+        """The issues of the note content/T/N.md that holds text. It is written as bytes, so
+        that its line breaks stay as they are on every system."""
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "content" / "T" / "N.md"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(text.encode("utf-8"))
+            res = lint_scan.scan(str(Path(d) / "content"))
+        return {k: [f.split("content/", 1)[1] for f in v] for k, v in res["issues"].items()}
+
+    def ends(self, text):
+        return self.scan(text).get("frontmatter_end", [])
+
+    def finding(self, line, problem):
+        return f"T/N.md (line={line}, problem={problem})"
+
+    # --- an indented ---
+
+    def test_end_typed_with_a_space_in_front(self):
+        found = self.scan("---\ntype: tool\npublish: false\n ---\ntitle: N\n---\n" + self.BODY)
+        self.assertEqual(found.get("frontmatter_end"), [self.finding(4, self.INDENTED)])
+        self.assertEqual(found["invalid_yaml"], [])
+        self.assertEqual(found["missing_title"], [])     # lint reads the keys below it, as before
+
+    def test_other_indented_ends(self):
+        # the frontmatter lines from line 3 on, and the line of the file the finding names
+        cases = {("publish: false", "    --- "): 4,
+                 ("sep:", "  ---"): 4,
+                 ("summary: |", "  a", "x: y", " ---"): 6,
+                 ("tags:", "- a", " ---"): 5}
+        for lines, at in cases.items():
+            with self.subTest(lines):
+                text = "---\ntype: tool\n" + "\n".join(lines) + "\n---\n" + self.BODY
+                self.assertEqual(self.ends(text), [self.finding(at, self.INDENTED)])
+
+    def test_dashes_in_a_written_value(self):
+        for lines in (("summary: |", "  a", "  ---", "  b"), ("summary: >", "  a", "  ---"),
+                      ("summary: |-", "  ---"), ('summary: "a', "  ---", '  b"'),
+                      ("summary: 'a", "  ---", "  b'"), ("tags: [a,", "  ---]"),
+                      ("items:", "  - |", "    ---")):
+            with self.subTest(lines):
+                found = self.scan("---\ntype: tool\n" + "\n".join(lines) + "\n---\n" + self.BODY)
+                self.assertEqual((found.get("frontmatter_end"), found["invalid_yaml"]), ([], []))
+
+    def test_indented_end_is_not_checked_when_the_yaml_does_not_compose(self):
+        found = self.scan("---\ntitle: a: b\n ---\n---\n" + self.BODY)
+        self.assertEqual(len(found["invalid_yaml"]), 1)
+        self.assertEqual(found.get("frontmatter_end"), [])
+
+    # --- the closing line
+
+    def test_closing_line_with_something_after_its_dashes(self):
+        clean = self.scan("---\ntype: tool\ntitle: N\n---\n" + self.BODY)
+        for closing in ("--- ", "---  ", "---\t", "----", "--- x", "---x", "--- \r"):
+            with self.subTest(closing):
+                found = self.scan("---\ntype: tool\ntitle: N\n" + closing + "\n" + self.BODY)
+                self.assertEqual(found.get("frontmatter_end"), [self.finding(4, self.CLOSING)])
+                found.pop("frontmatter_end")
+                self.assertEqual(found, {k: v for k, v in clean.items() if k != "frontmatter_end"})
+
+    def test_line_breaks_of_windows(self):
+        text = "---\r\ntype: tool\r\nsummary: |\r\n  ---\r\n---\r\n" + self.BODY.replace("\n", "\r\n")
+        self.assertEqual(self.ends(text), [])
+        self.assertEqual(self.ends(text.replace("\n---\r\n", "\n--- \r\n", 1)),
+                         [self.finding(5, self.CLOSING)])
+
+    def test_closing_line_is_named_when_the_yaml_does_not_load(self):
+        found = self.scan("---\ntitle: a: b\n ---\n--- \n" + self.BODY)
+        self.assertEqual(len(found["invalid_yaml"]), 1)
+        self.assertEqual(found.get("frontmatter_end"), [self.finding(4, self.CLOSING)])
+
+    def test_both_mistakes_in_one_note(self):
+        self.assertEqual(self.ends("---\ntype: tool\npublish: false\n ---\n--- \n" + self.BODY),
+                         [self.finding(4, self.INDENTED), self.finding(5, self.CLOSING)])
+
+    def test_notes_without_frontmatter_give_nothing(self):
+        for text in ("# N\n" + self.BODY, "---\ntype: tool\n" + self.BODY, "---\n---\n" + self.BODY):
+            with self.subTest(text[:12]):
+                self.assertEqual(self.ends(text), [])
+
+    # --- the class
+
+    def test_not_checked_without_pyyaml(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "content" / "T" / "N.md"
+            path.parent.mkdir(parents=True)
+            path.write_text("---\ntype: tool\npublish: false\n ---\n--- \n" + self.BODY,
+                            encoding="utf-8")
+            with mock.patch.dict(sys.modules, {"yaml": None}):   # import yaml fails
+                res = lint_scan.scan(str(Path(d) / "content"))
+        self.assertIn("frontmatter_end", res["not_checked"])
+        self.assertEqual(res["counts"].get("frontmatter_end"), 0)
+
+    def test_the_class_is_an_issue(self):
+        with tempfile.TemporaryDirectory() as d:
+            res = lint_scan.scan(d)
+        self.assertIn("frontmatter_end", res["issues"])
+        self.assertNotIn("frontmatter_end", res["warnings"])
+
+    # --- the same verdict as /b:export --okf
+
+    AGREE = {
+        # refused by the export
+        "indented, after a mark": "---\ntype: tool\npublish: false\n ---\ntitle: N\n---\n",
+        "indented, right before the end": "---\ntype: tool\npublish: false\n ---\n---\n",
+        "indented, spaces after": "---\ntype: tool\n  --- \n---\n",
+        "indented, as a value": "---\ntype: tool\nsep:\n  ---\n---\n",
+        "indented, after a block": "---\ntype: tool\nsummary: |\n  a\nx: y\n ---\n---\n",
+        "closing with a space": "---\ntype: tool\n--- \n",
+        "closing with a tab": "---\ntype: tool\n---\t\n",
+        "closing with a space, CRLF": "---\r\ntype: tool\r\n--- \r\n",
+        "closing ----": "---\ntype: tool\n----\n",
+        "closing --- x": "---\ntype: tool\n--- x\n",
+        "closing ---x": "---\ntype: tool\n---x\n",
+        "closing ----, a rule further down": "---\ntype: tool\n----\nText.\n\n---\n",
+        # read by the export
+        "plain": "---\ntype: tool\n---\n",
+        "CRLF": "---\r\ntype: tool\r\n---\r\n",
+        "in a | block": "---\ntype: tool\nsummary: |\n  a\n  ---\n  b\n---\n",
+        "at the end of a > block": "---\ntype: tool\nsummary: >\n  a\n  ---\n---\n",
+        "in a double-quoted value": '---\ntype: tool\nsummary: "a\n  ---\n  b"\n---\n',
+        "in a single-quoted value": "---\ntype: tool\nsummary: 'a\n  ---\n  b'\n---\n",
+        "in a flow list": "---\ntype: tool\ntags: [a,\n  ---]\n---\n",
+        "in a block of a list": "---\ntype: tool\nitems:\n  - |\n    ---\n---\n",
+        "a document end": "---\ntype: tool\n...\n---\n",
+    }
+
+    @unittest.skipIf(load_okf_export() is None, "needs PyYAML and brain-export's okf_export.py")
+    def test_lint_lists_what_the_export_refuses_for_its_end(self):
+        okf = load_okf_export()
+        verdicts = set()
+        for name, header in self.AGREE.items():
+            with self.subTest(name):
+                text = header + self.BODY
+                try:
+                    okf.read_header(text)
+                    refused = None
+                except okf.HeaderError as e:
+                    refused = str(e)
+                found = self.ends(text)
+                self.assertEqual(bool(found), refused is not None, (found, refused))
+                m = re.fullmatch(r"line (\d+): (.*)", refused or "")
+                if m and m.group(2) in (self.INDENTED, self.CLOSING):
+                    verdicts.add(m.group(2))
+                    self.assertIn(self.finding(m.group(1), m.group(2)), found)
+                verdicts.add("read" if refused is None else "refused")
+        self.assertEqual(verdicts, {self.INDENTED, self.CLOSING, "read", "refused"})
 
 
 if __name__ == "__main__":
