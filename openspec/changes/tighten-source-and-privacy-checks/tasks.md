@@ -42,7 +42,7 @@ Each task is one commit with its tests, which fail before the change.
 
 - [ ] 4.1 Aliases that repeat too much are found before loading (design D5):
       `okf_export.py`, `lint_scan.py`, `build_indexes.py`, `watch.py`, `okf.md`.
-- [ ] 4.2 `frontmatter_end` names every first line that is not exactly `---`:
+- [x] 4.2 `frontmatter_end` names every first line that is not exactly `---`:
       `lint_scan.py`, brain-lint `SKILL.md`, `okf.md`.
 
 ## 5. Small defects

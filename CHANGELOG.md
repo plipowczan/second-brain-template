@@ -10,10 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ### Added
 - **`/b:lint` names two more frontmatter mistakes that make `/b:export --okf` keep a note
   at home.** Until now only the export noticed them:
-  - a first line with white space after its `---`, such as `--- `. OKF starts the
-    frontmatter only at a first line that is exactly `---`, so for a tool that follows it
-    the note has no type and no mark such as `publish: false`. It is listed under
-    `frontmatter_end`, with `line=1`;
+  - a first line with anything after its `---`, such as `--- `, `----` or `--- # draft`. OKF
+    starts the frontmatter only at a first line that is exactly `---`, so for a tool that
+    follows it the note has no type and no mark such as `publish: false`. It is listed
+    under `frontmatter_end`, with `line=1`;
   - a value that holds itself through an alias, such as `rel: &x [*x]`. YAML loads it, and
     `/b:reindex` reads the note, but the value cannot be written out again. It is listed
     under the new issue class `alias_loop`, with the line where the value starts.

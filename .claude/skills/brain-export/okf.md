@@ -53,8 +53,8 @@ A note that stays home for the reason `header` has a mistake in its frontmatter:
 note and the `detail`, because the owner can fix it. One such mistake is an indented `---`
 outside a `|` or `>` block or a quoted value: it is more likely an end line typed with a space
 in front, and a mark such as `publish: false` above it would be lost. `/b:lint` lists such a
-note too, under `frontmatter_end`, as it lists a first line with white space after its `---`
-and a closing line with anything after it. A value that holds itself through an alias
+note too, under `frontmatter_end`, as it lists a first line and a closing line with anything
+after their `---`. A value that holds itself through an alias
 (`a: &x [*x]`) is under `alias_loop`, a header YAML cannot read under `invalid_yaml`, and a
 key written twice under `duplicate_key`.
 

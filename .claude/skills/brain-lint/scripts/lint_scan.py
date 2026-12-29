@@ -252,11 +252,9 @@ def frontmatter_ends(text, root):
     which brain-export's okf_export.read_header reads a header (OKF 0.3 §4), so that every
     note the export keeps at home for one of its ends is named here; a test runs both on the
     same headers.
-    - The first line, when it is not exactly `---` but is once white space and byte-order
-      marks are taken away (`--- `): a reader that follows OKF sees no frontmatter, so the
-      note loses its type and marks. Lint reads on as before. Other first lines that start
-      with `---` (`----`, `--- # c`) the export reads as a file without a header, and they
-      are not named here.
+    - The first line, when it is not exactly `---` (`--- `, `----`, `--- # c`): a reader that
+      follows OKF sees no frontmatter, so the note loses its type and marks. Lint reads on
+      as before.
     - An indented `---`, a line that is `---` once white space is stripped, outside a block
       scalar (| or >) or a quoted value: most likely an end typed with a space in front.
       YAML, and with it build_indexes.py, reads it as part of the value above it.
@@ -266,8 +264,7 @@ def frontmatter_ends(text, root):
       line break, LF or CRLF, is not part of the line."""
     block = split_fm(text)[0].split("\n")     # line n of the block is line n of the file
     out = []
-    first = "---" + block[0]
-    if first.removesuffix("\r") != "---" and first.replace("\ufeff", "").strip() == "---":
+    if block[0].removesuffix("\r"):     # what follows the `---` the file starts with
         out.append(f"line=1, problem={OPENING_END}")
     if root is not None:
         out += [f"line={number}, problem={INDENTED_END}"
