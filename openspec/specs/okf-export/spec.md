@@ -75,8 +75,9 @@ The report SHALL list each such note with its reason.
 A note SHALL be left out and listed with the reason when its header does not start on the
 first line with a line that is exactly `---` (a byte order mark included), does not end with
 such a line, is not a YAML mapping, repeats a key, has a list or mapping that holds itself
-through an alias, or has an indented `---` line outside a block scalar (`|`, `>`) or a quoted
-value. LF and CRLF SHALL both count as the end of a line.
+through an alias, has an indented `---` line outside a block scalar (`|`, `>`) or a quoted
+value, or nests lists and mappings more than 100 deep, aliases followed.
+LF and CRLF SHALL both count as the end of a line.
 
 #### Scenario: Byte order mark
 - **WHEN** a note starts with a byte order mark and then `---`
@@ -97,6 +98,14 @@ value. LF and CRLF SHALL both count as the end of a line.
 #### Scenario: A value that holds itself
 - **WHEN** a note has `source: &s [*s]` in its header
 - **THEN** it is not in the copy, the report gives the reason `header` with a detail, and the other notes are exported
+
+#### Scenario: Deep through an alias
+- **WHEN** a note's header has a value 50 lists deep with an anchor, and another value 50 lists deep around an alias to it
+- **THEN** it is not in the copy, and the report gives the reason `header` with a detail
+
+#### Scenario: At the limit
+- **WHEN** a note's header is a mapping in braces with a value 99 lists deep
+- **THEN** it is in the copy
 
 #### Scenario: Windows line endings
 - **WHEN** a note has CRLF line endings
@@ -222,3 +231,32 @@ nothing then.
 #### Scenario: Target inside the base
 - **WHEN** the owner names a folder inside the base
 - **THEN** nothing is written, and the message says why
+
+### Requirement: A header that cannot be read keeps only its own note out
+
+Reading a header SHALL NOT end the export, however deep the header is nested: a note whose
+header cannot be read SHALL be left out with the reason `header`, and the export SHALL go on
+with the other notes.
+
+#### Scenario: Header nested a few hundred levels deep
+- **WHEN** a note's header has a value 360 lists deep, written in braces, with an alias or above an indented `---` line
+- **THEN** the export finishes, the note is not in the copy, the report gives the reason `header` with a detail, and the other notes are exported
+
+### Requirement: A first line that only starts with `---` keeps the note out
+
+A note whose first line starts with `---` but is not exactly `---`, the line break (LF or
+CRLF) not counted, SHALL be left out with the reason `header` and a detail that names
+line 1. It SHALL NOT be copied as a note without a header. A first line that is `---` once
+white space is stripped SHALL keep the detail `the first line of the file is not exactly ---`.
+
+#### Scenario: More after the dashes
+- **WHEN** a note has `publish: false` below a first line `----`, `---x`, `--- # c` or `--- &x`, with LF or with CRLF line ends
+- **THEN** it is not in the copy, and the report gives the reason `header` with the detail `line 1: the opening line is not exactly ---`
+
+#### Scenario: Spaces after the dashes
+- **WHEN** a note has `publish: false` below a first line `--- `
+- **THEN** it is not in the copy, and the report gives the reason `header` with the detail `the first line of the file is not exactly ---`
+
+#### Scenario: A rule further down in a note without a header
+- **WHEN** a note without a header has a line `----` and a line `--- # c` below its first line
+- **THEN** it is in the copy
