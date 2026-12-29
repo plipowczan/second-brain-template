@@ -205,20 +205,49 @@ class Source:
 
 # --- readers -------------------------------------------------------------------------
 
-def read_dir_paths(root: Path) -> list[str]:
-    """Every file under `root` as a POSIX relative path, skipping `.git` (a folder, or the
-    file a submodule or worktree has in its place)."""
-    out = []
+def scan_dir(root: Path) -> tuple[list[str], list[str]]:
+    """(files, links) under `root` as POSIX relative paths, skipping `.git` (a folder, or the
+    file a submodule or worktree has in its place). A symbolic link or a junction, to a file
+    or a folder, is listed as a link and never followed: before Python 3.12 os.walk goes
+    into a junction by itself."""
+    files, links = [], []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d != ".git"]
-        for name in filenames:
-            if name != ".git":
-                out.append((Path(dirpath) / name).relative_to(root).as_posix())
-    return sorted(out)
+        inside = []
+        for name in dirnames + filenames:
+            path = Path(dirpath) / name
+            if name == ".git":
+                continue
+            if kt.is_link(path):
+                links.append(path.relative_to(root).as_posix())
+            elif name in dirnames:
+                inside.append(name)
+            else:
+                files.append(path.relative_to(root).as_posix())
+        dirnames[:] = inside
+    return sorted(files), sorted(links)
+
+
+def read_dir_paths(root: Path) -> list[str]:
+    """Every file under `root`, a link to a file too, but nothing below a linked folder."""
+    files, links = scan_dir(root)
+    return sorted(files + [p for p in links if (root / p).is_file()])
 
 
 def read_dir(root: Path) -> dict[str, bytes]:
-    return {p: (root / p).read_bytes() for p in read_dir_paths(root)}
+    """The files of a source folder. A link is not one of them, because what it leads to is
+    not the source's; at a path the folder's manifest ships, that is an error."""
+    files, links = scan_dir(root)
+    out = {p: (root / p).read_bytes() for p in files}
+    if links and kt.MANIFEST in out:
+        man = kt.Manifest.from_bytes(out[kt.MANIFEST])
+        for link in links:
+            if man.ships(link):
+                raise kt.TemplateError(
+                    f"{root}: {link} is a link or junction. brain-upgrade does not follow "
+                    "links in a source folder, and the template ships files there. Nothing was "
+                    "changed. Replace the link with the real file or folder, or pass the "
+                    "release .zip.")
+    return out
 
 
 def read_zip(data: bytes, where: str) -> tuple[dict[str, bytes], str | None]:

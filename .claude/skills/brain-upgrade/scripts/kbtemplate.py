@@ -341,6 +341,17 @@ class Manifest:
             return "seeded"
         return None
 
+    def ships(self, path: str) -> bool:
+        """Whether a class covers `path`, as a file or as a folder with something in it."""
+        inside = f"{path}/x"
+        if self.excluded(path) or self.excluded(inside):
+            return False
+        if self.classify(path) or self.classify(inside):
+            return True
+        # `.agents` for `.agents/skills/**`: a folder above the paths a pattern names
+        named = self.author + self.owned + self.seeded + list(self.rendered) + list(self.render_sources)
+        return any(p.startswith(f"{path}/") for p in named)
+
 
 # --- versions and the changelog ------------------------------------------------------
 

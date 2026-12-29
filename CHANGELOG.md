@@ -87,6 +87,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   its next run opens one index-refresh pull request for them.
 
 ### Security
+- **`/b:upgrade` does not follow links in a source folder.** An unpacked release given with
+  `--source` or `--base` was read through symbolic links and Windows junctions, so a file
+  from outside the folder could count as a template file. Now a link where the template
+  ships files stops the run and is named; any other link is left out. For a base without
+  git, the clean-up that `/b:onboard` runs no longer goes into a linked folder either: with
+  Python 3.11 or older on Windows it deleted files there.
+
+  Existing bases: nothing to do. An unpacked release has no links.
 - **`/b:upgrade --adopt` accepts a release given with `--base` by its files only.** Adoption
   without a network needs an older release that you hand over, and the dry run renders your
   instruction files with that release's own script. The release now has to hold exactly the

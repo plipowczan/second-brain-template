@@ -19,7 +19,7 @@ Each task is one commit with its tests, which fail before the change.
       `sources.py`, `planner.py`. Tests: a clone with R's files is accepted; a clone or an
       archive with R's version or tag and a changed, missing or added template file is
       refused before its renderer runs; a `render.py` outside the template files is not run.
-- [ ] 1.3 A folder source is read without following links: `sources.py`. Tests with a
+- [x] 1.3 A folder source is read without following links: `sources.py`. Tests with a
       symbolic link where the system allows one, and with a junction on Windows.
 - [ ] 1.4 A base without a stamp follows the template's repository: `upgrade.py`.
 

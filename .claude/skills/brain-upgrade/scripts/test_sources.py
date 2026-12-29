@@ -4,6 +4,7 @@ the network: downloads go through a stub opener. Run: python -m unittest -v"""
 
 import json
 import os
+import shutil
 import unittest
 import urllib.error
 from pathlib import Path
@@ -43,6 +44,38 @@ class DirSourceTest(unittest.TestCase):
     def test_no_such_source(self):
         with self.assertRaises(kt.TemplateError):
             sources.resolve(str(self.tmp.path / "nope"))
+
+    # --- links (tighten-source-and-privacy-checks): what they lead to is not the source's
+
+    def linked(self, *links):
+        """A template folder with links at these paths, each to a file or folder outside it."""
+        root = fx.write_tree(self.tmp.path / f"rel{len(list(self.tmp.path.iterdir()))}",
+                             fx.template("0.2.0"))
+        outside = fx.write_tree(self.tmp.path / f"{root.name}-outside", {"x.md": b"outside"})
+        for path in links:
+            link, folder = root / path.rstrip("/"), path.endswith("/")
+            if folder and link.exists():
+                shutil.rmtree(link)
+            elif link.exists():
+                link.unlink()
+            link.parent.mkdir(parents=True, exist_ok=True)
+            fx.link(self, link, outside if folder else outside / "x.md")
+        return root
+
+    def test_link_in_place_of_a_template_path(self):
+        # A file, a folder of template files, a folder above them, and a new name among them.
+        for path in (".claude/hooks/hook.py", ".claude/hooks/", ".github/", ".claude/", "content/",
+                     ".claude/skills/demo/more.md", ".claude/skills/demo/more/"):
+            with self.subTest(path):
+                root = self.linked(path)
+                with self.assertRaises(kt.TemplateError) as cm:
+                    sources.resolve(str(root))
+                self.assertIn(f"{path.rstrip('/')} is a link or junction", str(cm.exception))
+
+    def test_link_the_manifest_leaves_out(self):
+        root = self.linked("graft/", "mine.txt", ".claude/skills/demo/__pycache__/")
+        src = sources.resolve(str(root))
+        self.assertEqual(set(src.files), set(fx.template("0.2.0")))
 
 
 class GitSourceTest(unittest.TestCase):

@@ -88,6 +88,13 @@ class StampTest(unittest.TestCase):
         self.assertFalse((self.base / "openspec").exists())
         self.assertTrue((self.base / "README.md").exists())
 
+    def test_prune_author_stays_out_of_linked_folders(self):
+        outside = fx.write_tree(self.base.parent / "outside", {"mine.md": b"mine"})
+        fx.link(self, self.base / "dev", outside)
+        code, out, err = fx.run("prune-author", "--instance", str(self.base))
+        self.assertEqual(code, 0, err)
+        self.assertEqual((outside / "mine.md").read_bytes(), b"mine")
+
 
 # No test may leave a kb-upgrade-* folder in the temp directory (fixtures.py).
 tearDownModule = fx.tear_down_module
