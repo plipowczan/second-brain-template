@@ -247,9 +247,11 @@ def read_header(text):
         data = yaml.safe_load(text[start:end])
     except HeaderError:
         raise
-    except (yaml.YAMLError, ValueError, RecursionError) as e:
+    except Exception as e:     # one note must not end the export; the same words as in lint
         mark = getattr(e, "problem_mark", None) or getattr(e, "context_mark", None)
-        problem = getattr(e, "problem", None) or str(e).splitlines()[0]
+        problem = getattr(e, "problem", None) or (str(e).splitlines() or [""])[0]
+        if not isinstance(e, (yaml.YAMLError, ValueError)):     # KeyError says only "'x'"
+            problem = f"{type(e).__name__}: {problem}"
         raise HeaderError((f"line {mark.line + 2}: " if mark else "") + problem) from e
     if data is not None and not isinstance(data, dict):
         raise HeaderError("not a list of `key: value` lines")

@@ -344,6 +344,15 @@ class TestPrivacy(VaultCase):
                 self.without_script("append", "--op", "ingest", "--note", "TOOLS/Foo.md")
                 self.assertEqual(self.read()[-1]["notes"], ["[private]"])
 
+    def test_privacy_script_missing_and_an_unusual_line_break(self):
+        """The export skill reads the terms with splitlines(), which ends a line at more
+        characters than a line feed."""
+        for end in "\u2028\u2029\x85\x0b\x0c\x1c":
+            with self.subTest(ascii(end)):
+                (self.root / "content" / "_privacy.md").write_text(
+                    f"## Always cut\nNames:{end}- Acme\n", encoding="utf-8")
+                self.assertTrue(oplog.may_list_terms(self.root))
+
     def test_privacy_script_missing_and_the_file_unreadable(self):
         (self.root / "content" / "_privacy.local.md").write_bytes(b"- \xff\xfe\n")
         code, out, err = self.without_script("append", "--op", "ingest", "--note", "TOOLS/Foo.md")

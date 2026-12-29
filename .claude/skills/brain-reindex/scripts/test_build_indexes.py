@@ -140,6 +140,23 @@ class RepeatedAliases(unittest.TestCase):
                              for name in ("list", "merge") for key in ("summary", "tags")}})
 
 
+class HeaderThatDoesNotLoad(unittest.TestCase):
+    """PyYAML raises more than YAMLError: ValueError for an impossible date, KeyError for a
+    value that does not fit its tag, RecursionError for deep nesting."""
+
+    def test_only_its_note_loses_its_header(self):
+        headers = {"date": "---\ndate: 2026-02-30\n", "tag": "---\nn: !!bool x\n",
+                   "comment": "--- # c\ndate: 2026-02-30\n",
+                   "deep": "---\nn: " + "[" * 5000 + "]" * 5000 + "\n"}
+        notes = {f"{name}/N.md": f"{header}type: tool\n---\nBody\n".encode("utf-8")
+                 for name, header in headers.items()}
+        notes["plain/Mint.md"] = b"---\ntype: tool\ntitle: Mint\n---\nBody\n"
+        rows = catalog_rows(build(notes)["catalog.md"])
+        self.assertEqual({folder: [r[:2] for r in found] for folder, found in rows.items()},
+                         {"plain": [("Mint", "tool")],
+                          **{name: [("N", "untyped")] for name in headers}})
+
+
 class SameKeysAsLint(unittest.TestCase):
     """On one table of headers, catalog.md has the title, type and tags lint reads."""
 

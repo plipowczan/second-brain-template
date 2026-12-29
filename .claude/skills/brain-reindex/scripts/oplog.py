@@ -127,7 +127,7 @@ def may_list_terms(root):
         path = Path(root) / "content" / name
         if path.exists():
             text = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8"), flags=re.S)
-            if re.search(r"^\s*[-*+]\s", text, re.M):
+            if any(re.match(r"\s*[-*+]\s", line) for line in text.splitlines()):
                 return True
     return False
 

@@ -42,6 +42,9 @@ documentation already makes hold without exceptions:
 - **Headers whose aliases repeat more than 10,000 values** are not loaded: the OKF export
   keeps the note at home, lint names it under `invalid_yaml`, and the index builder and
   `/b:watch` read the note as one without a header.
+- **A header that YAML parses but cannot build**, such as one with a date that does not exist,
+  costs only its own note: the index builder and `/b:watch` read the note as one without a
+  header, and the OKF export keeps it at home.
 - **First lines**: lint's `frontmatter_end` names every first line that starts with `---` but
   is not exactly that. The OKF export keeps a note at home when its first line that is not
   empty starts with `---`, also below blank lines or after a byte-order mark.

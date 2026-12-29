@@ -264,6 +264,11 @@ class FrontmatterTest(unittest.TestCase):
         self.assertEqual(watch.parse_fm("\n".join(lines) + "\nrepo: u"), {})
         self.assertEqual(watch.parse_fm("a: &x [1]\nb: *x"), {"a": [1], "b": [1]})
 
+    def test_a_header_that_does_not_load_is_empty(self):
+        for header in ("date: 2026-02-30", "n: !!bool x", "n: " + "[" * 5000 + "]" * 5000):
+            with self.subTest(header[:20]):
+                self.assertEqual(watch.parse_fm(header + "\nrepo: u"), {})
+
     def test_append_keeps_blank_line_before_closing_fence(self):
         text = '---\ntitle: "X"\ntype: tool\n\n---\n# X\n'
         fm, body = watch.split_fm(text)

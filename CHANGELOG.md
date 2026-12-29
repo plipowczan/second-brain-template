@@ -66,6 +66,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: nothing to do. The option comes with `/b:upgrade`.
 
 ### Fixed
+- **One note whose frontmatter cannot be loaded no longer stops `/b:reindex` and
+  `/b:watch`.** A date that does not exist, such as `date: 2026-02-30`, or a value that does
+  not fit its YAML tag ended the whole run with an error, and no index was written. Now such a
+  note is read as one without frontmatter, the way `/b:lint` already describes it under
+  `invalid_yaml`, and the other notes are read as before.
+
+  Existing bases: nothing to do. If `/b:reindex` stopped with an error before, run it again
+  after the upgrade, then `/b:lint` to see which note to fix.
 - **`README.md` names the research commands as they are called now**: `/b:research`,
   `/b:research-deep`, `/b:research-report`, `/b:research-add-items` and
   `/b:research-add-fields`. It still had the names from before the `b:` prefix.
@@ -113,12 +121,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   escaped, like the rest of the report.
 
   Existing bases: nothing to do. Reports already written are not changed.
-- **The scripts start `git`, `gh`, `yt-dlp` and `ffmpeg` only from `PATH`.** On Windows a
-  program started by its name is looked for in the current folder first, and the skills run
-  with your base as that folder. A file of that name in the base could so run instead of the
-  installed program. The scripts now take each program from the absolute folders of `PATH` and
-  start it by its full path. `/b:ingest` runs yt-dlp in an empty temporary folder, because
-  yt-dlp starts helpers of its own.
+- **The scripts start `git`, `gh`, `yt-dlp` and `ffmpeg` only from `PATH`.** They take each
+  program from the absolute folders of `PATH` and start it by its full path, so the files of
+  your base take no part in the search, on Windows too. `/b:ingest` runs yt-dlp in an empty
+  temporary folder, because yt-dlp starts helpers of its own.
 
   Existing bases: nothing to do. A program that only an entry such as `.` in `PATH` led to
   counts as not installed. `YT_DLP_CMD` works as before.
@@ -147,11 +153,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: nothing to do. This concerns only the first adoption of a base without
   `.kb-template.json`, and only with `--base`.
 - **`/b:upgrade` reads a git clone without using the clone's own git settings.** `fetch`
-  has to read a named source before it can tell you where it comes from. For a clone it ran
-  git inside it, and git follows the configuration of the repository it works in. Now it
-  reads a private copy that git makes of the clone, and deletes the copy at once. The same
-  goes for a clone given with `--base`. The manual steps for a base without the skill
-  (`Bootstrap` in the skill) do the same.
+  has to read a named source before it can tell you where it comes from. For a clone it now
+  reads a private copy that git makes of it, and deletes the copy at once. The same goes for
+  a clone given with `--base`. The manual steps for a base without the skill (`Bootstrap` in
+  the skill) do the same.
 
   A clone made without all its objects, or a `--ref` that only its reflog or stash knows, is
   no longer accepted; the message says what to pass instead.

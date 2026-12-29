@@ -165,7 +165,7 @@ def parse_fm(fm):
                 and repeated_too_often(yaml.compose(fm, Loader=yaml.SafeLoader))):
             return {}
         d = yaml.safe_load(fm) if fm else {}
-    except yaml.YAMLError:
+    except Exception:     # an impossible date is a ValueError; one note never stops the run
         return {}
     return d if isinstance(d, dict) else {}
 

@@ -85,9 +85,10 @@ def parse_frontmatter(text: str):
     The frontmatter is the block /b:lint takes (brain-lint's lint_scan.split_fm): the file
     starts with `---`, and the block ends at the next line that starts with `---`. An
     indented `---` is a line of a YAML value, such as a `|` block, so it does not end the
-    block. A block whose aliases repeat too much counts as one that does not load. Every note whose header is lost here is a note lint names: as missing
-    frontmatter, or as frontmatter that does not load. test_build_indexes.py runs both on
-    the same headers. The body is the text after the closing line."""
+    block. A block whose aliases repeat too much counts as one that does not load. Every
+    note whose header is lost here is a note lint names: as missing frontmatter, or as
+    frontmatter that does not load. test_build_indexes.py runs both on the same headers.
+    The body is the text after the closing line."""
     if not text.startswith("---"):
         return {}, text
     end = text.find("\n---", 3)
@@ -103,7 +104,7 @@ def parse_frontmatter(text: str):
         meta = yaml.safe_load(fm_text) or {}
         if not isinstance(meta, dict):
             meta = {}
-    except yaml.YAMLError:
+    except Exception:     # an impossible date is a ValueError; one note never stops the build
         meta = {}
     return meta, body
 

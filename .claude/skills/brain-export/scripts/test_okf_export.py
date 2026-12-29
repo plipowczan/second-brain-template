@@ -280,6 +280,9 @@ class Headers(Base):
             "template variable": "---\ndate: {{date}}\n---\nBody\n",
             "empty, then a line": "---\n---\n\n---\nBody\n",
             "impossible date": "---\ndate: 2026-02-31\n---\nBody\n",
+            "a value that does not fit its tag": "---\nn: !!bool x\n---\nBody\n",
+            "no date where the tag says one": "---\nn: !!timestamp x\n---\nBody\n",
+            "nothing where the tag says a number": "---\nn: !!int ''\n---\nBody\n",
         }
         for name, text in cases.items():
             self.put(f"HERBS/{name}.md", text)
