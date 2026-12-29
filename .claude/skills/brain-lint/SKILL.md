@@ -26,7 +26,7 @@ Trigger phrases: "lint", "health check", "audit". The user wants a health report
    11. **Warning:** source paths that lead nowhere — a `_raw/` path in `source:` / `sources:` that does not exist (`missing_source_file`).
    12. **Warning:** open contradictions — notes carrying a `> [!contradiction]` callout the owner has not resolved (`contradiction`).
    13. **Warning:** notes outside their type's folders (`outside_type_folder`) — a note of a type that declares folders in `schema.yml`, lying in a topic outside all of them. Lint never moves a note.
-   14. Frontmatter that does not read as YAML (`invalid_yaml`) — the index builder and other tools lose the whole header, although the note looks fine.
+   14. Frontmatter that does not read as YAML (`invalid_yaml`) — the index builder and other tools lose the whole header, although the note looks fine. So does one whose aliases repeat more than 10,000 values: no script here loads it, because loading it could take hours.
    15. A frontmatter key written twice (`duplicate_key`) — some tools take the last value without a word, others reject the header.
    16. A note named `index.md` or `log.md` (`reserved_name`) — OKF keeps these names for a folder's list of contents and its history of changes, so an OKF reader never takes the file for a note. A file that has the OKF layout gives no finding, and `_outputs/log.md`, the template's own log, is never scanned.
    17. A `---` line of the frontmatter that other tools read differently (`frontmatter_end`) — a first line with anything after its `---` (`--- `, `----`, `--- # draft`), which a reader that follows OKF does not take for the start: for such a reader the note has no type and no mark such as `publish: false`. Or an indented `---` outside a `|` or `>` block or a quoted value, most likely an end typed with a space in front: YAML, and with it the index builder, reads it as part of the value above it, so `publish: false` turns into `false ---`. Or a closing line with something after its `---` (`--- `, `----`), which a reader that follows OKF does not take for the end. `/b:export --okf` keeps such a note at home.
@@ -39,6 +39,7 @@ Trigger phrases: "lint", "health check", "audit". The user wants a health report
      - `[[Note]] — 2 open contradictions: decide which claim holds, then remove the callout`
      - `[[Note]] — unknown type recipe-notes: did you mean recipe-note? Otherwise declare recipe-notes in schema.yml` (with `closest=`), or `[[Note]] — unknown type zzz: use a type declared in schema.yml, or declare it there` (without)
      - `[[Note]] — frontmatter does not read as YAML, line 3 (mapping values are not allowed here): put the value in quotes`
+     - `[[Note]] — line 12: aliases (*x) that repeat more than 10000 values, so the frontmatter is not read: write out the values you need and delete the rest`
      - `[[Note]] — type is written twice, lines 4 and 6: keep the right one, delete the other`
      - `[[Note]] — line 4 is an indented --- outside a | or > block or a quoted value: delete the space in front if the frontmatter ends there; if the line belongs to a value, put that value under | or in quotes`
      - `[[Note]] — the closing line 6 is not exactly ---: delete what follows the ---`

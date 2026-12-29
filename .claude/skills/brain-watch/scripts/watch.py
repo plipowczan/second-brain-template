@@ -106,8 +106,64 @@ def split_fm(text):
     return (m.group(1), text[m.end():]) if m else (None, text)
 
 
+# How many values the aliases of a frontmatter may add to those written in it.
+MAX_REPEATED = 10_000
+
+
+def repeated_too_often(root):
+    """The top-level key of a composed frontmatter at which its aliases, followed, have met
+    more than MAX_REPEATED values beyond those written in it, or None. Such a frontmatter must
+    not be loaded: an alias of an alias doubles, so a few lines stand for more than memory
+    holds, and the loader copies the pairs of a merge (`<<`). A text counts once more for
+    every 100 characters. A value that holds itself is not followed again, but a mapping that
+    merges one it lies in counts as too much, because the loader then copies in circles.
+    Copied into each script that loads a frontmatter; test_alias_limit.py of brain-lint
+    compares the copies."""
+    def cost(node):
+        return 1 + (len(node.value) // 100 if node.id == "scalar" else 0)
+
+    def inside(node):
+        return ([] if node.id == "scalar" else node.value if node.id == "sequence" else
+                [x for pair in node.value for x in pair])
+
+    left, seen, todo = MAX_REPEATED, set(), [root] if root else []
+    while todo:     # what is written: every node once
+        node = todo.pop()
+        if id(node) not in seen:
+            seen.add(id(node))
+            left += cost(node)
+            todo.extend(inside(node))
+    if not root or root.id != "mapping":
+        parts = [(root, root)] if root else []
+    else:
+        parts = [(key, x) for key, value in root.value for x in (key, value)]
+    for name, part in parts:
+        todo, open_ = [(part, False)], {id(root)} - {id(part)}     # open_: on the way down
+        while todo:
+            node, leaving = todo.pop()
+            if leaving:
+                open_.discard(id(node))
+                continue
+            left -= cost(node)
+            if left < 0:
+                return name
+            if node.id == "scalar" or id(node) in open_:
+                continue
+            open_.add(id(node))
+            for key, value in node.value if node.id == "mapping" else ():
+                if key.tag == "tag:yaml.org,2002:merge" and not open_.isdisjoint(
+                        map(id, [value] + (value.value if value.id == "sequence" else []))):
+                    return name
+            todo.append((node, True))
+            todo.extend((x, False) for x in reversed(inside(node)))
+    return None
+
+
 def parse_fm(fm):
     try:
+        if (fm and "&" in fm and "*" in fm
+                and repeated_too_often(yaml.compose(fm, Loader=yaml.SafeLoader))):
+            return {}
         d = yaml.safe_load(fm) if fm else {}
     except yaml.YAMLError:
         return {}

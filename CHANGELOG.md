@@ -66,6 +66,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: nothing to do. The option comes with `/b:upgrade`.
 
 ### Fixed
+- **A note whose frontmatter repeats itself through aliases no longer holds up `/b:lint`,
+  `/b:reindex`, `/b:watch` and `/b:export --okf`.** In YAML an alias (`*x`) stands for a value
+  written elsewhere, and aliases of aliases multiply. A few such lines could keep a script
+  busy for hours. Now each script counts first. A frontmatter whose aliases repeat more than
+  10,000 values is not loaded: lint lists the note under `invalid_yaml` with the line, the
+  export keeps it at home, and the indexes show it without frontmatter. The other notes are
+  read as before.
+
+  Existing bases: nothing to do. An ordinary alias, used a few times, stays far below the
+  limit.
 - **`/b:reindex` keeps the frontmatter keys that follow a `---` line inside a value.** The
   index builder ended a note's frontmatter at any line that reads `---` once spaces are
   stripped, also inside a `|` or `>` block or a quoted value. Every key after that line, such

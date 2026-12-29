@@ -55,8 +55,8 @@ outside a `|` or `>` block or a quoted value: it is more likely an end line type
 in front, and a mark such as `publish: false` above it would be lost. `/b:lint` lists such a
 note too, under `frontmatter_end`, as it lists a first line and a closing line with anything
 after their `---`. A value that holds itself through an alias
-(`a: &x [*x]`) is under `alias_loop`, a header YAML cannot read under `invalid_yaml`, and a
-key written twice under `duplicate_key`.
+(`a: &x [*x]`) is under `alias_loop`, a header YAML cannot read under `invalid_yaml`, as is one
+whose aliases repeat more than 10,000 values, and a key written twice under `duplicate_key`.
 
 Another choice of folders needs a new preview. Another place is passed as `--out <folder>`; it
 must be new and outside the base.

@@ -109,11 +109,16 @@ An alias (`*x`) stands for the whole value it names, so nested aliases multiply.
 parser keeps them as references, but its loader copies the pairs of a merge (`<<`), and
 writing or printing a value expands the rest. The check therefore runs on the parsed nodes,
 before the loader: it walks the header with aliases followed and stops once it has met 10,000
-more values than the header has. The walk itself is bounded by the same number. A header
-without aliases never reaches the limit, however long it is.
+more values than the header has. A text counts once more for every 100 characters, because a
+long text repeated often takes the same room. The walk itself is bounded by the same number. A
+header without aliases never reaches the limit, however long it is.
 
 A value that holds itself is found first, as before, and is then not loaded by the export and
-lint. The index builder keeps reading such a header, except when the value merges itself.
+lint. The index builder keeps reading such a header, except when a mapping merges one that it
+lies in: PyYAML's loader can then copy pairs without end.
+
+The check is one function, repeated in the four scripts for the reason given in D3, and a test
+compares the copies.
 
 ## Risks
 

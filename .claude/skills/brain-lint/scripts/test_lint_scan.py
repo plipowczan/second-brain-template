@@ -660,10 +660,10 @@ class TestOkfDefects(unittest.TestCase):
         # Keys parse_fm does not read (a space in the name), so the loaded value is used.
         fm = {}
         lint_scan.complete_fm(fm, "---\na 0: &a0 [x]\n" + "".join(
-            f"a {n}: &a{n} [*a{n - 1}, *a{n - 1}]\n" for n in range(1, 16))
+            f"a {n}: &a{n} [*a{n - 1}, *a{n - 1}]\n" for n in range(1, 11))
             + "big: 0x" + "f" * 9000 + "\nlist: [0x" + "f" * 9000 + ", 2]\n---\n")
         self.assertEqual(fm["a 0"], ["x"])
-        self.assertEqual(fm["a 15"], ["[...]", "[...]"])
+        self.assertEqual(fm["a 10"], ["[...]", "[...]"])
         self.assertEqual((fm["big"], fm["list"]), ("[...]", ["[...]", "2"]))
 
     def test_header_that_is_not_a_mapping(self):

@@ -258,6 +258,12 @@ class FrontmatterTest(unittest.TestCase):
         self.assertEqual(out, 'title: "X"\ntype: tool\nrepo: "u"')
         self.assertEqual(watch.set_fm(out, "repo", '"v"'), 'title: "X"\ntype: tool\nrepo: "v"')
 
+    def test_aliases_that_repeat_too_much_do_not_load(self):
+        lines = ["v0: &v0 {k: x}"] + [f"v{i}: &v{i} {{<<: [*v{i - 1}, *v{i - 1}]}}"
+                                      for i in range(1, 40)]
+        self.assertEqual(watch.parse_fm("\n".join(lines) + "\nrepo: u"), {})
+        self.assertEqual(watch.parse_fm("a: &x [1]\nb: *x"), {"a": [1], "b": [1]})
+
     def test_append_keeps_blank_line_before_closing_fence(self):
         text = '---\ntitle: "X"\ntype: tool\n\n---\n# X\n'
         fm, body = watch.split_fm(text)

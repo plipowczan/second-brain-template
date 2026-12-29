@@ -118,6 +118,28 @@ HEADERS = {
 CRLF = ("pipe", "end-with-space-in-front", "closing-four")
 
 
+class RepeatedAliases(unittest.TestCase):
+    """A header whose aliases repeat too much is one that does not load; it does not hold up
+    the build. test_alias_limit.py of brain-lint compares the check with lint's."""
+
+    def test_only_their_note_loses_its_header(self):
+        notes = {"plain/Mint.md": b"---\ntype: tool\ntitle: Mint\n---\nBody\n",
+                 "twice/Twice.md": b"---\ntype: tool\na: &x [t1]\ntags: *x\n---\nBody\n",
+                 "loop/Loop.md": b"---\ntype: tool\nrel: &x [*x]\n---\nBody\n"}
+        for name, item in {"list": "[{0}, {0}]", "merge": "{{<<: [{0}, {0}]}}"}.items():
+            lines = ["v0: &v0 {k: x}"] + [f"v{i}: &v{i} " + item.format(f"*v{i - 1}")
+                                          for i in range(1, 40)]
+            for key in ("summary", "tags"):
+                text = "---\ntype: tool\n" + "\n".join(lines) + f"\n{key}: *v39\n---\nBody\n"
+                notes[f"{name}-{key}/N.md"] = text.encode("utf-8")
+        rows = catalog_rows(build(notes)["catalog.md"])
+        self.assertEqual({folder: [r[:2] + r[3:4] for r in found] for folder, found in rows.items()},
+                         {"plain": [("Mint", "tool", "")], "twice": [("Twice", "tool", "t1")],
+                          "loop": [("Loop", "tool", "")],
+                          **{f"{name}-{key}": [("N", "untyped", "")]
+                             for name in ("list", "merge") for key in ("summary", "tags")}})
+
+
 class SameKeysAsLint(unittest.TestCase):
     """On one table of headers, catalog.md has the title, type and tags lint reads."""
 

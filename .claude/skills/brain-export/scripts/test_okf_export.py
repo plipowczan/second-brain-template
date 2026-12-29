@@ -419,6 +419,22 @@ class Headers(Base):
         self.assertEqual(self.header(folder, "HERBS/Shared.md")["keywords"], ["a"])
         self.assertTrue((folder / "HERBS/Mint.md").is_file())
 
+    def test_aliases_that_repeat_too_much_keep_only_their_note_home(self):
+        """Each line repeats the one above it twice: 40 lines stand for a million million
+        values. test_alias_limit.py of brain-lint has the other forms and the limit."""
+        for name, item in {"list": "[{0}, {0}]", "merge": "{{<<: [{0}, {0}]}}"}.items():
+            lines = ["v0: &v0 {k: x}"] + [f"v{i}: &v{i} " + item.format(f"*v{i - 1}")
+                                          for i in range(1, 40)]
+            self.put(f"HERBS/{name}.md", "---\ntype: x\n" + "\n".join(lines) + "\n---\nB\n")
+        self.put("HERBS/Mint.md", note())
+        self.put("HERBS/Long.md", "---\ntype: x\ntags: [" + "a, " * 20_000 + "a]\n---\nB\n")
+        folder, report = self.export()
+        self.assertEqual({x["path"]: (x["reason"], x["detail"].split(": ")[1])
+                          for x in report["left_out"]},
+                         dict.fromkeys(["HERBS/list.md", "HERBS/merge.md"],
+                                       ("header", "aliases that repeat more than 10000 values")))
+        self.assertEqual(report["notes"]["exported"], 2)
+
     def test_a_header_nested_too_deep_keeps_only_its_note_home(self):
         # PyYAML composes a header a few hundred levels deep; the walks over it, and the writer
         # of a header in braces or with aliases, used to end the run. Where depends on the stack,
