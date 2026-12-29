@@ -35,7 +35,7 @@ Each task is one commit with its tests, which fail before the change.
 - [x] 3.1 The log masks when it cannot check: `oplog.py`, brain-learn `SKILL.md`.
 - [x] 3.2 A bundle holds no linked notes and no path out of `content/`: `bundle.py`,
       brain-export `SKILL.md`.
-- [ ] 3.3 The OKF export applies its first-line rule below blank lines and byte-order marks
+- [x] 3.3 The OKF export applies its first-line rule below blank lines and byte-order marks
       (design D4): `okf_export.py`.
 
 ## 4. Headers

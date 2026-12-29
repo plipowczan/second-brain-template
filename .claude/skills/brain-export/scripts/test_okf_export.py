@@ -313,6 +313,24 @@ class Headers(Base):
         self.assertEqual(sorted(p.name for p in (folder / "HERBS").iterdir()),
                          ["Mint.md", "Sage.md", "index.md"])
 
+    def test_dashes_that_open_the_text_further_down_keep_the_mark_too(self):
+        """A byte-order mark, white space or a blank line in front changes nothing: the lines
+        below were meant as a header."""
+        rest = "type: x\npublish: false\n---\n\nBody\n"
+        cases = {"mark": ("\ufeff--- # c\n", 1), "a space": (" --- # c\n", 1),
+                 "a blank line": ("\n--- # c\n", 2), "all of them": ("\ufeff \n\t\n ----\n", 3),
+                 "CRLF": ("\r\n--- &x\r\n", 2)}
+        for name, (first, _) in cases.items():
+            self.put(f"HERBS/{name}.md", first + rest)
+        self.put("HERBS/Sage.md", "\nSage\n\n--- # c\n")
+        folder, report = self.export()
+        self.assertEqual({x["path"]: (x["reason"], x["detail"]) for x in report["left_out"]},
+                         {f"HERBS/{name}.md":
+                          ("header", f"line {line}: the opening line is not exactly ---")
+                          for name, (_, line) in cases.items()})
+        self.assertEqual(sorted(p.name for p in (folder / "HERBS").iterdir()),
+                         ["Sage.md", "index.md"])
+
     def test_an_indented_dash_line_in_a_value_does_not_end_the_header(self):
         self.put("HERBS/Rule.md", "---\ntype: x\nsummary: |\n  Before\n  ---\n  After\n---\n"
                                   "See [[Mint]]\n")

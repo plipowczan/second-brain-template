@@ -159,13 +159,15 @@ def read_header(text):
     """The header of a file as OKF reads it (§4), or None when the file has none."""
     lines = text.split("\n")
     if lines[0].removesuffix("\r") != "---":
-        first = next((x for x in (y.replace("\ufeff", "").strip() for y in lines) if x), "")
+        number, first = next(((n, x) for n, x in enumerate(
+            (y.replace("\ufeff", "").strip() for y in lines), 1) if x), (1, ""))
         if first == "---":
             raise HeaderError("the first line of the file is not exactly ---")
         # `----` or `--- # c` opens no header here, but lint reads the lines below it as
-        # one: a `publish: false` there would be lost
-        if lines[0].startswith("---"):
-            raise HeaderError("line 1: the opening line is not exactly ---")
+        # one: a `publish: false` there would be lost. With a byte-order mark, a space or a
+        # blank line in front lint reads none either, but it was meant as one all the same
+        if first.startswith("---"):
+            raise HeaderError(f"line {number}: the opening line is not exactly ---")
         return None
     start = end = len(lines[0]) + 1
     for number, line in enumerate(lines[1:], 2):
