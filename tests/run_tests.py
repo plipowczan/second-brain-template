@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Integration self-tests for the KB template skills. Builds a throwaway temp vault
-and exercises build_indexes, lint_scan, lint_links, gaps, and refactor end to end, then
-adopts and upgrades a synthetic old base with brain-upgrade, and runs the curate and
+and exercises build_indexes, lint_scan, lint_links, gaps, refactor and the OKF export end
+to end, then adopts and upgrades a synthetic old base with brain-upgrade, and runs the curate and
 brain-upgrade unit suites.
 Run from anywhere:  python tests/run_tests.py   (exit 0 = all pass)."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,7 @@ LINT_SCAN = SKILLS / "brain-lint" / "scripts" / "lint_scan.py"
 LINT_LINKS = SKILLS / "brain-lint" / "scripts" / "lint_links.py"
 REFACTOR = SKILLS / "brain-refactor" / "scripts" / "refactor.py"
 GAPS = SKILLS / "brain-gaps" / "scripts" / "gaps.py"
+OKF_EXPORT = SKILLS / "brain-export" / "scripts" / "okf_export.py"
 CURATE_SCRIPTS = SKILLS / "brain-curate" / "scripts"
 UPGRADE_SCRIPTS = SKILLS / "brain-upgrade" / "scripts"
 UPGRADE = UPGRADE_SCRIPTS / "upgrade.py"
@@ -74,6 +76,49 @@ def check(name, cond, detail=""):
 def run(script, args=None, cwd=None):
     return subprocess.run([sys.executable, str(script)] + (args or []),
                           cwd=cwd, capture_output=True, text=True)
+
+
+def okf_export_case():
+    """`/b:export --okf` from the command line: the preview writes nothing, the export gives
+    the same numbers, and a reader that knows only [text](path) finds the notes."""
+    with tempfile.TemporaryDirectory() as d:
+        base = Path(d) / "base"
+        c = base / "content"
+        (c / "KNOWLEDGE").mkdir(parents=True)
+        (c / "_raw" / "processed").mkdir(parents=True)
+        (c / "_raw" / "processed" / "a.md").write_text("raw\n", encoding="utf-8")
+        (c / "KNOWLEDGE" / "Alpha.md").write_text(
+            NOTE_A.replace("type:", "source: _raw/processed/a.md\ntype:"), encoding="utf-8")
+        (c / "Beta.md").write_text(NOTE_B + "\n[[Held]] [[Nowhere]]\n", encoding="utf-8")
+        (c / "Held.md").write_text(NOTE_B.replace("type:", "draft: true\ntype:"), encoding="utf-8")
+        before = {p: p.read_bytes() for p in base.rglob("*") if p.is_file()}
+        out = Path(d) / "copy"
+
+        r = run(OKF_EXPORT, ["--preview", "--out", str(out)], cwd=base)
+        check("okf preview runs", r.returncode == 0, r.stdout + r.stderr)
+        check("okf preview writes nothing", [p.name for p in Path(d).iterdir()] == ["base"])
+        planned = json.loads(r.stdout or "{}")
+        r = run(OKF_EXPORT, ["--out", str(out)], cwd=base)
+        check("okf export runs", r.returncode == 0, r.stdout + r.stderr)
+        done = json.loads(r.stdout or "{}")
+        check("okf export gives the numbers of the preview",
+              {**planned, "mode": "export"} == done and planned != {}, (planned, done))
+        check("okf report", done.get("readable_links") == {"before": 0, "after": 2}
+              and done["notes"]["left_out"] == {"marked draft": 1}
+              and (done["links"]["not_in_copy"], done["links"]["no_such_note"]) == (1, 1), done)
+        files = {p.relative_to(out).as_posix(): p for p in out.rglob("*") if p.is_file()}
+        check("okf copy holds the notes and an index per folder", sorted(files) == [
+            "Beta.md", "KNOWLEDGE/Alpha.md", "KNOWLEDGE/index.md", "index.md"], sorted(files))
+        dead = [(rel, t) for rel, p in files.items()
+                for t in re.findall(r"\]\(([^)\s]+)\)", p.read_text(encoding="utf-8"))
+                if not (p.parent / t).is_file()]
+        check("okf links lead to files of the copy", files and not dead, dead)
+        check("okf export leaves the base alone",
+              before == {p: p.read_bytes() for p in base.rglob("*") if p.is_file()})
+        r = run(OKF_EXPORT, ["--public"], cwd=base)
+        check("okf export refuses --public", r.returncode == 1 and "privacy" in r.stderr, r.stderr)
+        check("okf export left no temporary folder",
+              sorted(p.name for p in Path(d).iterdir()) == ["base", "copy"])
 
 
 def adoption_case():
@@ -320,6 +365,7 @@ def run_all(tmp):
         check("refactor rewrote link", "[[Gamma]]" in alpha and "[[Beta]]" not in alpha)
         check("refactor renamed file", (c / "Gamma.md").exists())
 
+    okf_export_case()
     lint_warnings_case()
     hook_placement_case()
     adoption_case()

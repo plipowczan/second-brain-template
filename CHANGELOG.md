@@ -5,6 +5,28 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
+## [Unreleased]
+
+### Added
+- **`/b:export --okf` writes a copy of your base that other tools can follow.** Wikilinks are
+  not links in the Open Knowledge Format (OKF 0.3), and sources written as plain text do not
+  count as sources there. The option writes the whole base, or the folders you name
+  (`/b:export --okf TOPIC`), into a new folder next to the base. In that copy a wikilink
+  to a copied note is an ordinary Markdown link, any other wikilink is its text, `summary` is
+  `description`, every source has a `resource`, and every folder has an `index.md`. Your base
+  is only read.
+
+  You first see a preview: the folders with their number of notes, the notes that stay home
+  and why (`draft`, `private`, `publish: false`, a folder named `private`, a symbolic link,
+  frontmatter that cannot be read) and what becomes of the links. Then there is one
+  question. The folder appears only after the copy was checked.
+
+  **The copy is for your own tools. Titles and text are in it unchanged, so do not send it
+  on.** `--public --okf` is refused for that reason. `/b:export` without `--okf`, with or
+  without `--public`, works as before. Images and other files are not copied.
+
+  Existing bases: nothing to do. The option comes with `/b:upgrade`.
+
 ## [0.8.0] - 2026-12-24
 
 `/b:lint` now names what keeps other tools that follow the Open Knowledge Format (OKF 0.3)

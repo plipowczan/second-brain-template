@@ -1,1 +1,1 @@
-Use the `brain-export` skill to pack the selected notes (list/tag/folder) into a portable brain-pack zip bundle.
+Use the `brain-export` skill to pack the selected notes (list/tag/folder) into a portable brain-pack zip bundle. `--public` redacts them first. `--okf [FOLDER ...]` instead writes a copy of the whole base, or of the named folders, in the Open Knowledge Format as a new folder outside the base: ordinary links instead of wikilinks, a preview and one question first. That copy is for the owner's own tools and is not to be sent on.
