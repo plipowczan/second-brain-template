@@ -8,13 +8,13 @@ declaration, a note outside its type's folders is listed (outside_type_folder), 
 unknown type names the closest declared one. A schema.yml that is not valid YAML is an
 error (exit 2), so the pre-commit hook blocks.
 
-Four classes follow the Open Knowledge Format (OKF 0.3), so that other tools can read
+Five classes follow the Open Knowledge Format (OKF 0.3), so that other tools can read
 the notes: frontmatter PyYAML cannot load (invalid_yaml), a key written twice
-(duplicate_key), a line where other readers end the frontmatter and lint does not, or the
-other way round (frontmatter_end), and an index.md or log.md without the layout OKF
-reserves the name for (reserved_name). An index.md or log.md that has the layout is not
-checked as a note. Without PyYAML the first three cannot be checked, and `not_checked`
-names them.
+(duplicate_key), a `---` line that other readers take for an end of the frontmatter and
+lint does not, or the other way round (frontmatter_end), a value that holds itself through
+an alias (alias_loop), and an index.md or log.md without the layout OKF reserves the name
+for (reserved_name). An index.md or log.md that has the layout is not checked as a note.
+Without PyYAML the first four cannot be checked, and `not_checked` names them.
 
 The classes named in WARNINGS (also printed as the report's `warnings` list) are
 advisory: a `_raw/` source path that does not exist, contradiction callouts left for the
@@ -37,7 +37,8 @@ WARNINGS = ["missing_source_file", "contradiction", "outside_type_folder"]
 CONTRADICTION = re.compile(r'^\s*>\s*\[!contradiction\]', re.I)
 FENCE = re.compile(r'^\s*(`{3,}|~{3,})(.*)$')
 KEY = re.compile(r'''^["']?([A-Za-z0-9_-]+)["']?:\s*(.*)$''')
-YAML_CLASSES = ["invalid_yaml", "duplicate_key", "frontmatter_end"]
+YAML_CLASSES = ["invalid_yaml", "duplicate_key", "frontmatter_end", "alias_loop"]
+OPENING_END = "the first line of the file is not exactly ---"
 INDENTED_END = "an indented --- outside a | or > or quoted value"
 CLOSING_END = "the closing line is not exactly ---"
 # File names OKF reserves for a folder's list of contents and its history of changes. The
@@ -210,6 +211,9 @@ def yaml_defects(text):
     if not isinstance(root, yaml.MappingNode):
         out["invalid_yaml"] = out["invalid_yaml"] or ["problem=not a list of `key: value` lines"]
         return out
+    loop = alias_loop(root)
+    if loop is not None:
+        out["alias_loop"].append(f"line={loop.start_mark.line + 1}")
     loader = yaml.SafeLoader("")
 
     def loaded(key):
@@ -243,10 +247,16 @@ def yaml_defects(text):
 
 
 def frontmatter_ends(text, root):
-    """Where other readers end the frontmatter and lint does not, or the other way round,
-    as `line=N, problem=…` details. The rules are those by which brain-export's
-    okf_export.read_header reads a header (OKF 0.3 §4), so that every note the export keeps
-    at home for its end is named here; a test runs both on the same headers.
+    """The `---` lines that other readers take for an end of the frontmatter and lint does
+    not, or the other way round, as `line=N, problem=…` details. The rules are those by
+    which brain-export's okf_export.read_header reads a header (OKF 0.3 §4), so that every
+    note the export keeps at home for one of its ends is named here; a test runs both on the
+    same headers.
+    - The first line, when it is not exactly `---` but is once white space and byte-order
+      marks are taken away (`--- `): a reader that follows OKF sees no frontmatter, so the
+      note loses its type and marks. Lint reads on as before. Other first lines that start
+      with `---` (`----`, `--- # c`) the export reads as a file without a header, and they
+      are not named here.
     - An indented `---`, a line that is `---` once white space is stripped, outside a block
       scalar (| or >) or a quoted value: most likely an end typed with a space in front.
       YAML, and with it build_indexes.py, reads it as part of the value above it.
@@ -256,10 +266,13 @@ def frontmatter_ends(text, root):
       line break, LF or CRLF, is not part of the line."""
     block = split_fm(text)[0].split("\n")     # line n of the block is line n of the file
     out = []
+    first = "---" + block[0]
+    if first.removesuffix("\r") != "---" and first.replace("\ufeff", "").strip() == "---":
+        out.append(f"line=1, problem={OPENING_END}")
     if root is not None:
-        out = [f"line={number}, problem={INDENTED_END}"
-               for number, line in enumerate(block[1:], 2)
-               if line.strip() == "---" and not in_written_value(root, number - 1)]
+        out += [f"line={number}, problem={INDENTED_END}"
+                for number, line in enumerate(block[1:], 2)
+                if line.strip() == "---" and not in_written_value(root, number - 1)]
     if text.split("\n")[len(block)].removesuffix("\r") != "---":
         out.append(f"line={len(block) + 1}, problem={CLOSING_END}")
     return out
@@ -285,6 +298,37 @@ def in_written_value(root, line):
         todo.extend(node.value if isinstance(node, yaml.SequenceNode) else
                     [x for pair in node.value for x in pair])
     return False
+
+
+def alias_loop(root):
+    """The first list or mapping of the composed YAML that holds itself through an alias, as
+    `a: &x [*x]` does, or None. PyYAML loads such a header, but brain-export's okf_export
+    refuses it, because the value cannot be written out again. The test is its in_itself,
+    in the same order (depth first, a key before its value), walked without recursion so
+    that a deeply nested header cannot end the scan. A value is a loop only when the walk
+    meets it again while still inside it: an alias that repeats a value elsewhere is not."""
+    import yaml
+
+    def children(node):
+        return iter(node.value if isinstance(node, yaml.SequenceNode) else
+                    [x for pair in node.value for x in pair])
+
+    if root is None or isinstance(root, yaml.ScalarNode):
+        return None
+    inside, done, path = {id(root)}, set(), [(root, children(root))]
+    while path:
+        node, rest = path[-1]
+        child = next(rest, None)
+        if child is None:     # every child of node walked
+            path.pop()
+            inside.discard(id(node))
+            done.add(id(node))
+        elif id(child) in inside:
+            return child
+        elif not isinstance(child, yaml.ScalarNode) and id(child) not in done:
+            inside.add(id(child))
+            path.append((child, children(child)))
+    return None
 
 
 def get_date(fm):
