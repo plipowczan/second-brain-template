@@ -39,3 +39,10 @@ Checks: `python tests/run_tests.py` — ALL PASS; `python tests/run_skill_tests.
 2 skipped (Linux and macOS only); `python dev/build_codex_files.py --check`,
 `python dev/check_manifest.py` and `openspec validate add-okf-export --strict` pass (Windows,
 local). The three new tests fail on 0ee58b1 and pass with the fix.
+
+Follow-up to R2-1, outside the Codex review: an automated security check of 2e6b798 found that
+only the note itself was tested for a link, while `os.walk` goes into a Windows junction, which
+is no symbolic link, so a note below a junction was still read from wherever it leads. Every
+part of the path below `content/` is now tested, for a symbolic link and for a junction by its
+reparse tag. A new test in `.claude/skills/brain-export/scripts/test_okf_export.py` (Windows
+only) covers it; no existing test changed. Fixed in afa054d.
