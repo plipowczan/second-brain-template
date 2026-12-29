@@ -215,6 +215,22 @@ class WhatIsInTheCopy(Base):
         self.assertNotIn("secret-word", copied)
         self.assertNotIn("outside-word", copied)
 
+    def test_a_note_below_a_junction_stays_home(self):
+        if sys.platform != "win32":     # elsewhere os.walk does not go into a linked folder
+            self.skipTest("junctions are Windows only")
+        self.put("HERBS/Mint.md", note())
+        elsewhere = tempfile.TemporaryDirectory()
+        self.addCleanup(elsewhere.cleanup)
+        (Path(elsewhere.name) / "Secret.md").write_text(note("secret-word\n"), encoding="utf-8")
+        made = subprocess.run(["cmd", "/c", "mklink", "/J", str(self.root / "content/HERBS/linked"),
+                               elsewhere.name], capture_output=True)
+        if made.returncode:
+            self.skipTest(f"no junction here: {made.stderr or made.stdout!r}")
+        folder, report = self.export("HERBS")
+        self.assertEqual(self.reasons(report), {"HERBS/linked/Secret.md": "symbolic link"})
+        copied = "".join(p.read_text(encoding="utf-8") for p in folder.rglob("*.md"))
+        self.assertNotIn("secret-word", copied)
+
     def test_a_folder_named_content_inside_content(self):
         self.put("content/HERBS/Mint.md", note())
         self.assertEqual(self.preview("content/HERBS")["folders"], {"content": 1})

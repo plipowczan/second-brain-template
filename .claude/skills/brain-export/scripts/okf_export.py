@@ -41,6 +41,7 @@ import os
 import posixpath
 import re
 import shutil
+import stat
 import sys
 import tempfile
 import time
@@ -582,8 +583,7 @@ def convert(root, folders, title):
     scope, chosen = select(notes, folders)
     texts, headers, left_out = {}, {}, []
     for rel in scope:
-        # a link may point outside the base or into a folder that stays home
-        reason = by_path(rel) or ("symbolic link" if (content / rel).is_symlink() else None)
+        reason = by_path(rel) or ("symbolic link" if through_link(content, rel) else None)
         detail = None
         if not reason:
             try:
@@ -625,6 +625,23 @@ def convert(root, folders, title):
         "sources": {kind: converter.sources[kind] for kind in ("url", "note", "description")},
         "readable_links": {"before": note_links(texts, set(notes)), "after": None},
     }
+
+
+def through_link(content, rel):
+    """Whether the note, or a folder above it below content/, is a symbolic link or a Windows
+    junction, which os.walk goes into. What a link leads to may lie outside the base or in a
+    folder that stays home. The junction test reads the reparse tag, as os.path.isjunction
+    does from Python 3.12 on."""
+    path = content
+    for part in rel.split("/"):
+        path = path / part
+        try:
+            tag = getattr(os.lstat(path), "st_reparse_tag", None)
+        except OSError:     # reading the note says why
+            return False
+        if path.is_symlink() or tag is not None and tag == stat.IO_REPARSE_TAG_MOUNT_POINT:
+            return True
+    return False
 
 
 def by_path(rel):

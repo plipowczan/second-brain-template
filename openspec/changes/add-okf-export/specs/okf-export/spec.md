@@ -47,9 +47,9 @@ Such files SHALL NOT be listed in the report.
 
 Without a question, the script SHALL leave out notes in a folder named `private` or
 `templates` or starting with `_` or `.`; notes marked `draft` or `private` with anything but
-no, or `publish` with no; notes named `index.md` or `log.md`; and notes that are symbolic
-links. Letter case and quotes SHALL NOT matter. The report SHALL list each such note with its
-reason.
+no, or `publish` with no; notes named `index.md` or `log.md`; and notes that are, or lie in a
+folder that is, a symbolic link or a Windows junction. Letter case and quotes SHALL NOT matter.
+The report SHALL list each such note with its reason.
 
 #### Scenario: Marks in other spellings
 - **WHEN** three notes have `Draft: "TRUE"`, `private: yes` and `publish: 'False'`
@@ -60,7 +60,7 @@ reason.
 - **THEN** it is not in the copy, and the report gives the reason `private folder`
 
 #### Scenario: Symbolic link
-- **WHEN** a note in `TOPIC/` is a symbolic link to a note in `TOPIC/private/` or outside the base
+- **WHEN** a note in `TOPIC/` is a symbolic link to a note in `TOPIC/private/` or outside the base, or lies below a junction in `TOPIC/`
 - **THEN** it is not in the copy, and the report gives the reason `symbolic link`
 
 ### Requirement: A note whose header cannot be read stays out
