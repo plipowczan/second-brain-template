@@ -11,12 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 - **`/b:lint` names two frontmatter mistakes that make `/b:export --okf` keep a note at
   home.** Until now only the export noticed them:
   - a line `---` with a space in front, inside the frontmatter and outside a `|` or `>`
-    block or a quoted value. It is most likely an end line typed with a space. YAML reads it
-    as part of the value above it, so `publish: false` turns into `false ---`, while
-    `/b:reindex` ends the frontmatter at that line and loses the keys below it;
+    block or a quoted value. It is most likely an end line typed with a space. YAML, and
+    with it `/b:reindex`, reads it as part of the value above it, so `publish: false`
+    turns into `false ---`;
   - a closing line with something after its `---`, such as `--- ` or `----`. OKF ends the
     frontmatter only at a line that is exactly `---`, so a tool that follows it reads past
-    this one into the note; after `----`, `/b:reindex` loses the whole frontmatter.
+    this one into the note, while `/b:lint` and `/b:reindex` end the frontmatter there.
 
   Both are listed under the new issue class `frontmatter_end`, with the line and what to
   change. The optional pre-commit hook does not block on it. When PyYAML is missing, the
