@@ -8,6 +8,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Added
+- **`/b:lint` names two more frontmatter mistakes that make `/b:export --okf` keep a note
+  at home.** Until now only the export noticed them:
+  - a first line with white space after its `---`, such as `--- `. OKF starts the
+    frontmatter only at a first line that is exactly `---`, so for a tool that follows it
+    the note has no type and no mark such as `publish: false`. It is listed under
+    `frontmatter_end`, with `line=1`;
+  - a value that holds itself through an alias, such as `rel: &x [*x]`. YAML loads it, and
+    `/b:reindex` reads the note, but the value cannot be written out again. It is listed
+    under the new issue class `alias_loop`, with the line where the value starts.
+
+  The optional pre-commit hook does not block on either. When PyYAML is missing, the report
+  says that `alias_loop` was not checked either.
+
+  Existing bases: nothing to do before the upgrade. The next `/b:lint` may list notes it
+  did not list before; each finding says what to change.
 - **`/b:lint` names two frontmatter mistakes that make `/b:export --okf` keep a note at
   home.** Until now only the export noticed them:
   - a line `---` with a space in front, inside the frontmatter and outside a `|` or `>`

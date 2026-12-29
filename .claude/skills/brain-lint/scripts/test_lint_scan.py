@@ -785,7 +785,8 @@ class TestOkfDefects(unittest.TestCase):
         self.assertEqual(self.scan({"T/N.md": text})["not_checked"], [])
         with mock.patch.dict(sys.modules, {"yaml": None}):   # import yaml fails
             res = self.scan({"T/N.md": text, "T/log.md": note(VALID_FM)})
-        self.assertEqual(res["not_checked"], ["invalid_yaml", "duplicate_key", "frontmatter_end"])
+        self.assertEqual(res["not_checked"],
+                         ["invalid_yaml", "duplicate_key", "frontmatter_end", "alias_loop"])
         self.assertEqual((res["counts"]["invalid_yaml"], res["counts"]["duplicate_key"]), (0, 0))
         self.assertEqual(res["counts"]["reserved_name"], 1)
 
@@ -813,11 +814,14 @@ def load_okf_export():
 
 class TestFrontmatterEnd(unittest.TestCase):
     """add-frontmatter-end-check: an indented `---` outside a written value, and a closing
-    line with something after its `---`. /b:export --okf keeps such a note at home."""
+    line with something after its `---`; add-frontmatter-start-and-alias-check: a first line
+    with white space after its `---`. /b:export --okf keeps such a note at home."""
 
     BODY = TestOkfDefects.BODY
     INDENTED = "an indented --- outside a | or > or quoted value"
     CLOSING = "the closing line is not exactly ---"
+    OPENING = "the first line of the file is not exactly ---"
+    ALIAS = "a value that holds itself through an alias"
 
     def scan(self, text):
         """The issues of the note content/T/N.md that holds text. It is written as bytes, so
@@ -895,9 +899,50 @@ class TestFrontmatterEnd(unittest.TestCase):
                          [self.finding(4, self.INDENTED), self.finding(5, self.CLOSING)])
 
     def test_notes_without_frontmatter_give_nothing(self):
-        for text in ("# N\n" + self.BODY, "---\ntype: tool\n" + self.BODY, "---\n---\n" + self.BODY):
+        for text in ("# N\n" + self.BODY, "---\ntype: tool\n" + self.BODY, "---\n---\n" + self.BODY,
+                     "--- \ntype: tool\n" + self.BODY):
             with self.subTest(text[:12]):
                 self.assertEqual(self.ends(text), [])
+
+    # --- the first line
+
+    def test_first_line_with_white_space_after_its_dashes(self):
+        clean = self.scan("---\ntype: tool\ntitle: N\n---\n" + self.BODY)
+        for opening in ("--- ", "---  ", "--- \r", "---\ufeff"):
+            with self.subTest(opening):
+                found = self.scan(opening + "\ntype: tool\ntitle: N\n---\n" + self.BODY)
+                self.assertEqual(found.get("frontmatter_end"), [self.finding(1, self.OPENING)])
+                found.pop("frontmatter_end")
+                self.assertEqual(found, {k: v for k, v in clean.items() if k != "frontmatter_end"})
+
+    def test_first_line_with_a_character_yaml_refuses_after_its_dashes(self):
+        for opening in ("---\t", "---\u00a0", "---\x0c"):
+            with self.subTest(repr(opening)):
+                found = self.scan(opening + "\ntype: tool\ntitle: N\n---\n" + self.BODY)
+                self.assertEqual(found.get("frontmatter_end"), [self.finding(1, self.OPENING)])
+                self.assertEqual(len(found["invalid_yaml"]), 1)     # as before
+
+    def test_first_line_of_windows(self):
+        text = "---\r\ntype: tool\r\n---\r\n" + self.BODY.replace("\n", "\r\n")
+        self.assertEqual(self.ends(text), [])
+        self.assertEqual(self.ends(text.replace("---\r\n", "--- \r\n", 1)),
+                         [self.finding(1, self.OPENING)])
+
+    def test_first_line_is_named_when_the_yaml_does_not_load(self):
+        found = self.scan("--- \ntitle: a: b\n---\n" + self.BODY)
+        self.assertEqual(len(found["invalid_yaml"]), 1)
+        self.assertEqual(found.get("frontmatter_end"), [self.finding(1, self.OPENING)])
+
+    def test_first_and_closing_line_in_one_note(self):
+        self.assertEqual(self.ends("--- \ntype: tool\n--- \n" + self.BODY),
+                         [self.finding(1, self.OPENING), self.finding(3, self.CLOSING)])
+
+    def test_first_lines_the_export_reads_as_no_header_are_not_named(self):
+        # The export copies these files as notes without a header; which reader is right is
+        # a question for the export, not for this class.
+        for opening in ("----", "---x", "--- # c"):
+            with self.subTest(opening):
+                self.assertEqual(self.ends(opening + "\ntype: tool\n---\n" + self.BODY), [])
 
     # --- the class
 
@@ -934,6 +979,19 @@ class TestFrontmatterEnd(unittest.TestCase):
         "closing --- x": "---\ntype: tool\n--- x\n",
         "closing ---x": "---\ntype: tool\n---x\n",
         "closing ----, a rule further down": "---\ntype: tool\n----\nText.\n\n---\n",
+        "opening with a space": "--- \ntype: tool\n---\n",
+        "opening with two spaces": "---  \ntype: tool\n---\n",
+        "opening with a space, CRLF": "--- \r\ntype: tool\r\n---\r\n",
+        "opening with a tab": "---\t\ntype: tool\n---\n",
+        "opening with a no-break space": "---\u00a0\ntype: tool\n---\n",
+        "opening with a byte-order mark after it": "---\ufeff\ntype: tool\n---\n",
+        "opening and closing with a space": "--- \ntype: tool\n--- \n",
+        "a list that holds itself": "---\ntype: tool\nrel: &x [*x]\n---\n",
+        "a mapping that holds itself": "---\ntype: tool\nrel: &x {a: *x}\n---\n",
+        "a loop further down": "---\ntype: tool\nitems:\n  - a\n  - &y\n    b: [c, *y]\n---\n",
+        "a loop through another value": "---\ntype: tool\nrel: &x [&y [*x, *y]]\n---\n",
+        "two loops": "---\ntype: tool\na: &x [*x]\nb: &y {c: *y}\n---\n",
+        "a merge of itself": "---\ntype: tool\nrel: &x {<<: *x}\n---\n",
         # read by the export
         "plain": "---\ntype: tool\n---\n",
         "CRLF": "---\r\ntype: tool\r\n---\r\n",
@@ -944,10 +1002,15 @@ class TestFrontmatterEnd(unittest.TestCase):
         "in a flow list": "---\ntype: tool\ntags: [a,\n  ---]\n---\n",
         "in a block of a list": "---\ntype: tool\nitems:\n  - |\n    ---\n---\n",
         "a document end": "---\ntype: tool\n...\n---\n",
+        "a value used twice": "---\ntype: tool\na: &x [1]\nb: *x\n---\n",
+        "a value twice in one list": "---\ntype: tool\na: &x {k: v}\nb: [*x, *x]\n---\n",
+        "a scalar used twice": "---\ntype: tool\na: &x 1\nb: *x\n---\n",
     }
 
     @unittest.skipIf(load_okf_export() is None, "needs PyYAML and brain-export's okf_export.py")
     def test_lint_lists_what_the_export_refuses_for_its_end(self):
+        """Both ends of the frontmatter (frontmatter_end) and a value that holds itself
+        (alias_loop): the export refuses exactly the headers lint lists, at the same line."""
         okf = load_okf_export()
         verdicts = set()
         for name, header in self.AGREE.items():
@@ -958,14 +1021,101 @@ class TestFrontmatterEnd(unittest.TestCase):
                     refused = None
                 except okf.HeaderError as e:
                     refused = str(e)
-                found = self.ends(text)
-                self.assertEqual(bool(found), refused is not None, (found, refused))
+                found = self.scan(text)
+                ends, loops = found.get("frontmatter_end", []), found.get("alias_loop", [])
+                self.assertEqual(bool(ends + loops), refused is not None, (ends, loops, refused))
                 m = re.fullmatch(r"line (\d+): (.*)", refused or "")
                 if m and m.group(2) in (self.INDENTED, self.CLOSING):
                     verdicts.add(m.group(2))
-                    self.assertIn(self.finding(m.group(1), m.group(2)), found)
+                    self.assertIn(self.finding(m.group(1), m.group(2)), ends)
+                if m and m.group(2) == self.ALIAS:
+                    verdicts.add(self.ALIAS)
+                    self.assertEqual(loops, [f"T/N.md (line={m.group(1)})"])
+                if refused == self.OPENING:
+                    verdicts.add(self.OPENING)
+                    self.assertIn(self.finding(1, self.OPENING), ends)
                 verdicts.add("read" if refused is None else "refused")
-        self.assertEqual(verdicts, {self.INDENTED, self.CLOSING, "read", "refused"})
+        self.assertEqual(verdicts, {self.INDENTED, self.CLOSING, self.OPENING, self.ALIAS,
+                                    "read", "refused"})
+
+
+class TestAliasLoop(unittest.TestCase):
+    """add-frontmatter-start-and-alias-check: a list or mapping that holds itself through an
+    alias. PyYAML loads it; /b:export --okf keeps the note at home."""
+
+    BODY = TestOkfDefects.BODY
+
+    def scan(self, *lines):
+        """The issues of content/T/N.md, whose frontmatter is `type: tool` and lines."""
+        return TestFrontmatterEnd.scan(self, "---\ntype: tool\n" + "\n".join(lines)
+                                       + "\n---\n" + self.BODY)
+
+    def loops(self, *lines):
+        return self.scan(*lines).get("alias_loop", [])
+
+    def test_list_that_holds_itself(self):
+        found = self.scan("rel: &x [*x]")
+        self.assertEqual(found.get("alias_loop"), ["T/N.md (line=3)"])
+        self.assertEqual((found["invalid_yaml"], found["duplicate_key"]), ([], []))
+
+    def test_other_loops(self):
+        cases = {("rel: &x {a: *x}",): 3,
+                 ("rel: &x", "  a:", "    - *x"): 3,
+                 ("items:", "  - a", "  - &y", "    b: [c, *y]"): 5,
+                 ("rel: &x [&y [*x, *y]]",): 3,
+                 ("rel: &x {<<: *x}",): 3,
+                 ("title: N", "a:", "  b: &x", "    c: *x"): 5}
+        for lines, at in cases.items():
+            with self.subTest(lines):
+                self.assertEqual(self.loops(*lines), [f"T/N.md (line={at})"])
+
+    def test_one_finding_per_note(self):
+        self.assertEqual(self.loops("a: &x [*x]", "b: &y {c: *y}"), ["T/N.md (line=3)"])
+
+    def test_values_an_alias_repeats(self):
+        for lines in (("a: &x [1]", "b: *x"), ("a: &x {k: v}", "b: [*x, *x]"),
+                      ("a: &x 1", "b: *x", "c: [*x]"), ("a: &x [1]", "b: &y [*x, *x]", "c: [*y, *x]")):
+            with self.subTest(lines):
+                found = self.scan(*lines)
+                self.assertEqual((found.get("alias_loop"), found["invalid_yaml"]), ([], []))
+
+    def test_not_checked_when_the_yaml_does_not_compose(self):
+        found = self.scan("title: a: b", "rel: &x [*x]")
+        self.assertEqual(len(found["invalid_yaml"]), 1)
+        self.assertEqual(found.get("alias_loop"), [])
+
+    def test_a_deep_header_does_not_end_the_walk(self):
+        import yaml
+        mark = yaml.Mark("", 0, 0, 0, None, None)
+        top = node = yaml.SequenceNode("tag:yaml.org,2002:seq", [], mark, mark)
+        for _ in range(sys.getrecursionlimit() * 3):
+            child = yaml.SequenceNode("tag:yaml.org,2002:seq", [], mark, mark)
+            node.value.append(child)
+            node = child
+        self.assertIsNone(lint_scan.alias_loop(top))
+        node.value.append(top)
+        self.assertIs(lint_scan.alias_loop(top), top)
+
+    def test_a_deep_header_with_a_loop(self):
+        depth = 100
+        found = self.scan("rel: &x " + "[" * depth + "*x" + "]" * depth)
+        self.assertEqual(found.get("alias_loop"), ["T/N.md (line=3)"])
+
+    def test_not_checked_without_pyyaml(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "content" / "T" / "N.md"
+            path.parent.mkdir(parents=True)
+            path.write_text("---\ntype: tool\nrel: &x [*x]\n---\n" + self.BODY, encoding="utf-8")
+            with mock.patch.dict(sys.modules, {"yaml": None}):   # import yaml fails
+                res = lint_scan.scan(str(Path(d) / "content"))
+        self.assertIn("alias_loop", res["not_checked"])
+        self.assertEqual(res["counts"].get("alias_loop"), 0)
+
+    def test_the_class_is_an_issue(self):
+        with tempfile.TemporaryDirectory() as d:
+            res = lint_scan.scan(d)
+        self.assertIn("alias_loop", res["issues"])
+        self.assertNotIn("alias_loop", res["warnings"])
 
 
 if __name__ == "__main__":

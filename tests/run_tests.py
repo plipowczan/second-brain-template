@@ -271,9 +271,10 @@ def lint_warnings_case():
 
 def hook_placement_case():
     """With the pre-commit hook on, a note outside its type's folders is a warning and the
-    commit goes through, and so does one with a key written twice or with a closing line
-    `--- `, issues that do not block. A note without a type and one without frontmatter in
-    the same base are blocked, which shows the hook ran."""
+    commit goes through, and so does one with a key written twice, with a closing or a first
+    line `--- `, or with a value that holds itself through an alias, issues that do not block.
+    A note without a type and one without frontmatter in the same base are blocked, which
+    shows the hook ran."""
     sys.path.insert(0, str(UPGRADE_SCRIPTS))
     import fixtures as fx
 
@@ -316,6 +317,23 @@ def hook_placement_case():
               scan["counts"]["frontmatter_end"] == 1, scan["issues"]["frontmatter_end"])
         r = commit("closing line with a space")
         check("pre-commit hook lets a closing line with a space through", r.returncode == 0,
+              r.stdout + r.stderr)
+        note.write_text(NOTE_A.replace("---\n", "--- \n", 1), encoding="utf-8")
+        scan = json.loads(run(base / lint_dir / "lint_scan.py", cwd=str(base)).stdout)
+        check("lint_scan names a first line with a space after its ---",
+              scan["issues"]["frontmatter_end"] == [
+                  "content/AI/BOOKS/Alpha.md (line=1, problem=the first line of the file is not exactly ---)"],
+              scan["issues"]["frontmatter_end"])
+        r = commit("first line with a space")
+        check("pre-commit hook lets a first line with a space through", r.returncode == 0,
+              r.stdout + r.stderr)
+        note.write_text(NOTE_A.replace('tags: ["x"]', 'tags: ["x"]\nrel: &x [*x]'), encoding="utf-8")
+        scan = json.loads(run(base / lint_dir / "lint_scan.py", cwd=str(base)).stdout)
+        check("lint_scan names a value that holds itself through an alias",
+              scan["issues"]["alias_loop"] == ["content/AI/BOOKS/Alpha.md (line=5)"]
+              and scan["counts"]["frontmatter_end"] == 0, scan["issues"]["alias_loop"])
+        r = commit("value that holds itself")
+        check("pre-commit hook lets a value that holds itself through", r.returncode == 0,
               r.stdout + r.stderr)
         untyped = base / "content" / "AI" / "Untyped.md"
         untyped.write_text(NOTE_B.replace("type: knowledge-note\n", ""), encoding="utf-8")
