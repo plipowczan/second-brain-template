@@ -179,6 +179,14 @@ class Source:
             return False
         return self.matches_state(index, state, manifest)
 
+    def holds_release(self, version: str, source: "Source") -> bool:
+        """Are this tree's template files exactly those `source` knows for its release
+        `version`: the ones its history index lists, or its own when that is its version?
+        Unlike proven_release, no tag of this tree counts."""
+        man, state = source.manifest, source.index.releases().get(version)
+        return (state is not None and self.matches_state(source.index, state, man)
+                or version == source.version and self.indexed(man) == source.indexed(man))
+
     def describe(self) -> dict:
         return {"kind": self.kind, "location": self.location, "version": self.version,
                 "commit": self.commit, "ref": self.ref, "release": self.release,

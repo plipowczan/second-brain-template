@@ -87,6 +87,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   its next run opens one index-refresh pull request for them.
 
 ### Security
+- **`/b:upgrade --adopt` accepts a release given with `--base` by its files only.** Adoption
+  without a network needs an older release that you hand over, and the dry run renders your
+  instruction files with that release's own script. The release now has to hold exactly the
+  template files that the source you agreed to lists for it. A version number or a tag in
+  what you hand over no longer counts, and only a script among those files is run. A clone
+  is read at the tag of the release it is needed for, whatever it has checked out.
+
+  Existing bases: nothing to do. This concerns only the first adoption of a base without
+  `.kb-template.json`, and only with `--base`.
 - **`/b:upgrade` reads a git clone without using the clone's own git settings.** `fetch`
   has to read a named source before it can tell you where it comes from. For a clone it ran
   git inside it, and git follows the configuration of the repository it works in. Now it

@@ -15,7 +15,7 @@ Each task is one commit with its tests, which fail before the change.
       `--source` and as `--base` start nothing, with and without consent; no temporary folder
       is left; a linked working tree and a remote-tracking branch are read; a clone that
       cannot be copied is refused with the reason.
-- [ ] 1.2 `--base` is proven by content, and a renderer is a template file (design D2):
+- [x] 1.2 `--base` is proven by content, and a renderer is a template file (design D2):
       `sources.py`, `planner.py`. Tests: a clone with R's files is accepted; a clone or an
       archive with R's version or tag and a changed, missing or added template file is
       refused before its renderer runs; a `render.py` outside the template files is not run.

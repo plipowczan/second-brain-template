@@ -40,11 +40,12 @@ def diff_text(path: str, old: bytes | None, new: bytes | None) -> str:
     return "".join(difflib.unified_diff(a, b, f"a/{path} (local)", f"b/{path} (template)"))
 
 
-def find_render_py(files: dict[str, bytes]) -> bytes | None:
-    if RENDER_PY in files:
-        return files[RENDER_PY]
-    for path in sorted(files):
-        if path.startswith(".claude/skills/") and path.endswith("/scripts/render.py"):
+def find_render_py(files: dict[str, bytes], manifest: kt.Manifest) -> bytes | None:
+    """The tree's renderer. Only a template file counts: the files `manifest` leaves out
+    took no part in the comparison that proved a `--base` (base_tree)."""
+    for path in [RENDER_PY] + sorted(files):
+        if (path in files and manifest.classify(path) == "owned"
+                and path.startswith(".claude/skills/") and path.endswith("/scripts/render.py")):
             return files[path]
     return None
 
@@ -230,7 +231,7 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
     """
     if values is None:
         values = read_values(instance)
-    code = find_render_py(new_files)
+    code = find_render_py(new_files, manifest)
     entries, payload, questions = [], {}, []
     git = None
     for out, template in sorted(manifest.rendered.items()):
@@ -247,7 +248,8 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
             r_tpl = adopt_files.get(template)
             r_out = None
             if r_tpl is not None and values is not None:
-                r_out, r_missing, _ = render(find_render_py(adopt_files), r_tpl, values)
+                r_out, r_missing, _ = render(find_render_py(adopt_files, manifest), r_tpl,
+                                             values)
                 # Values that leave R's rendering short record the file as not provably
                 # untouched; the summary names the keys (design D1).
                 e["r_missing"] = r_missing or []
@@ -266,7 +268,7 @@ def plan_rendered(instance: Path, manifest: kt.Manifest, new_files: dict[str, by
             e["missing"], e["flags"] = needed_keys(code, tpl)
             if r_tpl is not None:
                 # An adoption renders R's template too: the values must cover both (D1).
-                r_keys, r_flags = needed_keys(find_render_py(adopt_files), r_tpl)
+                r_keys, r_flags = needed_keys(find_render_py(adopt_files, manifest), r_tpl)
                 e["missing"] = sorted(set(e["missing"]) | set(r_keys))
                 e["flags"] = sorted(set(e["flags"]) | set(r_flags))
         else:
@@ -781,7 +783,9 @@ def nearest_release(instance: Path, source: sources.Source) -> tuple[str, dict[s
 
 def base_tree(source: sources.Source, release: str, base: str | None, opener) -> sources.Source:
     """Release R's own content (design D9): the source itself only when it is R's
-    release, else the tag of a git-clone source, `--base`, or a download."""
+    release, else the tag of a git-clone source, `--base`, or a download. R's renderer
+    runs in the dry run, so `--base` has to hold R's files as the source knows them; the
+    version, tag or commit it carries proves nothing."""
     man, index = source.manifest, source.index
     if release == source.version and source.proven_release(release, index, man):
         return source
@@ -790,13 +794,14 @@ def base_tree(source: sources.Source, release: str, base: str | None, opener) ->
         if tagged is not None:
             return tagged
     if base:
-        b = sources.resolve(base, require_manifest=False)
-        if b.version not in (None, release) or not (
-                b.version == release and b.release
-                or b.proven_release(release, index, man)
-                or (release == source.version and b.indexed(man) == source.indexed(man))):
+        path = Path(base).expanduser()
+        b = sources.from_git_tag(path, f"v{release}") if kt.is_git_root(path) else None
+        b = b or sources.resolve(base, require_manifest=False)
+        if b.version not in (None, release) or not b.holds_release(release, source):
             raise kt.TemplateError(
-                f"--base {base} is not the release v{release} this adoption needs")
+                f"--base {base} is not the release v{release} this adoption needs: its "
+                "template files are not the ones the source lists for that release. Nothing "
+                "was changed.")
         return b
     try:
         return sources.download(man.repository, release, opener)

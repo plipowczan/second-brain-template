@@ -375,6 +375,69 @@ class BaseContentTest(AdoptCase):
         self.assertEqual(code, 1)
         self.assertIn("not the release v0.1.0", err)
 
+    # --- what --base has to be (tighten-source-and-privacy-checks, D2)
+
+    RENDERER = ".claude/skills/onboard/scripts/render.py"
+
+    def noting(self) -> bytes:
+        """A working render.py that leaves a file behind when it is loaded."""
+        self.ran = self.tmp.path / "ran.txt"
+        return fx.RENDER_PY + (f"\nimport pathlib\npathlib.Path({str(self.ran)!r})"
+                               ".write_text('x')\n").encode("utf-8")
+
+    def as_zip(self, files) -> Path:
+        path = self.tmp.path / "given.zip"
+        path.write_bytes(fx.zip_bytes(enc(files)))
+        return path
+
+    def as_clone(self, files) -> Path:
+        repo = self.tmp.path / f"given-{len(list(self.tmp.path.iterdir()))}"
+        fx.git_init(repo)
+        fx.commit_tree(repo, enc(files), "release 0.1.0", tag="v0.1.0")
+        return repo
+
+    def test_clone_of_the_template_as_the_base(self):
+        # The whole template, checked out past R: R is read from its tag.
+        base = self.instance(P0)
+        code, out, err, plan = self.plan(base, self.zip3, "--adopt", "--base", str(self.repo))
+        self.assertEqual(code, 0, err)
+        self.assertEqual((plan["base"]["kind"], plan["stamp"]["commit"]), ("git", self.shas["P1"]))
+        by_clone = (plan["actions"], plan["stamp"]["files"], plan["rendered"])
+        code, out, err, plan = self.plan(base, self.zip3, "--adopt", "--base", str(self.zip1))
+        self.assertEqual((plan["actions"], plan["stamp"]["files"], plan["rendered"]), by_clone)
+
+    def test_base_with_other_template_files_is_refused(self):
+        # Its version, its tag and most of its files are right; one template file is not.
+        noting = self.noting()
+        manifest = fx.manifest("0.1.0")
+        cases = {
+            "changed": {**P1, self.RENDERER: noting},
+            "changed, with a manifest": {**P1, self.RENDERER: noting, kt.MANIFEST: manifest},
+            "added": {**P1, ".claude/skills/a/scripts/render.py": noting},
+            "missing": {k: v for k, v in P1.items() if k != "LICENSE"},
+        }
+        base = self.instance(P1)
+        before = fx.tree_hashes(base)
+        for name, files in cases.items():
+            for make in (self.as_zip, self.as_clone):
+                with self.subTest(name, base=make.__name__):
+                    code, out, err, plan = self.plan(base, self.zip3, "--adopt",
+                                                     "--base", str(make(files)))
+                    self.assertEqual(code, 1)
+                    self.assertIn("is not the release v0.1.0", err)
+                    self.assertFalse(self.ran.exists())
+        self.assertEqual(fx.tree_hashes(base), before)
+
+    def test_only_a_template_file_is_the_renderer(self):
+        # A path the manifest excludes is outside the comparison, so it is never loaded.
+        noting = self.noting()
+        given = self.as_zip({**P1, ".claude/skills/__pycache__/scripts/render.py": noting})
+        code, out, err, plan = self.plan(self.instance(P1), self.zip3, "--adopt",
+                                         "--base", str(given))
+        self.assertEqual(code, 0, err)
+        self.assertFalse(self.ran.exists())
+        self.assertTrue(plan["stamp"]["rendered"]["AGENTS.md"]["output_hash"])
+
     def test_release_zip_is_its_own_base(self):
         base = self.instance(P2)
         code, out, err, plan = self.plan(base, self.zip3, "--adopt")
