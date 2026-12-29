@@ -86,6 +86,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   its next run opens one index-refresh pull request for them.
 
 ### Security
+- **`/b:export` packs only notes that lie in the base.** A note that is a symbolic link or a
+  Windows junction, or lies in a folder that is one, was packed with the text it leads to,
+  which may lie outside the base or in a folder you keep private. Now it is left out and
+  listed under `skipped_links` in the script's receipt, as `/b:export --okf` already does. A
+  path that leaves `content/` is refused, and no bundle is written.
+
+  Existing bases: nothing to do. If you use links on purpose, name the note's real path.
 - **The operation log hides note paths when it cannot check them for private terms.**
   `oplog.py` learns your "Always cut" terms through the export skill's `privacy_sweep.py`. In
   a base without that script it wrote every path as it was, and put a notice in the terminal.
