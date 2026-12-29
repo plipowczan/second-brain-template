@@ -238,6 +238,13 @@ class WhatIsInTheCopy(Base):
         self.assertEqual(self.preview("content/HERBS")["folders"], {"content": 1})
         self.assertEqual(self.preview("HERBS")["folders"], {"HERBS": 1})
 
+    def test_a_folder_content_without_notes_inside_content_stops_the_run(self):
+        self.put("HERBS/Mint.md", note())
+        self.put("content/HERBS/photo.png", b"")
+        code, report, err = self.run_main("--preview", "content/HERBS")
+        self.assertEqual((code, report), (1, None))
+        self.assertIn("content/HERBS", err)
+
     def test_a_name_that_is_no_folder_stops_the_run(self):
         self.put("HERBS/Mint.md", note())
         (self.root / "content/EMPTY").mkdir()

@@ -54,7 +54,7 @@ A note in scope is left out, without a question, and listed with the first reaso
 | `infrastructure` | a folder in its path, or the file, starts with `_` or `.` |
 | `template` | a folder in its path is named `templates`, in any letter case |
 | `reserved name` | the file is `index.md` or `log.md`, in any letter case (OKF §3.1) |
-| `symbolic link` | the file, or a folder in its path, is a symbolic link or a Windows junction: what it points to may lie outside the base or in a folder that stays home |
+| `symbolic link` | the file, or a folder between it and `content/`, is a symbolic link or a Windows junction: what it points to may lie outside the base or in a folder that stays home. A linked `content/` is the base itself, as for every other script |
 | `unreadable` | the file cannot be opened or is not UTF-8 |
 | `header` | the header cannot be read (D3); the detail says why |
 | `marked draft`, `marked private` | the header has `draft` or `private` with a value other than no |

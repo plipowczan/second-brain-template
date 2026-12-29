@@ -126,7 +126,7 @@ class Names:
         return self.stems.get(stem) or self.folded.get(fold(stem))
 
 
-def select(notes, folders):
+def select(notes, folders, content):
     """The notes in the named folders and below, or all of them; and the folders' real names."""
     known = set()
     for note in notes:
@@ -135,10 +135,11 @@ def select(notes, folders):
     chosen = set()
     for given in folders:
         name = given.replace("\\", "/").removeprefix("./").strip("/")
-        # relative to content/; `content/TOPIC` means TOPIC only when content/content/TOPIC is none
+        # relative to content/; `content/TOPIC` means TOPIC only when there is no folder
+        # content/content/TOPIC, with notes or without
         for name in dict.fromkeys((name, name.removeprefix("content/"))):
             found = {name} & known or {k for k in known if fold(k) == fold(name)}
-            if found:
+            if found or (content / name).is_dir():
                 break
         if not found:
             raise Refused(f"{given!r} is no folder with notes below content/. Name folders only, "
@@ -580,7 +581,7 @@ def convert(root, folders, title):
     {path: [target]}, and the report without the keys that need the finished copy."""
     content = root / "content"
     notes, others = walk(content)
-    scope, chosen = select(notes, folders)
+    scope, chosen = select(notes, folders, content)
     texts, headers, left_out = {}, {}, []
     for rel in scope:
         reason = by_path(rel) or ("symbolic link" if through_link(content, rel) else None)
