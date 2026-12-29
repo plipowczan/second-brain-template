@@ -290,6 +290,27 @@ class Headers(Base):
         self.assertTrue(all(x["detail"] for x in report["left_out"]), report["left_out"])
         self.assertEqual(report["notes"]["exported"], 1)
 
+    def test_a_first_line_that_only_starts_with_dashes_keeps_the_mark(self):
+        """OKF reads no header after a first line such as `----`, but lint reads the lines
+        below it as one: a `publish: false` there must keep the note at home."""
+        rest = "type: x\npublish: false\n---\n\nBody\n"
+        firsts = {"comment": "--- # c", "four dashes": "----", "a letter": "---x",
+                  "an anchor": "--- &x"}
+        for name, first in firsts.items():
+            self.put(f"HERBS/{name}.md", f"{first}\n{rest}")
+            self.put(f"HERBS/{name}, CRLF.md", f"{first}\n{rest}".replace("\n", "\r\n"))
+        self.put("HERBS/a space.md", f"--- \n{rest}")
+        self.put("HERBS/Sage.md", "# Sage\n\n----\n--- # c\n")
+        self.put("HERBS/Mint.md", note())
+        folder, report = self.export()
+        held = {name + crlf: "line 1: the opening line is not exactly ---"
+                for name in firsts for crlf in ("", ", CRLF")}
+        held["a space"] = "the first line of the file is not exactly ---"
+        self.assertEqual({x["path"]: (x["reason"], x["detail"]) for x in report["left_out"]},
+                         {f"HERBS/{name}.md": ("header", why) for name, why in held.items()})
+        self.assertEqual(sorted(p.name for p in (folder / "HERBS").iterdir()),
+                         ["Mint.md", "Sage.md", "index.md"])
+
     def test_an_indented_dash_line_in_a_value_does_not_end_the_header(self):
         self.put("HERBS/Rule.md", "---\ntype: x\nsummary: |\n  Before\n  ---\n  After\n---\n"
                                   "See [[Mint]]\n")

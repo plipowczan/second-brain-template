@@ -37,6 +37,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   frontmatter that cannot be read) and what becomes of the links. Then there is one
   question. The folder appears only after the copy was checked.
 
+  A note whose first line starts with `---` but is not exactly `---`, such as `----` or
+  `--- # draft`, stays home too, with the reason `header` and line 1: `/b:lint` reads the
+  lines below it as frontmatter, so a `publish: false` there must not be missed.
+
   **The copy is for your own tools. Titles and text are in it unchanged, so do not send it
   on.** `--public --okf` is refused for that reason. `/b:export` without `--okf`, with or
   without `--public`, works as before. Images and other files are not copied.
