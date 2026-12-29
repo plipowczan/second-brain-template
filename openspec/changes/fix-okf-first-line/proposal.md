@@ -15,7 +15,8 @@ Other readers in this repository take such a file for a note with a header.
 reads `publish: false` below it, and the owner has every reason to think the note is
 marked. Reproduced with `--preview` on a temporary base: a note with `publish: false` below
 each of the four first lines, with LF and with CRLF, was in the copy; the one below `--- `
-was not.
+was not. So was a note with only CR line ends: lint reads it in text mode and sees its
+header, while the export sees one long first line that starts with `---`.
 
 The export is not released yet. This closes the gap before the release that ships it.
 

@@ -16,9 +16,9 @@ read, a literal test of the first line, the existing detail kept, a new requirem
       not.
 - [x] 1.2 Test (`test_okf_export.py`), failing before 1.3: an export with one ordinary note,
       one note without a header that has `----` and `--- # c` further down, and a note with
-      `publish: false` below each of the four first lines, with LF and with CRLF, plus one
-      below `--- `. Only the ordinary note and the one without a header are copied; each of
-      the eight keeps the reason `header` and the detail
+      `publish: false` below each of the four first lines, with LF and with CRLF, one with
+      only CR line ends, plus one below `--- `. Only the ordinary note and the one without a
+      header are copied; each of the nine keeps the reason `header` and the detail
       `line 1: the opening line is not exactly ---`; the `--- ` note keeps
       `the first line of the file is not exactly ---`.
 - [x] 1.3 `okf_export.py`: in `read_header`, after the existing first-line rule, a first
