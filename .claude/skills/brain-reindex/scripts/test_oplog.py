@@ -21,8 +21,8 @@ import oplog  # noqa: E402
 
 HEADER = (b"# Operation log\n\n| When (UTC) | Operation | What | Notes |\n"
           b"|---|---|---|---|\n")
-# A base whose owner deleted brain-export has no masking to test (oplog then writes
-# unmasked rows; test_privacy_script_missing covers that case everywhere).
+# A base whose owner deleted brain-export has no masking of single terms to test (what
+# oplog does then, test_privacy_script_missing and the tests after it cover everywhere).
 HAS_PRIVACY = (oplog.PRIVACY_DIR / oplog.PRIVACY_SCRIPT).is_file()
 needs_privacy = unittest.skipUnless(HAS_PRIVACY, "brain-export/scripts/privacy_sweep.py is not installed")
 PRIVACY_LOCAL = "## Always cut\n\n- \"Acme Labs\" — client\n"
@@ -305,18 +305,50 @@ class TestPrivacy(VaultCase):
         self.append("--op", "ingest", "--note", "CLIENTS/Acme/Labs/Plan.md")
         self.assertEqual(self.read()[0]["notes"], ["[private]"])
 
+    def without_script(self, *args):
+        """oplog.main with a folder that has no privacy_sweep.py; (exit code, out, err)."""
+        with tempfile.TemporaryDirectory() as empty, \
+                mock.patch.object(oplog, "PRIVACY_DIR", Path(empty)):
+            return run_here(self.root, *args)
+
     def test_privacy_script_missing(self):
+        # What the terms are cannot be read, so no path is written.
         self.privacy()
-        with tempfile.TemporaryDirectory() as empty:
-            err = io.StringIO()
-            with mock.patch.object(oplog, "PRIVACY_DIR", Path(empty)), \
-                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-                code = oplog.main(["--root", str(self.root), "append", "--op", "ingest",
-                                   "--note", "CLIENTS/acme-labs/Plan.md",
-                                   "--at", "2026-11-27T14:03"])
-        self.assertEqual(code, 0)
-        self.assertEqual(err.getvalue(), oplog.NOTICE + "\n")
-        self.assertEqual(self.read()[0]["notes"], ["CLIENTS/acme-labs/Plan.md"])
+        code, out, err = self.without_script(
+            "append", "--op", "ingest", "--count", "created=2", "--note",
+            "CLIENTS/acme-labs/Plan.md", "--note", "TOOLS/Foo.md", "--at", "2026-11-27T14:03")
+        self.assertEqual((code, err), (0, oplog.MASKED_NOTICE + "\n"))
+        self.assertEqual(self.read(), [{"time": "2026-11-27 14:03", "op": "ingest",
+                                        "counts": {"created": 2},
+                                        "notes": ["[private]", "[private]"], "more": 0}])
+
+    def test_privacy_script_missing_and_nothing_listed(self):
+        # No privacy file, and one with nothing but commented-out examples, as it ships.
+        shipped = ("# Privacy rules\n\nAdd terms, one per line:\n\n## Always cut\n\n"
+                   "<!-- - \"Acme Corp\" — a client -->\n<!--\n- Falcon\n-->\n")
+        for text in (None, shipped):
+            with self.subTest(text):
+                if text:
+                    self.privacy(text)
+                code, out, err = self.without_script("append", "--op", "ingest", "--note",
+                                                     "TOOLS/Foo.md")
+                self.assertEqual((code, err), (0, oplog.NOTICE + "\n"))
+                self.assertEqual(self.read()[-1]["notes"], ["TOOLS/Foo.md"])
+
+    def test_privacy_script_missing_and_the_file_unclear(self):
+        # Any list item outside a comment may be a term, wherever it stands.
+        for text in ("- Falcon\n", "## Always cut\n\n  * Falcon\n", "## Notes\n\n+ Falcon\n",
+                     "## Always cut\n\n<!-- - never closed\n- Falcon\n"):
+            with self.subTest(text):
+                self.privacy(text)
+                self.without_script("append", "--op", "ingest", "--note", "TOOLS/Foo.md")
+                self.assertEqual(self.read()[-1]["notes"], ["[private]"])
+
+    def test_privacy_script_missing_and_the_file_unreadable(self):
+        (self.root / "content" / "_privacy.local.md").write_bytes(b"- \xff\xfe\n")
+        code, out, err = self.without_script("append", "--op", "ingest", "--note", "TOOLS/Foo.md")
+        self.assertEqual(code, 1)
+        self.assertFalse(self.log.exists())
 
     @needs_privacy
     def test_privacy_script_present_again_after_missing(self):
@@ -529,15 +561,13 @@ class TestSlug(VaultCase):
 
     def test_private_check_unavailable(self):
         self.privacy()
-        err = io.StringIO()
-        out = io.StringIO()
-        with tempfile.TemporaryDirectory() as empty:
-            with mock.patch.object(oplog, "PRIVACY_DIR", Path(empty)), \
-                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                code = oplog.main(["slug", "--root", str(self.root), "Acme Labs"])
-        self.assertEqual(code, 0)
-        self.assertEqual(out.getvalue(), "acme-labs\n")
-        self.assertEqual(err.getvalue(), oplog.NOTICE + "\n")
+        with tempfile.TemporaryDirectory() as empty, \
+                mock.patch.object(oplog, "PRIVACY_DIR", Path(empty)):
+            self.assertEqual(run_here(self.root, "slug", "Agent memory"),
+                             (0, "private\n", oplog.MASKED_NOTICE + "\n"))
+            (self.root / "content" / "_privacy.local.md").unlink()
+            self.assertEqual(run_here(self.root, "slug", "Agent memory"),
+                             (0, "agent-memory\n", oplog.NOTICE + "\n"))
 
 
 if __name__ == "__main__":

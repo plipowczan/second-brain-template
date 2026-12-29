@@ -85,6 +85,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Only the entries of the notes described here change. With the `kb-maintain` workflow on,
   its next run opens one index-refresh pull request for them.
 
+### Security
+- **The operation log hides note paths when it cannot check them for private terms.**
+  `oplog.py` learns your "Always cut" terms through the export skill's `privacy_sweep.py`. In
+  a base without that script it wrote every path as it was, and put a notice in the terminal.
+  A folder named after a client could so reach `content/_outputs/log.md`, which is committed.
+  Now such a row keeps its time, operation and counts, and each path is `[private]`. The name
+  of a `/b:learn` session file is `private` then. When neither `content/_privacy.md` nor
+  `content/_privacy.local.md` lists anything, paths are written as before.
+
+  Existing bases: nothing to do. If you removed the `brain-export` skill, look through the
+  rows your log already has: they are not changed.
+
 ## [0.8.0] - 2026-12-24
 
 `/b:lint` now names what keeps other tools that follow the Open Knowledge Format (OKF 0.3)

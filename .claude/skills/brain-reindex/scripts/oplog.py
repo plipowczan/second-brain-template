@@ -23,8 +23,9 @@ append  Adds one row and prints it:
         escaped as "\\|". A path that holds a backtick or a line break is refused. Every
         path segment holding a private term of content/_privacy.md or the git-ignored
         content/_privacy.local.md (matched by brain-export/scripts/privacy_sweep.py) is
-        written as [private]. Without that script the row is written unmasked and one
-        notice goes to stderr.
+        written as [private]. When that script cannot be loaded, nobody can tell which
+        paths hold a term: every path is written as [private], unless the privacy files
+        are missing or list nothing, and one notice goes to stderr.
         The question log takes --op qa and exactly the counts notes, gaps, false_gaps
         and saved (0 or 1), each once, written in that order, and no --note: anything
         else is refused. Its rows hold no path, so nothing is masked.
@@ -38,7 +39,7 @@ read    Prints the rows as a JSON list sorted by time (a union merge can leave t
 slug    Prints a file-name-safe slug of a learning-session topic: lowercase, "ł" as "l"
         and other diacritics dropped, every run of other characters as "-", at most 60
         characters, "topic" when nothing is left, and "private" when the text or its
-        slug holds a private term.
+        slug holds a private term, or when that cannot be checked (see append).
 
 Exit codes: 0 done, 1 environment error (no content/ under the root, a file that cannot
 be read or written), 2 refused input. Nothing is written on a non-zero exit.
@@ -59,8 +60,11 @@ QUESTION_LOG = Path("content") / "_outputs" / "questions.md"
 # path so the tests can point it at a folder without the script.
 PRIVACY_DIR = Path(__file__).resolve().parents[2] / "brain-export" / "scripts"
 PRIVACY_SCRIPT = "privacy_sweep.py"
-NOTICE = ("oplog: notice: brain-export/scripts/privacy_sweep.py could not be loaded, "
-          "so private terms are not masked")
+PRIVACY_FILES = ("_privacy.md", "_privacy.local.md")
+NOTICE = ("oplog: notice: brain-export/scripts/privacy_sweep.py could not be loaded; the "
+          "privacy files list no terms, so nothing is masked")
+MASKED_NOTICE = ("oplog: notice: brain-export/scripts/privacy_sweep.py could not be loaded, "
+                 "so private terms cannot be told apart and everything is written as private")
 
 # Byte-identical in every base and every run, so a union merge of two clones that both
 # created the file keeps one header.
@@ -115,23 +119,39 @@ def load_privacy():
     return module
 
 
+def may_list_terms(root):
+    """Whether a privacy file may list a private term: the question left when the script
+    that reads the terms cannot be loaded. Not a second reader of their format: any list
+    item outside an HTML comment counts, in any section. A file that cannot be read raises."""
+    for name in PRIVACY_FILES:
+        path = Path(root) / "content" / name
+        if path.exists():
+            text = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8"), flags=re.S)
+            if re.search(r"^\s*[-*+]\s", text, re.M):
+                return True
+    return False
+
+
 def private_check(root):
-    """A function text -> bool that says whether text holds a private term, or None when
-    the privacy script cannot be loaded. A privacy file that exists but cannot be read
-    raises (OSError, or ValueError for bad UTF-8): better no row than a leak."""
+    """(hit, notice): hit is a function text -> bool that says whether text holds a private
+    term, notice the line for stderr when the privacy script cannot be loaded, else None.
+    Without the script every text counts as private, unless there is no term to protect. A
+    privacy file that exists but cannot be read raises (OSError, or ValueError for bad
+    UTF-8): better no row than a leak."""
     module = load_privacy()
     if module is None:
-        return None
+        masked = may_list_terms(root)
+        return (lambda text: masked), (MASKED_NOTICE if masked else NOTICE)
     terms = module.private_terms(str(root))
     if not terms:
-        return lambda text: False
+        return (lambda text: False), None
 
     def check(text):
         # As written, in NFC (a file name from macOS comes decomposed, which the term as
         # written does not match) and folded (a name written without its diacritics).
         nfc = unicodedata.normalize("NFC", text)
         return any(module.private_hit(form, terms) for form in (text, nfc, fold(nfc)))
-    return check
+    return check, None
 
 
 def mask_path(path, hit):
@@ -253,11 +273,10 @@ def cmd_append(args, root):
     if args.log == "questions":
         counts = question_counts(args.op, counts, notes)
     else:
-        hit = private_check(root)
-        if hit is None:
-            print(NOTICE, file=sys.stderr)
-        else:
-            notes = [mask_path(p, hit) for p in notes]
+        hit, notice = private_check(root)
+        if notice:
+            print(notice, file=sys.stderr)
+        notes = [mask_path(p, hit) for p in notes]
     row = build_row(when, args.op, counts, notes)
     append_row(root / log, row, header)
     print(row, end="")
@@ -345,10 +364,10 @@ def slugify(text):
 def cmd_slug(args, root):
     text = " ".join(args.text)
     slug = slugify(text)
-    hit = private_check(root)
-    if hit is None:
-        print(NOTICE, file=sys.stderr)
-    elif hit(text) or hit(slug):
+    hit, notice = private_check(root)
+    if notice:
+        print(notice, file=sys.stderr)
+    if hit(text) or hit(slug):
         slug = "private"
     print(slug)
     return 0
