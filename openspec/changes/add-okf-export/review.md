@@ -46,3 +46,18 @@ is no symbolic link, so a note below a junction was still read from wherever it 
 part of the path below `content/` is now tested, for a symbolic link and for a junction by its
 reparse tag. A new test in `.claude/skills/brain-export/scripts/test_okf_export.py` (Windows
 only) covers it; no existing test changed. Fixed in afa054d.
+
+## Round 3 — 2026-12-29 — reviewed db4a5e2 (the fixes since 0ee58b1)
+
+| id | sev | where | finding | outcome |
+|---|---|---|---|---|
+| R3-1 | P1 | .claude/skills/brain-export/scripts/okf_export.py:635-637 | `through_link()` does not test `content/` itself, so a `content/` that is a link to another folder is exported | rejected: the base is what `content/` leads to, and `build_indexes.py` and lint read the same notes; D2 tests the links between a note and `content/`, and leaving out every note of a base whose `content/` is linked in from elsewhere would refuse its export |
+| R3-2 | P2 | .claude/skills/brain-export/scripts/okf_export.py:139-142 | A folder `content/content/TOPIC` without notes does not count, so `content/TOPIC` falls back to `TOPIC`, against D11 | fixed in d6a69ba |
+
+Test changes:
+- `.claude/skills/brain-export/scripts/test_okf_export.py` — R3-2: a new test that `content/TOPIC` stops the run when `content/content/TOPIC` exists without notes; no existing test changed
+
+Checks: `python tests/run_tests.py` — ALL PASS; `python tests/run_skill_tests.py` — ALL PASS,
+2 skipped (Linux and macOS only); `python dev/build_codex_files.py --check`,
+`python dev/check_manifest.py` and `openspec validate add-okf-export --strict` pass (Windows,
+local). The new test fails on db4a5e2 and passes with the fix.
