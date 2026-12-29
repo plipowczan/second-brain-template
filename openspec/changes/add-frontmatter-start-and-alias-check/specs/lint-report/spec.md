@@ -2,12 +2,11 @@
 
 ### Requirement: A first line with white space after its dashes is an issue
 
-The scanner SHALL list in the issue class `frontmatter_end`, with `line=1` and the problem
-`the first line of the file is not exactly ---`, every note whose first line, without its
-line break (LF or CRLF), is not exactly `---` but is `---` once white space and byte-order
-marks are taken away. It SHALL check this line whether or not the frontmatter composes as
-YAML. The scanner SHALL keep reading the note's frontmatter as before, so that the other
-findings of the note do not change.
+The scanner SHALL list in `frontmatter_end`, with `line=1` and the problem `the first line
+of the file is not exactly ---`, every note whose frontmatter it reads (the file starts with
+`---`) and whose first line, without its line break, is not exactly `---` but is `---` once
+white space and byte-order marks are taken away, whether or not the YAML composes. The
+other findings of the note SHALL NOT change.
 
 #### Scenario: A space after the opening dashes
 - **WHEN** the first line of a note is `--- ` and its frontmatter is otherwise valid
@@ -49,7 +48,7 @@ for its first line or for a value that holds itself is listed.
 
 #### Scenario: The same notes as the export
 - **WHEN** `okf_export.read_header` refuses a header because its first line is not exactly `---`, or for a value that holds itself through an alias
-- **THEN** the scanner lists that note under `frontmatter_end` with `line=1`, or under `alias_loop` with the line the export names
+- **THEN** the scanner lists that note under `frontmatter_end` with `line=1` when it reads a frontmatter in the note, under `missing_frontmatter` when it does not (a blank or indented first line, a byte-order mark before the `---`, no closing line), or under `alias_loop` with the line the export names
 
 ## MODIFIED Requirements
 

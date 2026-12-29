@@ -22,9 +22,9 @@ only pointer:
 
 ## What Changes
 
-- **`frontmatter_end` also names the first line**: when the first line of a note, without
-  its line break, is not exactly `---` but is `---` once white space and a byte-order mark
-  are taken away (`--- `, `---` and a tab, `---` and a non-breaking space), as
+- **`frontmatter_end` also names the first line**: when lint reads a frontmatter in the
+  note (the file starts with `---`) and its first line, without its line break, is not
+  exactly `---` but is `---` once white space and a byte-order mark are taken away (`--- `, `---` and a tab, `---` and a non-breaking space), as
   `<path> (line=1, problem=the first line of the file is not exactly ---)`. The rule is the
   one `okf_export.read_header` applies. Like the closing line, it is checked whether or not
   the YAML composes, so a tab after the dashes gives this finding next to `invalid_yaml`.
