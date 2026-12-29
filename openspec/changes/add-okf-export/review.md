@@ -21,3 +21,21 @@ that the fix let `publish: false` followed by an indented `---` through as the v
 `false ---`, so a held-back note would be copied. An indented `---` is now accepted only inside
 a block scalar or a quoted value; anywhere else the header is unreadable and the note stays
 home. A new test covers both cases. Fixed in 4b9f567.
+
+## Round 2 — 2026-12-29 — reviewed 0ee58b1
+
+| id | sev | where | finding | outcome |
+|---|---|---|---|---|
+| R2-1 | P1 | .claude/skills/brain-export/scripts/okf_export.py:562-566 | A note that is a symbolic link is read through the link, so `TOPIC/Shared.md` pointing into `private/` or outside the base puts that text in the copy | fixed in 2e6b798 |
+| R2-2 | P2 | .claude/skills/brain-export/scripts/okf_export.py:136-138 | `content/` is cut from a folder name before the name is tried as given, so `content/TOPIC` never means a folder `content/content/TOPIC` | fixed in 2e6b798 |
+| R2-3 | P2 | .claude/skills/brain-export/scripts/okf_export.py:442-444 | A list or mapping that holds itself through an alias (`source: &s [*s]`) passes the header reader, and writing the header out ends the whole run with a `RecursionError` | fixed in 2e6b798 |
+
+Test changes:
+- `.claude/skills/brain-export/scripts/test_okf_export.py` — R2-1: a new test that a note which is a symbolic link stays home with the reason `symbolic link`; no existing test changed
+- `.claude/skills/brain-export/scripts/test_okf_export.py` — R2-2: a new test that `content/TOPIC` means `content/content/TOPIC` when that folder exists; no existing test changed
+- `.claude/skills/brain-export/scripts/test_okf_export.py` — R2-3: a new test that a value holding itself keeps only its note home; no existing test changed
+
+Checks: `python tests/run_tests.py` — ALL PASS; `python tests/run_skill_tests.py` — ALL PASS,
+2 skipped (Linux and macOS only); `python dev/build_codex_files.py --check`,
+`python dev/check_manifest.py` and `openspec validate add-okf-export --strict` pass (Windows,
+local). The three new tests fail on 0ee58b1 and pass with the fix.
