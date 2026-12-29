@@ -62,8 +62,8 @@ NOT matter. The report SHALL list each such note with its reason.
 
 A note SHALL be left out and listed with the reason when its header does not start on the
 first line with a line that is exactly `---` (a byte order mark included), does not end with
-such a line, is not a YAML mapping, or repeats a key. LF and CRLF SHALL both count as the end
-of a line.
+such a line, is not a YAML mapping, repeats a key, or has an indented `---` line outside a
+block scalar (`|`, `>`) or a quoted value. LF and CRLF SHALL both count as the end of a line.
 
 #### Scenario: Byte order mark
 - **WHEN** a note starts with a byte order mark and then `---`
@@ -72,6 +72,14 @@ of a line.
 #### Scenario: Header that never closes
 - **WHEN** a note starts with `---` and has no second `---` line
 - **THEN** it is not in the copy, and the report gives the reason `header` with a detail
+
+#### Scenario: Indented end line
+- **WHEN** a note has `publish: false`, then a line ` ---` with a space in front, and a `---` line further down
+- **THEN** it is not in the copy, and the report gives the reason `header` with a detail
+
+#### Scenario: Dash line inside a value
+- **WHEN** a note has an indented `---` line inside a `|` block or a quoted value of its header
+- **THEN** it is in the copy
 
 #### Scenario: Windows line endings
 - **WHEN** a note has CRLF line endings
