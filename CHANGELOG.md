@@ -66,6 +66,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: nothing to do. The option comes with `/b:upgrade`.
 
 ### Fixed
+- **The vault map reaches a new session in UTF-8 on Windows too.** The session hook wrote the
+  map in the code page of the console, so letters such as `ż` arrived broken, and a character
+  outside that code page stopped the hook, so the session started without the map.
+
+  Existing bases: nothing to do. The hook comes with `/b:upgrade`.
 - **A note whose frontmatter repeats itself through aliases no longer holds up `/b:lint`,
   `/b:reindex`, `/b:watch` and `/b:export --okf`.** In YAML an alias (`*x`) stands for a value
   written elsewhere, and aliases of aliases multiply. A few such lines could keep a script
