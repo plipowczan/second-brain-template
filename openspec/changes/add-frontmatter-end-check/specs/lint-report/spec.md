@@ -10,7 +10,7 @@ frontmatter does not compose as YAML: `invalid_yaml` names that note. The findin
 stop the scan or change the other findings of the note.
 
 #### Scenario: An end typed with a space in front
-- **WHEN** a note has `publish: false` on line 3, ` ---` on line 4 and `title: N` on line 5 of its frontmatter
+- **WHEN** a note's frontmatter has `publish: false` on line 3 of the file, ` ---` on line 4 and `title: N` on line 5
 - **THEN** the scanner lists the note under `frontmatter_end` with `line=4`, lists nothing under `invalid_yaml` for it, and exits with code 0
 
 #### Scenario: Dashes in a written value
@@ -55,10 +55,6 @@ classes `invalid_yaml`, `duplicate_key`, `reserved_name` and `frontmatter_end`.
 #### Scenario: Note from version 0.2.1
 - **WHEN** the scanner runs on a note that had no findings under version `0.2.1`, reads as YAML, repeats no key, ends its frontmatter with a line that is exactly `---` and cites an existing file in `source:`
 - **THEN** the scanner reports no finding for it
-
-#### Scenario: The operation log
-- **WHEN** `oplog.py` has written `content/_outputs/log.md`
-- **THEN** the scanner gives no finding for it
 
 ### Requirement: Classes that could not be checked are named
 
