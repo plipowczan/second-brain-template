@@ -74,7 +74,8 @@ it reports where the source comes from before any code from the source runs.
    - every line of `warnings`, in plain words.
 
    `fetch` itself stops in two cases, says why, and unpacks nothing:
-   - **another repository** than the base's stamp names: tell the owner outright that
+   - **another repository** than the base's stamp names, or than the template's own when
+     the base has no stamp: tell the owner outright that
      this base follows that repository, the source is another one, and upgrading from it
      replaces the template files with that repository's;
    - **an unverified source** (`verified` is null: a folder, a zip, or a local clone,

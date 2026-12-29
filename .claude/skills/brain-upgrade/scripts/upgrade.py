@@ -1217,6 +1217,7 @@ def provenance(src: sources.Source, stamp: dict | None) -> dict:
         if src.kind == "git" and src.release:
             tag = f"v{src.version}"
     base_repo = (stamp or {}).get("repository")
+    follows = base_repo or kt.DEFAULT_REPOSITORY  # what an unstamped base comes from
     return {
         "repository": repo,
         "claimed_repository": claimed,
@@ -1227,8 +1228,7 @@ def provenance(src: sources.Source, stamp: dict | None) -> dict:
         "origin_remote": src.origin_url,
         "verified": verified,
         "base_repository": base_repo,
-        "same_repository": None if base_repo is None or repo is None
-        else same_repo(base_repo, repo),
+        "same_repository": None if repo is None else same_repo(follows, repo),
     }
 
 
@@ -1240,9 +1240,12 @@ def same_repo(a: str, b: str) -> bool:
 def provenance_warnings(prov: dict) -> list[str]:
     out = []
     if prov["same_repository"] is False:
-        out.append(f"this source is {prov['repository']}, but this base follows "
-                   f"{prov['base_repository']}: an upgrade from it replaces the template "
-                   "files with that repository's. Go on only if you mean to switch.")
+        follows = (f"this base follows {prov['base_repository']}" if prov["base_repository"]
+                   else f"this base has no stamp ({kt.STAMP}), and the template's own "
+                        f"repository is {kt.DEFAULT_REPOSITORY}")
+        out.append(f"this source is {prov['repository']}, but {follows}: an upgrade from it "
+                   "replaces the template files with that repository's. Go on only if you mean "
+                   "to switch.")
     if (prov["verified"] and prov["claimed_repository"]
             and not same_repo(prov["claimed_repository"], prov["repository"])):
         out.append(f"the source from {prov['repository']} says it is "
@@ -1266,8 +1269,8 @@ NOT_CHANGED = "Nothing was changed."
 
 
 def check_repository(prov: dict, allowed: str | None, nothing: str = NOT_RUN) -> None:
-    """Refuse a source from another repository than the stamp names, unless the owner
-    agreed to exactly that repository."""
+    """Refuse a source from another repository than the stamp names (without a stamp: than
+    the template's own), unless the owner agreed to exactly that repository."""
     if prov["same_repository"] is False and not allows(allowed, prov["repository"]):
         raise kt.TemplateError(
             f"{provenance_warnings(prov)[0]} {nothing} If the owner agrees, run again with "

@@ -87,6 +87,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   its next run opens one index-refresh pull request for them.
 
 ### Security
+- **`/b:upgrade` names a foreign repository also when the base has no stamp.** `fetch --repo`
+  with a repository other than the base's own needs `--allow-repository`. A base without
+  `.kb-template.json` names no repository, so there the check was skipped. Now it is compared
+  with the template's own repository.
+
+  Existing bases: nothing to do. If you adopt a base from a fork, pass
+  `--allow-repository <owner>/<name>`.
 - **`/b:upgrade` does not follow links in a source folder.** An unpacked release given with
   `--source` or `--base` was read through symbolic links and Windows junctions, so a file
   from outside the folder could count as a template file. Now a link where the template

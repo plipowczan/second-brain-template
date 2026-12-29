@@ -21,7 +21,7 @@ Each task is one commit with its tests, which fail before the change.
       refused before its renderer runs; a `render.py` outside the template files is not run.
 - [x] 1.3 A folder source is read without following links: `sources.py`. Tests with a
       symbolic link where the system allows one, and with a junction on Windows.
-- [ ] 1.4 A base without a stamp follows the template's repository: `upgrade.py`.
+- [x] 1.4 A base without a stamp follows the template's repository: `upgrade.py`.
 
 ## 2. Programs
 
