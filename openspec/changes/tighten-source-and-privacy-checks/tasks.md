@@ -50,10 +50,12 @@ Each task is one commit with its tests, which fail before the change.
 - [x] 5.1 `watch.py` escapes the reason of a held entry in the report.
 - [x] 5.2 `load_vault_map.py` writes UTF-8 whatever the console uses.
 - [x] 5.3 `README.md` names the research skills by their current names.
+- [x] 5.4 `build_indexes.py`, `watch.py` and `okf_export.py` go on after a header that YAML
+      parses but cannot build (found in review).
 
 ## 6. Checks
 
-- [ ] 6.1 Both test suites pass; `openspec validate tighten-source-and-privacy-checks
+- [x] 6.1 Both test suites pass; `openspec validate tighten-source-and-privacy-checks
       --strict` passes; `build_indexes.py` and `lint_scan.py` from the repository root change
       nothing in `content/_indexes` but `updated:` lines; `dev/check_manifest.py` and
       `dev/build_codex_files.py --check` pass.
