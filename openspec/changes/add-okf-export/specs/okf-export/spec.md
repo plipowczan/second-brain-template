@@ -47,8 +47,9 @@ Such files SHALL NOT be listed in the report.
 
 Without a question, the script SHALL leave out notes in a folder named `private` or
 `templates` or starting with `_` or `.`; notes marked `draft` or `private` with anything but
-no, or `publish` with no; and notes named `index.md` or `log.md`. Letter case and quotes SHALL
-NOT matter. The report SHALL list each such note with its reason.
+no, or `publish` with no; notes named `index.md` or `log.md`; and notes that are symbolic
+links. Letter case and quotes SHALL NOT matter. The report SHALL list each such note with its
+reason.
 
 #### Scenario: Marks in other spellings
 - **WHEN** three notes have `Draft: "TRUE"`, `private: yes` and `publish: 'False'`
@@ -58,12 +59,17 @@ NOT matter. The report SHALL list each such note with its reason.
 - **WHEN** a note lies in `TOPIC/PRIVATE/`
 - **THEN** it is not in the copy, and the report gives the reason `private folder`
 
+#### Scenario: Symbolic link
+- **WHEN** a note in `TOPIC/` is a symbolic link to a note in `TOPIC/private/` or outside the base
+- **THEN** it is not in the copy, and the report gives the reason `symbolic link`
+
 ### Requirement: A note whose header cannot be read stays out
 
 A note SHALL be left out and listed with the reason when its header does not start on the
 first line with a line that is exactly `---` (a byte order mark included), does not end with
-such a line, is not a YAML mapping, repeats a key, or has an indented `---` line outside a
-block scalar (`|`, `>`) or a quoted value. LF and CRLF SHALL both count as the end of a line.
+such a line, is not a YAML mapping, repeats a key, has a list or mapping that holds itself
+through an alias, or has an indented `---` line outside a block scalar (`|`, `>`) or a quoted
+value. LF and CRLF SHALL both count as the end of a line.
 
 #### Scenario: Byte order mark
 - **WHEN** a note starts with a byte order mark and then `---`
@@ -80,6 +86,10 @@ block scalar (`|`, `>`) or a quoted value. LF and CRLF SHALL both count as the e
 #### Scenario: Dash line inside a value
 - **WHEN** a note has an indented `---` line inside a `|` block or a quoted value of its header
 - **THEN** it is in the copy
+
+#### Scenario: A value that holds itself
+- **WHEN** a note has `source: &s [*s]` in its header
+- **THEN** it is not in the copy, the report gives the reason `header` with a detail, and the other notes are exported
 
 #### Scenario: Windows line endings
 - **WHEN** a note has CRLF line endings

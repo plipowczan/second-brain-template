@@ -54,6 +54,7 @@ A note in scope is left out, without a question, and listed with the first reaso
 | `infrastructure` | a folder in its path, or the file, starts with `_` or `.` |
 | `template` | a folder in its path is named `templates`, in any letter case |
 | `reserved name` | the file is `index.md` or `log.md`, in any letter case (OKF §3.1) |
+| `symbolic link` | the file is a symbolic link: what it points to may lie outside the base or in a folder that stays home |
 | `unreadable` | the file cannot be opened or is not UTF-8 |
 | `header` | the header cannot be read (D3); the detail says why |
 | `marked draft`, `marked private` | the header has `draft` or `private` with a value other than no |
@@ -77,7 +78,9 @@ The same function reads the notes and, later, the finished copy. A header:
   does not end the header. Inside a block scalar (`|`, `>`) or a quoted value it is a line of
   that value; anywhere else it makes the header unreadable, because it is more likely an end
   typed with a space in front, and a mark like `publish: false` above it would be lost;
-- is a YAML mapping, and no key is written twice, at any depth.
+- is a YAML mapping, and no key is written twice, at any depth;
+- has no list or mapping that holds itself through an alias, as `a: &x [*x]` does: PyYAML
+  loads it, but it cannot be written out again.
 
 The end of a line is LF or CRLF and does not count as part of it. Files are read and
 written as bytes, so the line endings of a note stay as they are.
@@ -212,7 +215,8 @@ python .claude/skills/brain-export/scripts/okf_export.py
 ```
 
 `--root` is the folder that holds `content/` (default: the current one). `FOLDER` is
-relative to `content/`. `--public` is accepted only to be refused with its reason.
+relative to `content/`; `content/TOPIC` is taken for `TOPIC` only when `content/` has no
+folder `content/TOPIC`. `--public` is accepted only to be refused with its reason.
 
 | Exit code | Meaning |
 |---:|---|

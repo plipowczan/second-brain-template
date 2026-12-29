@@ -17,9 +17,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   is only read.
 
   You first see a preview: the folders with their number of notes, the notes that stay home
-  and why (`draft`, `private`, `publish: false`, a folder named `private`, frontmatter that
-  cannot be read) and what becomes of the links. Then there is one question. The folder
-  appears only after the copy was checked.
+  and why (`draft`, `private`, `publish: false`, a folder named `private`, a symbolic link,
+  frontmatter that cannot be read) and what becomes of the links. Then there is one
+  question. The folder appears only after the copy was checked.
 
   **The copy is for your own tools. Titles and text are in it unchanged, so do not send it
   on.** `--public --okf` is refused for that reason. `/b:export` without `--okf`, with or

@@ -195,6 +195,33 @@ class WhatIsInTheCopy(Base):
         self.assertEqual(report["links"]["not_in_copy"], 1)
         self.assertFalse((folder / "TREES").exists())
 
+    def test_a_symbolic_link_stays_home(self):
+        self.put("HERBS/Mint.md", note())
+        secret = self.put("HERBS/private/Secret.md", note("secret-word\n"))
+        elsewhere = tempfile.TemporaryDirectory()
+        self.addCleanup(elsewhere.cleanup)
+        outside = Path(elsewhere.name) / "Outside.md"
+        outside.write_text(note("outside-word\n"), encoding="utf-8")
+        try:
+            (self.root / "content/HERBS/Shared.md").symlink_to(secret)
+            (self.root / "content/HERBS/Far.md").symlink_to(outside)
+        except OSError as e:     # Windows without the right to make links
+            self.skipTest(f"no symbolic links here: {e}")
+        folder, report = self.export("HERBS")
+        self.assertEqual(self.reasons(report), {"HERBS/private/Secret.md": "private folder",
+                                                "HERBS/Shared.md": "symbolic link",
+                                                "HERBS/Far.md": "symbolic link"})
+        copied = "".join(p.read_text(encoding="utf-8") for p in folder.rglob("*.md"))
+        self.assertNotIn("secret-word", copied)
+        self.assertNotIn("outside-word", copied)
+
+    def test_a_folder_named_content_inside_content(self):
+        self.put("content/HERBS/Mint.md", note())
+        self.assertEqual(self.preview("content/HERBS")["folders"], {"content": 1})
+        self.put("HERBS/Sage.md", note())
+        self.assertEqual(self.preview("content/HERBS")["folders"], {"content": 1})
+        self.assertEqual(self.preview("HERBS")["folders"], {"HERBS": 1})
+
     def test_a_name_that_is_no_folder_stops_the_run(self):
         self.put("HERBS/Mint.md", note())
         (self.root / "content/EMPTY").mkdir()
@@ -315,6 +342,18 @@ class Headers(Base):
         h = self.header(folder, "HERBS/Sage.md")
         self.assertEqual(h["sources"], [{"resource": "https://example.org/b"}])
         self.assertEqual(str(h["date"]), "2026-05-01")
+
+    def test_a_value_that_holds_itself_keeps_only_its_note_home(self):
+        self.put("HERBS/Mint.md", note())
+        self.put("HERBS/Shared.md", "---\ntype: x\ntags: &t [a]\nkeywords: *t\n---\nB\n")
+        self.put("HERBS/List.md", "---\ntype: x\nsource: &s [*s]\n---\nB\n")
+        self.put("HERBS/Map.md", "---\ntype: x\nmeta: &m {a: *m}\n---\nB\n")
+        folder, report = self.export()
+        self.assertEqual(sorted((x["path"], x["reason"]) for x in report["left_out"]),
+                         [("HERBS/List.md", "header"), ("HERBS/Map.md", "header")])
+        self.assertTrue(all("holds itself" in x["detail"] for x in report["left_out"]))
+        self.assertEqual(self.header(folder, "HERBS/Shared.md")["keywords"], ["a"])
+        self.assertTrue((folder / "HERBS/Mint.md").is_file())
 
 
 class Sources(Base):

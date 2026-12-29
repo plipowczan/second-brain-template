@@ -133,8 +133,12 @@ def select(notes, folders):
         known.update("/".join(parts[:n]) for n in range(1, len(parts) + 1))
     chosen = set()
     for given in folders:
-        name = given.replace("\\", "/").removeprefix("./").strip("/").removeprefix("content/")
-        found = {name} & known or {k for k in known if fold(k) == fold(name)}
+        name = given.replace("\\", "/").removeprefix("./").strip("/")
+        # relative to content/; `content/TOPIC` means TOPIC only when content/content/TOPIC is none
+        for name in dict.fromkeys((name, name.removeprefix("content/"))):
+            found = {name} & known or {k for k in known if fold(k) == fold(name)}
+            if found:
+                break
         if not found:
             raise Refused(f"{given!r} is no folder with notes below content/. Name folders only, "
                           "for example TOPIC/SUB; tags and single notes cannot be chosen.")
@@ -182,6 +186,9 @@ def read_header(text):
     twice = repeated_key(node, set())
     if twice:
         raise HeaderError(f"line {twice.start_mark.line + 2}: the key {twice.value!r} is there twice")
+    loop = in_itself(node, set(), set())
+    if loop:
+        raise HeaderError(f"line {loop.start_mark.line + 2}: a value that holds itself through an alias")
     for at, dashes in enumerate(lines[1:number - 1]):
         if dashes.strip() == "---" and not in_written_value(node, at, set()):
             raise HeaderError(f"line {at + 2}: an indented --- outside a | or > or quoted value")
@@ -201,6 +208,22 @@ def in_written_value(node, line, seen):
     children = node.value if isinstance(node, yaml.SequenceNode) else \
         [x for pair in node.value for x in pair]
     return any(in_written_value(child, line, seen) for child in children)
+
+
+def in_itself(node, open_, done):
+    """The first list or mapping that holds itself, as `a: &x [*x]` does, or None. PyYAML loads
+    it, but it cannot be written out again."""
+    if node is None or isinstance(node, yaml.ScalarNode) or id(node) in done:
+        return None
+    if id(node) in open_:
+        return node
+    open_.add(id(node))
+    children = node.value if isinstance(node, yaml.SequenceNode) else \
+        [x for pair in node.value for x in pair]
+    found = next((x for x in (in_itself(c, open_, done) for c in children) if x), None)
+    open_.discard(id(node))
+    done.add(id(node))
+    return found
 
 
 def repeated_key(node, seen):
@@ -559,7 +582,9 @@ def convert(root, folders, title):
     scope, chosen = select(notes, folders)
     texts, headers, left_out = {}, {}, []
     for rel in scope:
-        reason, detail = by_path(rel), None
+        # a link may point outside the base or into a folder that stays home
+        reason = by_path(rel) or ("symbolic link" if (content / rel).is_symlink() else None)
+        detail = None
         if not reason:
             try:
                 rel.encode("utf-8")
