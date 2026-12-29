@@ -5,7 +5,8 @@ A source is one template tree held in memory as {posix path: bytes}:
 
 - a plain directory (an unpacked release), used as is;
 - a git working copy, read with `git archive <ref>` so that untracked and ignored files
-  never leak in; the ref defaults to the tag `v<version>`, else HEAD with a warning;
+  never leak in; the ref defaults to the tag `v<version>`, else HEAD with a warning. It is
+  read through a private copy (`clean_copy`), so its own settings take no part;
 - a release `.zip`: one top-level folder is stripped, the commit comes from the zip
   comment that `git archive` writes;
 - a download of `https://github.com/<repo>/archive/refs/tags/v<version>.zip`, saved to
@@ -14,11 +15,13 @@ A source is one template tree held in memory as {posix path: bytes}:
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
 import re
 import shutil
+import stat
 import tarfile
 import tempfile
 import urllib.error
@@ -231,6 +234,50 @@ def read_zip(data: bytes, where: str) -> tuple[dict[str, bytes], str | None]:
     return files, commit
 
 
+def _delete_tree(folder: Path) -> None:
+    """Delete a folder that holds a git repository: on Windows its objects are read-only."""
+    def writable(func, path, _):
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    shutil.rmtree(folder, onerror=writable)  # onexc needs Python 3.12
+
+
+@contextlib.contextmanager
+def clean_copy(root: Path):
+    """A bare copy of the clone `root` in a private temporary folder, deleted on the way out.
+
+    A clone is read before the owner has agreed to it, and git run inside a repository
+    follows that repository's configuration, attributes and hooks. `git clone --no-local` is
+    how git itself says to look into a repository one does not trust: the copy gets its
+    objects and refs, none of its settings. `--mirror` keeps every ref, the ones the clone
+    only tracks included. Line ends come out as committed, as in GitHub's archive, whatever
+    this computer's git is set to."""
+    folder = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX))
+    try:
+        copy = folder / ".git"  # the name git accepts also with safe.bareRepository=explicit
+        r = kt.git(folder, "clone", "--quiet", "--no-local", "--mirror",
+                   "--config", "core.autocrlf=false", "--config", "core.eol=lf", "--",
+                   os.path.abspath(root), str(copy), check=False)
+        if r.returncode != 0:
+            raise kt.TemplateError(
+                f"the clone {root} could not be copied, and it is not read in place: "
+                f"{r.stderr.strip()} Nothing was changed. Pass a release .zip or a complete "
+                "clone instead.")
+        yield copy
+    finally:
+        _delete_tree(folder)
+
+
+def origin_of(root: Path) -> str | None:
+    """The URL of the clone's origin remote, taken from its configuration file as text."""
+    r = kt.git(root, "rev-parse", "--git-common-dir", check=False)
+    if r.returncode != 0:
+        return None
+    config = Path(root) / r.stdout.strip() / "config"
+    return kt.git(root, "config", "--file", os.path.abspath(config), "--get",
+                  "remote.origin.url", check=False).stdout.strip() or None
+
+
 def read_git(root: Path, ref: str) -> dict[str, bytes]:
     data = kt.git(root, "archive", "--format=tar", ref, text=False).stdout
     files = {}
@@ -264,27 +311,41 @@ def _manifest_version_at(root: Path, ref: str) -> str | None:
 
 
 def from_git(root: Path, ref: str | None = None, require_manifest: bool = True) -> Source:
+    """The tree of a clone at `ref`, by default at the tag of its manifest's version."""
+    with clean_copy(root) as copy:
+        return _from_copy(copy, root, ref, require_manifest)
+
+
+def from_git_tag(root: Path, tag: str) -> Source | None:
+    """The tree of a clone at `tag`, or None when the clone has no such tag."""
+    with clean_copy(root) as copy:
+        if not kt.tag_commit(copy, tag):
+            return None
+        return _from_copy(copy, root, tag, require_manifest=False)
+
+
+def _from_copy(copy: Path, root: Path, ref: str | None, require_manifest: bool) -> Source:
     warnings = []
     if ref is None:
-        version = _manifest_version_at(root, "HEAD")
+        version = _manifest_version_at(copy, "HEAD")
         tag = f"v{version}" if version else None
-        if tag and kt.tag_commit(root, tag) and _manifest_version_at(root, tag) == version:
+        if tag and kt.tag_commit(copy, tag) and _manifest_version_at(copy, tag) == version:
             ref = tag
         else:
             ref = "HEAD"
-            head = (kt.head_commit(root) or "")[:12]
+            head = (kt.head_commit(copy) or "")[:12]
             warnings.append(
                 f"not a release: {root} HEAD ({head}) is not the tag v{version}; it is "
                 f"installed as {version} plus unreleased changes")
-    commit = kt.git(root, "rev-parse", "--verify", f"{ref}^{{commit}}", check=False).stdout.strip()
+    commit = kt.git(copy, "rev-parse", "--verify", f"{ref}^{{commit}}", check=False).stdout.strip()
     if not commit:
         raise kt.TemplateError(f"{root}: no such git ref: {ref}")
-    src = Source("git", str(root), read_git(root, ref), commit=commit, ref=ref,
+    src = Source("git", str(root), read_git(copy, ref), commit=commit, ref=ref,
                  warnings=warnings, require_manifest=require_manifest)
-    src.origin_url = kt.git(root, "remote", "get-url", "origin", check=False).stdout.strip() or None
+    src.origin_url = origin_of(root)
     version = src.version
     if version is not None:
-        src.release = kt.tag_commit(root, f"v{version}") == commit
+        src.release = kt.tag_commit(copy, f"v{version}") == commit
     return src
 
 

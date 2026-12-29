@@ -87,6 +87,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   its next run opens one index-refresh pull request for them.
 
 ### Security
+- **`/b:upgrade` reads a git clone without using the clone's own git settings.** `fetch`
+  has to read a named source before it can tell you where it comes from. For a clone it ran
+  git inside it, and git follows the configuration of the repository it works in. Now it
+  reads a private copy that git makes of the clone, and deletes the copy at once. The same
+  goes for a clone given with `--base`. The manual steps for a base without the skill
+  (`Bootstrap` in the skill) do the same.
+
+  A clone made without all its objects, or a `--ref` that only its reflog or stash knows, is
+  no longer accepted; the message says what to pass instead.
+
+  Existing bases: nothing to do before you upgrade. The default path, a download from the
+  template's repository, never read a clone.
 - **`/b:export` packs only notes that lie in the base.** A note that is a symbolic link or a
   Windows junction, or lies in a folder that is one, was packed with the text it leads to,
   which may lie outside the base or in a folder you keep private. Now it is left out and

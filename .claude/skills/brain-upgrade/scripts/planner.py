@@ -785,8 +785,10 @@ def base_tree(source: sources.Source, release: str, base: str | None, opener) ->
     man, index = source.manifest, source.index
     if release == source.version and source.proven_release(release, index, man):
         return source
-    if source.kind == "git" and kt.tag_commit(Path(source.location), f"v{release}"):
-        return sources.from_git(Path(source.location), f"v{release}", require_manifest=False)
+    if source.kind == "git":
+        tagged = sources.from_git_tag(Path(source.location), f"v{release}")
+        if tagged is not None:
+            return tagged
     if base:
         b = sources.resolve(base, require_manifest=False)
         if b.version not in (None, release) or not (

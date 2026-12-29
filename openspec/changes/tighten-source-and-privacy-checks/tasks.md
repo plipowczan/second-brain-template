@@ -10,7 +10,7 @@ Each task is one commit with its tests, which fail before the change.
 
 ## 1. brain-upgrade
 
-- [ ] 1.1 A clone is read through a private copy (design D1): `sources.py`, the clone lines of
+- [x] 1.1 A clone is read through a private copy (design D1): `sources.py`, the clone lines of
       *Bootstrap* in `SKILL.md`. Tests: settings, attributes and hooks of a clone used as
       `--source` and as `--base` start nothing, with and without consent; no temporary folder
       is left; a linked working tree and a remote-tracking branch are read; a clone that

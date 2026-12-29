@@ -3,6 +3,7 @@
 the network: downloads go through a stub opener. Run: python -m unittest -v"""
 
 import json
+import os
 import unittest
 import urllib.error
 from pathlib import Path
@@ -92,6 +93,40 @@ class GitSourceTest(unittest.TestCase):
         fx.commit_tree(self.repo, fx.template("0.3.0"), "next", tag="v0.3.0")
         self.assertEqual(sources.resolve(str(self.repo), to="0.2.0").commit, self.tagged)
         self.assertEqual(sources.resolve(str(self.repo), ref="v0.2.0").version, "0.2.0")
+
+
+    # --- read through a copy (tighten-source-and-privacy-checks, D1)
+
+    def test_linked_working_tree(self):
+        later = fx.commit_tree(self.repo, fx.template("0.3.0"), "later")
+        tree = self.tmp.path / "linked"
+        fx.git(self.repo, "worktree", "add", "-q", "--detach", str(tree), later)
+        fx.git(self.repo, "checkout", "-q", "v0.2.0")
+        fx.git(self.repo, "remote", "add", "origin", "https://example.com/kb-template.git")
+        src = sources.resolve(str(tree))
+        self.assertEqual((src.kind, src.ref, src.commit), ("git", "HEAD", later))
+        self.assertEqual(src.origin_url, "https://example.com/kb-template.git")
+        self.assertEqual(sources.resolve(str(tree), to="0.2.0").commit, self.tagged)
+
+    def test_branch_the_clone_only_tracks(self):
+        clone = self.tmp.path / "clone"
+        fx.git(self.tmp.path, "clone", "-q", str(self.repo), str(clone))
+        later = fx.commit_tree(self.repo, fx.template("0.3.0"), "later")
+        fx.git(clone, "fetch", "-q")
+        self.assertEqual(sources.resolve(str(clone), ref="origin/main").commit, later)
+        self.assertEqual(sources.resolve(str(clone), ref="HEAD").commit, self.tagged)
+
+    def test_clone_that_cannot_be_copied(self):
+        tree = fx.git(self.repo, "rev-parse", "HEAD^{tree}")
+        lost = self.repo / ".git" / "objects" / tree[:2] / tree[2:]
+        os.chmod(lost, 0o666)
+        lost.unlink()
+        before = fx.leftover_temp_folders()
+        with self.assertRaises(kt.TemplateError) as cm:
+            sources.resolve(str(self.repo))
+        self.assertIn("could not be copied", str(cm.exception))
+        self.assertIn("release .zip", str(cm.exception))
+        self.assertEqual(fx.leftover_temp_folders(), before)
 
 
 class ZipSourceTest(unittest.TestCase):
