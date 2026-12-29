@@ -66,6 +66,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: nothing to do. The option comes with `/b:upgrade`.
 
 ### Fixed
+- **`README.md` names the research commands as they are called now**: `/b:research`,
+  `/b:research-deep`, `/b:research-report`, `/b:research-add-items` and
+  `/b:research-add-fields`. It still had the names from before the `b:` prefix.
+
+  Existing bases: nothing to do. Your `README.md` is yours, and an upgrade does not change it.
 - **The vault map reaches a new session in UTF-8 on Windows too.** The session hook wrote the
   map in the code page of the console, so letters such as `ż` arrived broken, and a character
   outside that code page stopped the hook, so the session started without the map.
