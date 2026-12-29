@@ -97,6 +97,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   its next run opens one index-refresh pull request for them.
 
 ### Security
+- **The `/b:watch` report shows a status word as text everywhere.** The report quoted the
+  status that a research agent gave when it was none of the known ones, and the
+  `project-status` of a note, as they were. Now `<`, `>` and character references in them are
+  escaped, like the rest of the report.
+
+  Existing bases: nothing to do. Reports already written are not changed.
 - **The scripts start `git`, `gh`, `yt-dlp` and `ffmpeg` only from `PATH`.** On Windows a
   program started by its name is looked for in the current folder first, and the skills run
   with your base as that folder. A file of that name in the base could so run instead of the

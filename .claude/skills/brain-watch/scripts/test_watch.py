@@ -742,6 +742,23 @@ class PipelineTest(unittest.TestCase):
         self.assertNotIn("vexmoor", report.lower())
         self.assertIn("(withheld: a private term)", report)
 
+    def test_report_shows_a_status_word_as_text(self):
+        # A held entry quotes the word a researcher gave, and a note its own status.
+        self.v.write("content/AI/TOOLS/Widget.md", (self.v.root / "content/AI/TOOLS/Widget.md")
+                     .read_text(encoding="utf-8").replace("type: tool", "type: tool\n"
+                                                          "project-status: <b>x|y", 1))
+        scan, ws = self.scan(), self.v.root / "ws"
+        watch.build_outline(scan, ws)
+        r = {"liveness": "<img/src=x>", "liveness_evidence": "Fine.", "sources": []}
+        (ws / "results" / "Widget.json").write_text(json.dumps(r), encoding="utf-8")
+        dg = watch.build_digest(self.v.root, scan, ws)
+        self.assertIn("<img/src=x>", dg["held"][0]["reason"])
+        for report in (watch.build_report(self.v.root, scan, dg),
+                       watch.build_report(self.v.root, scan, dry=True)):
+            self.assertNotIn("<img", report)
+            self.assertNotIn("<b>", report)
+        self.assertIn("&lt;img/src=x&gt;", watch.build_report(self.v.root, scan, dg))
+
     def test_rate_limit_skips_rest(self):
         scan = self.scan(gh=FakeGitHub(self.gh.routes, remaining=28))
         errs = sorted((n["facts"].get("error") or "ok") for n in scan["notes"] if n["kind"] == "repo")

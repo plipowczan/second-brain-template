@@ -47,7 +47,7 @@ Each task is one commit with its tests, which fail before the change.
 
 ## 5. Small defects
 
-- [ ] 5.1 `watch.py` escapes the reason of a held entry in the report.
+- [x] 5.1 `watch.py` escapes the reason of a held entry in the report.
 - [ ] 5.2 `load_vault_map.py` writes UTF-8 whatever the console uses.
 - [ ] 5.3 `README.md` names the research skills by their current names.
 

@@ -1300,7 +1300,7 @@ def build_report(root, scan, digest=None, dry=False):
         if deep:
             L += ["| Note | Why | Status now |", "|---|---|---|"]
             for n in deep:
-                L.append(f"| {wl(n, True)} | {col(n['deep'])} | {n['project_status'] or '-'} |")
+                L.append(f"| {wl(n, True)} | {col(n['deep'])} | {col(n['project_status'] or '-')} |")
         else:
             L.append("Nothing is flagged or due.")
         L.append("")
@@ -1312,7 +1312,7 @@ def build_report(root, scan, digest=None, dry=False):
                 e = entries[n["path"]]
                 was = n["project_status"] or "never checked"
                 lv = col(e["liveness"])
-                st = lv if was == e["liveness"] else f"{was} → **{lv}**"
+                st = lv if was == e["liveness"] else f"{col(was)} → **{lv}**"
                 L.append(f"| {wl(n, True)} | {col(n['deep'])} | {st} |")
         else:
             L.append("No note needed a deep check this run.")
@@ -1410,7 +1410,7 @@ def build_report(root, scan, digest=None, dry=False):
     if held or held_seeds or (digest or {}).get("bad"):
         L += ["## Held back", ""]
         for h in held:
-            L.append(f"- `{h['path']}` — {h['reason']}; its status box was not written")
+            L.append(f"- `{h['path']}` — {text(h['reason'])}; its status box was not written")
         for n in held_seeds:
             L.append(f"- `{n['path']}` — the proposed link matched a private term; no `repo:` / `homepage:` was written")
         for b in (digest or {}).get("bad", []):
