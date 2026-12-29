@@ -36,11 +36,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   link of `graph.md`. The builder now ends the frontmatter where `/b:lint` ends it: at the
   next line that starts with `---`, with no space in front.
 
-  Two other kinds of note read differently too. After a closing line such as `----`, the
-  indexes lost the whole frontmatter; now they have it. A ` ---` with a space in front,
-  typed as the end, used to work as one. Now the indexes show that note as `/b:lint` reads
-  it: without frontmatter, or with frontmatter that does not read as YAML. Lint lists each
-  such note.
+  A few other notes read differently too, each now as `/b:lint` reads it. After a closing
+  line such as `----`, the indexes lost the whole frontmatter; now they have it. A ` ---`
+  with a space in front, typed as the end, used to work as one, and so did a first line with
+  a tab after its `---`. Now the indexes show such a note without frontmatter, or with
+  frontmatter that does not read as YAML. When a `---` rule further down follows that
+  ` ---`, the text between them counts as frontmatter, so its links leave `graph.md` until
+  the end is fixed. Lint lists each such note.
 
   Existing bases: after the upgrade, run `/b:lint` and fix what it lists, then `/b:reindex`.
   Only the entries of the notes described here change. With the `kb-maintain` workflow on,

@@ -86,8 +86,10 @@ Lint's end is the smaller choice:
 
 The cost is a note whose end was typed with a space in front. The builder used to read it as
 meant. Now the indexes show it as lint reads it: without frontmatter, or with a header that
-does not load. Lint names each such note, and the optional pre-commit hook already blocks a
-commit of the first kind (`missing_frontmatter`).
+does not load. In the second case the text down to the next line that starts with `---` is
+part of that header, so its links leave `graph.md` until the end is fixed. Lint names each
+such note, and the optional pre-commit hook already blocks a commit of the first kind
+(`missing_frontmatter`).
 
 Non-goals:
 
