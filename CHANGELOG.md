@@ -65,6 +65,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 
   Existing bases: nothing to do. The option comes with `/b:upgrade`.
 
+### Changed
+- **`README.md` no longer says how many times smaller the context gets.** The number compared
+  reading through the navigation map with loading the whole base, and an agent without a map
+  does not do that either. The README now says what the map does: the agent opens only the
+  relevant notes instead of loading the whole base.
+
+  Existing bases: nothing to do. `README.md` is yours and `/b:upgrade` never writes it.
+
 ### Fixed
 - **One note whose frontmatter cannot be loaded no longer stops `/b:reindex` and
   `/b:watch`.** A date that does not exist, such as `date: 2026-02-30`, or a value that does

@@ -15,7 +15,7 @@ copy with ordinary links; it is for your own use, not for sending on.
 
 The trick that makes it scale without embeddings or a vector DB: **index-first
 reads**. The agent starts from a navigation map and opens only the relevant
-notes, keeping context up to ~28× smaller per query, on plain markdown alone.
+notes instead of loading the whole base, on plain markdown alone.
 
 This template is about *managing* knowledge, not publishing it — the Quartz /
 GitHub Pages pipeline is intentionally **not** included (see
