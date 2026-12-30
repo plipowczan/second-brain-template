@@ -24,3 +24,24 @@ change, without a review policy (the repository has no `REVIEW.md`).
 Checks, on the tree with the fixes: `python tests/run_tests.py`: ALL PASS;
 `python tests/run_skill_tests.py`: ALL PASS (986 run, 2 skipped: they need the executable bit,
 which only Linux and macOS keep on disk).
+
+## Round 2 — 2026-12-30 — reviewed bab0480
+
+| id | sev | where | finding | outcome |
+|---|---|---|---|---|
+| R2-1 | P3 | .claude/skills/brain-lint/scripts/lint_scan.py:137-140 | The limit on repeated values counts the header's own mapping as one value too many, so a header one over the limit is still loaded | fixed in b4b8d62 |
+| R2-2 | P3 | .claude/skills/brain-upgrade/scripts/sources.py:295 | The private copy of a clone keeps the refs of `git replace`, so its files need not be those of the commit shown | fixed in b4b8d62 |
+
+R2-1 is Codex's only finding of this round. It is fixed in all four copies of the function.
+R2-2 is not from Codex: it was found while the fixes of round 1 were read again. D1 stays as it
+is, the copy gets one more setting.
+
+Test changes:
+- `.claude/skills/brain-lint/scripts/test_alias_limit.py` — R2-1: new test, no existing test changed
+- `.claude/skills/brain-upgrade/scripts/test_sources.py` — R2-2: new test, no existing test changed
+
+Codex reviewed the local branch against `a33c137`, again without a review policy.
+
+Checks, on the tree with the fixes: every test and check of `python tests/run_tests.py` (67
+checks) and `python tests/run_skill_tests.py` (988 run, 2 skipped: they need the executable bit,
+which only Linux and macOS keep on disk) passes, run in parallel parts.
