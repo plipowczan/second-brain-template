@@ -138,9 +138,30 @@ def frontmatter_days(path):
     return [d for d in (parse_day(fm.get("date")), parse_day(fm.get("agent-reviewed"))) if d]
 
 
+def find_program(name):
+    """The full path of a program in an absolute folder of PATH, or None. On Windows a program
+    started by its bare name, and shutil.which, look in the current folder first, and that is
+    a base here: a file in it must not run as `git`. Copied into each script that starts a
+    program, because a skill works without the others; brain-upgrade's test_find_program.py
+    compares the copies."""
+    folders = [f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep)]
+    endings = [""]
+    if os.name == "nt":     # by ending, so that an .exe anywhere beats a .bat
+        endings = (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(os.pathsep)
+    for ending in endings:
+        for folder in folders:
+            path = os.path.join(folder, name + ending)
+            if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    return None
+
+
 def _git(args):
+    exe = find_program("git")
+    if exe is None:
+        return None
     try:
-        r = subprocess.run(["git", *args], capture_output=True, stdin=subprocess.DEVNULL)
+        r = subprocess.run([exe, *args], capture_output=True, stdin=subprocess.DEVNULL)
     except OSError:
         return None
     return r.stdout if r.returncode == 0 else None

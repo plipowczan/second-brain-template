@@ -19,7 +19,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import stat
 import subprocess
 import unicodedata
@@ -341,6 +340,17 @@ class Manifest:
             return "seeded"
         return None
 
+    def ships(self, path: str) -> bool:
+        """Whether a class covers `path`, as a file or as a folder with something in it."""
+        inside = f"{path}/x"
+        if self.excluded(path) or self.excluded(inside):
+            return False
+        if self.classify(path) or self.classify(inside):
+            return True
+        # `.agents` for `.agents/skills/**`: a folder above the paths a pattern names
+        named = self.author + self.owned + self.seeded + list(self.rendered) + list(self.render_sources)
+        return any(p.startswith(f"{path}/") for p in named)
+
 
 # --- versions and the changelog ------------------------------------------------------
 
@@ -494,15 +504,36 @@ def write_stamp(root: Path, stamp: dict) -> Path:
 
 # --- git -----------------------------------------------------------------------------
 
+def find_program(name):
+    """The full path of a program in an absolute folder of PATH, or None. On Windows a program
+    started by its bare name, and shutil.which, look in the current folder first, and that is
+    a base here: a file in it must not run as `git`. Copied into each script that starts a
+    program, because a skill works without the others; brain-upgrade's test_find_program.py
+    compares the copies."""
+    folders = [f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep)]
+    endings = [""]
+    if os.name == "nt":     # by ending, so that an .exe anywhere beats a .bat
+        endings = (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(os.pathsep)
+    for ending in endings:
+        for folder in folders:
+            path = os.path.join(folder, name + ending)
+            if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    return None
+
+
 def git_available() -> bool:
-    return shutil.which("git") is not None
+    return find_program("git") is not None
 
 
 def git(root: Path, *args: str, check: bool = True, text: bool = True,
         input=None, index: Path | None = None) -> subprocess.CompletedProcess:
     """Run git in `root`; `index` points it at another index file (GIT_INDEX_FILE)."""
     env = {**os.environ, "GIT_INDEX_FILE": str(index)} if index else None
-    r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=text,
+    exe = find_program("git")
+    if exe is None:
+        raise FileNotFoundError("git is not on PATH")
+    r = subprocess.run([exe, "-C", str(root), *args], capture_output=True, text=text,
                        input=input, env=env, **({"encoding": "utf-8"} if text else {}))
     if check and r.returncode != 0:
         err = r.stderr if text else r.stderr.decode("utf-8", "replace")

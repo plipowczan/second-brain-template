@@ -10,10 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ### Added
 - **`/b:lint` names two more frontmatter mistakes that make `/b:export --okf` keep a note
   at home.** Until now only the export noticed them:
-  - a first line with white space after its `---`, such as `--- `. OKF starts the
-    frontmatter only at a first line that is exactly `---`, so for a tool that follows it
-    the note has no type and no mark such as `publish: false`. It is listed under
-    `frontmatter_end`, with `line=1`;
+  - a first line with anything after its `---`, such as `--- `, `----` or `--- # draft`. OKF
+    starts the frontmatter only at a first line that is exactly `---`, so for a tool that
+    follows it the note has no type and no mark such as `publish: false`. It is listed
+    under `frontmatter_end`, with `line=1`;
   - a value that holds itself through an alias, such as `rel: &x [*x]`. YAML loads it, and
     `/b:reindex` reads the note, but the value cannot be written out again. It is listed
     under the new issue class `alias_loop`, with the line where the value starts.
@@ -54,9 +54,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   the other notes are copied. Then there is one question. The folder appears only after the
   copy was checked.
 
-  A note whose first line starts with `---` but is not exactly `---`, such as `----` or
-  `--- # draft`, stays home too, with the reason `header` and line 1: `/b:lint` reads the
-  lines below it as frontmatter, so a `publish: false` there must not be missed.
+  A note whose first line with text starts with `---` but is not exactly `---`, such as
+  `----` or `--- # draft`, stays home too, with the reason `header` and that line: the lines
+  below it were most likely meant as frontmatter, so a `publish: false` there must not be
+  missed. A byte-order mark, a space or a blank line in front of it changes nothing.
 
   **The copy is for your own tools. Titles and text are in it unchanged, so do not send it
   on.** `--public --okf` is refused for that reason. `/b:export` without `--okf`, with or
@@ -64,7 +65,43 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 
   Existing bases: nothing to do. The option comes with `/b:upgrade`.
 
+### Changed
+- **`README.md` no longer says how many times smaller the context gets.** The number compared
+  reading through the navigation map with loading the whole base, and an agent without a map
+  does not do that either. The README now says what the map does: the agent opens only the
+  relevant notes instead of loading the whole base.
+
+  Existing bases: nothing to do. `README.md` is yours and `/b:upgrade` never writes it.
+
 ### Fixed
+- **One note whose frontmatter cannot be loaded no longer stops `/b:reindex` and
+  `/b:watch`.** A date that does not exist, such as `date: 2026-02-30`, or a value that does
+  not fit its YAML tag ended the whole run with an error, and no index was written. Now such a
+  note is read as one without frontmatter, the way `/b:lint` already describes it under
+  `invalid_yaml`, and the other notes are read as before.
+
+  Existing bases: nothing to do. If `/b:reindex` stopped with an error before, run it again
+  after the upgrade, then `/b:lint` to see which note to fix.
+- **`README.md` names the research commands as they are called now**: `/b:research`,
+  `/b:research-deep`, `/b:research-report`, `/b:research-add-items` and
+  `/b:research-add-fields`. It still had the names from before the `b:` prefix.
+
+  Existing bases: nothing to do. Your `README.md` is yours, and an upgrade does not change it.
+- **The vault map reaches a new session in UTF-8 on Windows too.** The session hook wrote the
+  map in the code page of the console, so letters such as `ż` arrived broken, and a character
+  outside that code page stopped the hook, so the session started without the map.
+
+  Existing bases: nothing to do. The hook comes with `/b:upgrade`.
+- **A note whose frontmatter repeats itself through aliases no longer holds up `/b:lint`,
+  `/b:reindex`, `/b:watch` and `/b:export --okf`.** In YAML an alias (`*x`) stands for a value
+  written elsewhere, and aliases of aliases multiply. A few such lines could keep a script
+  busy for hours. Now each script counts first. A frontmatter whose aliases repeat more than
+  10,000 values is not loaded: lint lists the note under `invalid_yaml` with the line, the
+  export keeps it at home, and the indexes show it without frontmatter. The other notes are
+  read as before.
+
+  Existing bases: nothing to do. An ordinary alias, used a few times, stays far below the
+  limit.
 - **`/b:reindex` keeps the frontmatter keys that follow a `---` line inside a value.** The
   index builder ended a note's frontmatter at any line that reads `---` once spaces are
   stripped, also inside a `|` or `>` block or a quoted value. Every key after that line, such
@@ -84,6 +121,74 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: after the upgrade, run `/b:lint` and fix what it lists, then `/b:reindex`.
   Only the entries of the notes described here change. With the `kb-maintain` workflow on,
   its next run opens one index-refresh pull request for them.
+
+### Security
+- **The `/b:watch` report shows a status word as text everywhere.** The report quoted the
+  status that a research agent gave when it was none of the known ones, and the
+  `project-status` of a note, as they were. Now `<`, `>` and character references in them are
+  escaped, like the rest of the report.
+
+  Existing bases: nothing to do. Reports already written are not changed.
+- **The scripts start `git`, `gh`, `yt-dlp` and `ffmpeg` only from `PATH`.** They take each
+  program from the absolute folders of `PATH` and start it by its full path, so the files of
+  your base take no part in the search, on Windows too. `/b:ingest` runs yt-dlp in an empty
+  temporary folder, because yt-dlp starts helpers of its own.
+
+  Existing bases: nothing to do. A program that only an entry such as `.` in `PATH` led to
+  counts as not installed. `YT_DLP_CMD` works as before.
+- **`/b:upgrade` names a foreign repository also when the base has no stamp.** `fetch --repo`
+  with a repository other than the base's own needs `--allow-repository`. A base without
+  `.kb-template.json` names no repository, so there the check was skipped. Now it is compared
+  with the template's own repository.
+
+  Existing bases: nothing to do. If you adopt a base from a fork, pass
+  `--allow-repository <owner>/<name>`.
+- **`/b:upgrade` does not follow links in a source folder.** An unpacked release given with
+  `--source` or `--base` was read through symbolic links and Windows junctions, so a file
+  from outside the folder could count as a template file. Now a link where the template
+  ships files stops the run and is named; any other link is left out. For a base without
+  git, the clean-up that `/b:onboard` runs no longer goes into a linked folder either: with
+  Python 3.11 or older on Windows it deleted files there.
+
+  Existing bases: nothing to do. An unpacked release has no links.
+- **`/b:upgrade --adopt` accepts a release given with `--base` by its files only.** Adoption
+  without a network needs an older release that you hand over, and the dry run renders your
+  instruction files with that release's own script. The release now has to hold exactly the
+  template files that the source you agreed to lists for it. A version number or a tag in
+  what you hand over no longer counts, and only a script among those files is run. A clone
+  is read at the tag of the release it is needed for, whatever it has checked out.
+
+  Existing bases: nothing to do. This concerns only the first adoption of a base without
+  `.kb-template.json`, and only with `--base`.
+- **`/b:upgrade` reads a git clone without using the clone's own git settings.** `fetch`
+  has to read a named source before it can tell you where it comes from. For a clone it now
+  reads a private copy that git makes of it, and deletes the copy at once. The same goes for
+  a clone given with `--base`. The files are always those of the commit it shows you, also
+  when the clone replaces that commit (`git replace`). The manual steps for a base without
+  the skill (`Bootstrap` in the skill) do the same.
+
+  A clone made without all its objects, or a `--ref` that only its reflog or stash knows, is
+  no longer accepted; the message says what to pass instead.
+
+  Existing bases: nothing to do before you upgrade. The default path, a download from the
+  template's repository, never read a clone.
+- **`/b:export` packs only notes that lie in the base.** A note that is a symbolic link or a
+  Windows junction, or lies in a folder that is one, was packed with the text it leads to,
+  which may lie outside the base or in a folder you keep private. Now it is left out and
+  listed under `skipped_links` in the script's receipt, as `/b:export --okf` already does. A
+  path that leaves `content/` is refused, and no bundle is written.
+
+  Existing bases: nothing to do. If you use links on purpose, name the note's real path.
+- **The operation log hides note paths when it cannot check them for private terms.**
+  `oplog.py` learns your "Always cut" terms through the export skill's `privacy_sweep.py`. In
+  a base without that script it wrote every path as it was, and put a notice in the terminal.
+  A folder named after a client could so reach `content/_outputs/log.md`, which is committed.
+  Now such a row keeps its time, operation and counts, and each path is `[private]`. The name
+  of a `/b:learn` session file is `private` then. When neither `content/_privacy.md` nor
+  `content/_privacy.local.md` lists anything, paths are written as before.
+
+  Existing bases: nothing to do. If you removed the `brain-export` skill, look through the
+  rows your log already has: they are not changed.
 
 ## [0.8.0] - 2026-12-24
 

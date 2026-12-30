@@ -167,6 +167,24 @@ class YTFetchError(RuntimeError):
 _YT_DLP_MISSING = "yt-dlp not found: run `pip install yt-dlp`, or set YT_DLP_CMD"
 
 
+def find_program(name):
+    """The full path of a program in an absolute folder of PATH, or None. On Windows a program
+    started by its bare name, and shutil.which, look in the current folder first, and that is
+    a base here: a file in it must not run as `git`. Copied into each script that starts a
+    program, because a skill works without the others; brain-upgrade's test_find_program.py
+    compares the copies."""
+    folders = [f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep)]
+    endings = [""]
+    if os.name == "nt":     # by ending, so that an .exe anywhere beats a .bat
+        endings = (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(os.pathsep)
+    for ending in endings:
+        for folder in folders:
+            path = os.path.join(folder, name + ending)
+            if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    return None
+
+
 def _split_cmd(raw: str) -> list[str]:
     """Split a YT_DLP_CMD value into argv. Double-quote paths that contain spaces."""
     return [t[1:-1] if len(t) >= 2 and t[0] == t[-1] == '"' else t
@@ -196,7 +214,7 @@ _RUN_MODULE = ("import runpy, sys; sys.path[:] = filter(None, sys.path); "
 def resolve_yt_dlp_cmd(
     env: Mapping[str, str],
     *,
-    which: Callable[[str], str | None] = shutil.which,
+    which: Callable[[str], str | None] = find_program,
     starts: Callable[[list[str]], bool] = _starts,
     has_module: Callable[[], bool] = _has_yt_dlp_module,
 ) -> tuple[str, ...] | None:
@@ -242,6 +260,21 @@ def _cannot_start(cmd: list[str], err: OSError) -> str:
             "fix YT_DLP_CMD, or run `pip install yt-dlp`")
 
 
+def _run_yt_dlp(cmd: list[str], args: list[str], timeout: int) -> subprocess.CompletedProcess:
+    """Run yt-dlp in an empty temporary folder, so that no path in `args` may be relative. It
+    starts ffmpeg and other helpers by name, and Windows looks for these in the current
+    folder first, which is the owner's base. A $YT_DLP_CMD runs where it always did: it may
+    be a relative path."""
+    own = os.environ.get("YT_DLP_CMD", "").strip()
+    folder = None if own else tempfile.mkdtemp(prefix="yt-dlp-")
+    try:
+        return subprocess.run([*cmd, *args], capture_output=True, text=True, timeout=timeout,
+                              check=True, cwd=folder)
+    finally:
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
 def _client_args(player_client: str | None) -> list[str]:
     """Return yt-dlp extractor-args for an alternate player client, or []."""
     if not player_client:
@@ -253,11 +286,8 @@ def fetch_metadata(url: str, timeout: int = 60, player_client: str | None = None
     """Run yt-dlp to get full video metadata as a dict."""
     yt_dlp = _yt_dlp()
     try:
-        proc = subprocess.run(
-            [*yt_dlp, "--dump-single-json", "--skip-download", "--no-warnings",
-             *_client_args(player_client), url],
-            capture_output=True, text=True, timeout=timeout, check=True,
-        )
+        proc = _run_yt_dlp(yt_dlp, ["--dump-single-json", "--skip-download", "--no-warnings",
+                                    *_client_args(player_client), url], timeout)
     except subprocess.CalledProcessError as e:
         raise YTFetchError(f"yt-dlp metadata failed: {e.stderr.strip()[:500]}") from e
     except subprocess.TimeoutExpired as e:
@@ -317,16 +347,13 @@ def _try_one_lang(url: str, lang: str, out_template: str, timeout: int, retries:
     yt_dlp = _yt_dlp()
     for attempt in range(retries + 1):
         try:
-            subprocess.run(
-                [
-                    *yt_dlp, "--write-subs", "--write-auto-subs",
-                    "--sub-langs", lang, "--sub-format", "vtt",
-                    "--skip-download", "--no-warnings",
-                    *_client_args(player_client),
-                    "-o", out_template, url,
-                ],
-                capture_output=True, text=True, timeout=timeout, check=True,
-            )
+            _run_yt_dlp(yt_dlp, [
+                "--write-subs", "--write-auto-subs",
+                "--sub-langs", lang, "--sub-format", "vtt",
+                "--skip-download", "--no-warnings",
+                *_client_args(player_client),
+                "-o", out_template, url,
+            ], timeout)
             return True
         except subprocess.CalledProcessError as e:
             err = (e.stderr or "").strip()
@@ -456,7 +483,7 @@ def transcribe_with_whisper(url: str, timeout: int = 1800) -> list[VttCue]:
     Requires WHISPER_CPP_BIN and WHISPER_MODEL env vars and ffmpeg on PATH.
     """
     yt_dlp = _yt_dlp()
-    if not shutil.which("ffmpeg"):
+    if not find_program("ffmpeg"):
         raise YTFetchError("ffmpeg not on PATH (required for audio extraction)")
     bin_path = os.environ.get("WHISPER_CPP_BIN")
     model_path = os.environ.get("WHISPER_MODEL")
@@ -470,15 +497,12 @@ def transcribe_with_whisper(url: str, timeout: int = 1800) -> list[VttCue]:
     with tempfile.TemporaryDirectory() as tmp:
         audio = os.path.join(tmp, "audio.wav")
         try:
-            subprocess.run(
-                [
-                    *yt_dlp, "-x", "--audio-format", "wav",
-                    "--no-warnings",
-                    "-o", os.path.join(tmp, "audio.%(ext)s"),
-                    url,
-                ],
-                capture_output=True, text=True, timeout=timeout, check=True,
-            )
+            _run_yt_dlp(yt_dlp, [
+                "-x", "--audio-format", "wav",
+                "--no-warnings",
+                "-o", os.path.join(tmp, "audio.%(ext)s"),
+                url,
+            ], timeout)
         except subprocess.CalledProcessError as e:
             raise YTFetchError(f"yt-dlp audio failed: {e.stderr.strip()[:500]}") from e
         except OSError as e:

@@ -743,6 +743,22 @@ class ProvenanceTest(SafetyCase):
                          ("someone/fork", fx.REPO, False))
         self.assertTrue(any("says it is" in w for w in out["warnings"]))
 
+    def test_a_base_without_a_stamp_follows_the_template(self):
+        (self.base / kt.STAMP).unlink()
+        archive = fx.zip_bytes(fx.template("0.3.0"), comment="e" * 40)
+        before = fx.leftover_temp_folders()
+        err = self.fetch("--repo", "someone/fork", "--to", "0.3.0", opener=lambda url: archive,
+                         ok=False)
+        self.assertIn("this base has no stamp", err)
+        self.assertIn(kt.DEFAULT_REPOSITORY, err)
+        self.assertIn("--allow-repository someone/fork", err)
+        prov = self.fetch("--repo", "someone/fork", "--to", "0.3.0", "--allow-repository",
+                          "someone/fork", opener=lambda url: archive)["provenance"]
+        self.assertEqual((prov["base_repository"], prov["same_repository"]), (None, False))
+        prov = self.fetch("--to", "0.3.0", opener=lambda url: archive)["provenance"]
+        self.assertEqual((prov["repository"], prov["base_repository"], prov["same_repository"]),
+                         (kt.DEFAULT_REPOSITORY, None, True))
+
     def test_other_repository_needs_consent_before_it_is_unpacked(self):
         src = self.other_repo_source()
         err = self.fetch("--source", str(src), ok=False)

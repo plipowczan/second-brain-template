@@ -280,6 +280,9 @@ class Headers(Base):
             "template variable": "---\ndate: {{date}}\n---\nBody\n",
             "empty, then a line": "---\n---\n\n---\nBody\n",
             "impossible date": "---\ndate: 2026-02-31\n---\nBody\n",
+            "a value that does not fit its tag": "---\nn: !!bool x\n---\nBody\n",
+            "no date where the tag says one": "---\nn: !!timestamp x\n---\nBody\n",
+            "nothing where the tag says a number": "---\nn: !!int ''\n---\nBody\n",
         }
         for name, text in cases.items():
             self.put(f"HERBS/{name}.md", text)
@@ -312,6 +315,24 @@ class Headers(Base):
                          {f"HERBS/{name}.md": ("header", why) for name, why in held.items()})
         self.assertEqual(sorted(p.name for p in (folder / "HERBS").iterdir()),
                          ["Mint.md", "Sage.md", "index.md"])
+
+    def test_dashes_that_open_the_text_further_down_keep_the_mark_too(self):
+        """A byte-order mark, white space or a blank line in front changes nothing: the lines
+        below were meant as a header."""
+        rest = "type: x\npublish: false\n---\n\nBody\n"
+        cases = {"mark": ("\ufeff--- # c\n", 1), "a space": (" --- # c\n", 1),
+                 "a blank line": ("\n--- # c\n", 2), "all of them": ("\ufeff \n\t\n ----\n", 3),
+                 "CRLF": ("\r\n--- &x\r\n", 2)}
+        for name, (first, _) in cases.items():
+            self.put(f"HERBS/{name}.md", first + rest)
+        self.put("HERBS/Sage.md", "\nSage\n\n--- # c\n")
+        folder, report = self.export()
+        self.assertEqual({x["path"]: (x["reason"], x["detail"]) for x in report["left_out"]},
+                         {f"HERBS/{name}.md":
+                          ("header", f"line {line}: the opening line is not exactly ---")
+                          for name, (_, line) in cases.items()})
+        self.assertEqual(sorted(p.name for p in (folder / "HERBS").iterdir()),
+                         ["Sage.md", "index.md"])
 
     def test_an_indented_dash_line_in_a_value_does_not_end_the_header(self):
         self.put("HERBS/Rule.md", "---\ntype: x\nsummary: |\n  Before\n  ---\n  After\n---\n"
@@ -400,6 +421,22 @@ class Headers(Base):
         self.assertTrue(all("holds itself" in x["detail"] for x in report["left_out"]))
         self.assertEqual(self.header(folder, "HERBS/Shared.md")["keywords"], ["a"])
         self.assertTrue((folder / "HERBS/Mint.md").is_file())
+
+    def test_aliases_that_repeat_too_much_keep_only_their_note_home(self):
+        """Each line repeats the one above it twice: 40 lines stand for a million million
+        values. test_alias_limit.py of brain-lint has the other forms and the limit."""
+        for name, item in {"list": "[{0}, {0}]", "merge": "{{<<: [{0}, {0}]}}"}.items():
+            lines = ["v0: &v0 {k: x}"] + [f"v{i}: &v{i} " + item.format(f"*v{i - 1}")
+                                          for i in range(1, 40)]
+            self.put(f"HERBS/{name}.md", "---\ntype: x\n" + "\n".join(lines) + "\n---\nB\n")
+        self.put("HERBS/Mint.md", note())
+        self.put("HERBS/Long.md", "---\ntype: x\ntags: [" + "a, " * 20_000 + "a]\n---\nB\n")
+        folder, report = self.export()
+        self.assertEqual({x["path"]: (x["reason"], x["detail"].split(": ")[1])
+                          for x in report["left_out"]},
+                         dict.fromkeys(["HERBS/list.md", "HERBS/merge.md"],
+                                       ("header", "aliases that repeat more than 10000 values")))
+        self.assertEqual(report["notes"]["exported"], 2)
 
     def test_a_header_nested_too_deep_keeps_only_its_note_home(self):
         # PyYAML composes a header a few hundred levels deep; the walks over it, and the writer

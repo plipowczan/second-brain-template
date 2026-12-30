@@ -217,16 +217,20 @@ python .claude/skills/brain-export/scripts/bundle.py pack \
 ```
 
 - Paths are relative to `content/`. The script re-checks exclusions, computes hashes,
-  writes `manifest.json` and the note copies, prints a JSON receipt.
+  writes `manifest.json` and the note copies, prints a JSON receipt. A note that is a
+  symbolic link or a junction, or lies below one, is not packed, because it may lead out of
+  the base: the receipt lists it under `skipped_links`, and so does your report.
 - At `--public`: run pack from a staging `content/`-shaped dir where `redact`-verdict
   notes are the redacted copies and `include`-verdict notes are the originals
   (`bundle.py` packs whatever bytes it is pointed at; `excluded` notes simply aren't listed).
+  Copy the notes there, never link them.
 - `<slug>` — short kebab description of the selection (e.g. `crypto`, `ai-tools`).
 - Default output location: repo root. The user may give any other path.
 
 ### 5. Report
 
-`me`: state bundle path, note count, total size, omitted-as-excluded list. Vault untouched.
+`me`: state bundle path, note count, total size, omitted-as-excluded list, links left out.
+Vault untouched.
 
 `--public`: additionally write `content/_outputs/reports/export-<date>-<slug>.md` with:
 selection, per-note verdicts, the full cut log (every redaction and link transformation),

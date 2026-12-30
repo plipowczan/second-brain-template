@@ -9,6 +9,9 @@
 Run: python -m unittest -v"""
 
 import json
+import os
+import subprocess
+import sys
 import unittest
 import urllib.error
 from pathlib import Path
@@ -372,6 +375,69 @@ class BaseContentTest(AdoptCase):
         self.assertEqual(code, 1)
         self.assertIn("not the release v0.1.0", err)
 
+    # --- what --base has to be (tighten-source-and-privacy-checks, D2)
+
+    RENDERER = ".claude/skills/onboard/scripts/render.py"
+
+    def noting(self) -> bytes:
+        """A working render.py that leaves a file behind when it is loaded."""
+        self.ran = self.tmp.path / "ran.txt"
+        return fx.RENDER_PY + (f"\nimport pathlib\npathlib.Path({str(self.ran)!r})"
+                               ".write_text('x')\n").encode("utf-8")
+
+    def as_zip(self, files) -> Path:
+        path = self.tmp.path / "given.zip"
+        path.write_bytes(fx.zip_bytes(enc(files)))
+        return path
+
+    def as_clone(self, files) -> Path:
+        repo = self.tmp.path / f"given-{len(list(self.tmp.path.iterdir()))}"
+        fx.git_init(repo)
+        fx.commit_tree(repo, enc(files), "release 0.1.0", tag="v0.1.0")
+        return repo
+
+    def test_clone_of_the_template_as_the_base(self):
+        # The whole template, checked out past R: R is read from its tag.
+        base = self.instance(P0)
+        code, out, err, plan = self.plan(base, self.zip3, "--adopt", "--base", str(self.repo))
+        self.assertEqual(code, 0, err)
+        self.assertEqual((plan["base"]["kind"], plan["stamp"]["commit"]), ("git", self.shas["P1"]))
+        by_clone = (plan["actions"], plan["stamp"]["files"], plan["rendered"])
+        code, out, err, plan = self.plan(base, self.zip3, "--adopt", "--base", str(self.zip1))
+        self.assertEqual((plan["actions"], plan["stamp"]["files"], plan["rendered"]), by_clone)
+
+    def test_base_with_other_template_files_is_refused(self):
+        # Its version, its tag and most of its files are right; one template file is not.
+        noting = self.noting()
+        manifest = fx.manifest("0.1.0")
+        cases = {
+            "changed": {**P1, self.RENDERER: noting},
+            "changed, with a manifest": {**P1, self.RENDERER: noting, kt.MANIFEST: manifest},
+            "added": {**P1, ".claude/skills/a/scripts/render.py": noting},
+            "missing": {k: v for k, v in P1.items() if k != "LICENSE"},
+        }
+        base = self.instance(P1)
+        before = fx.tree_hashes(base)
+        for name, files in cases.items():
+            for make in (self.as_zip, self.as_clone):
+                with self.subTest(name, base=make.__name__):
+                    code, out, err, plan = self.plan(base, self.zip3, "--adopt",
+                                                     "--base", str(make(files)))
+                    self.assertEqual(code, 1)
+                    self.assertIn("is not the release v0.1.0", err)
+                    self.assertFalse(self.ran.exists())
+        self.assertEqual(fx.tree_hashes(base), before)
+
+    def test_only_a_template_file_is_the_renderer(self):
+        # A path the manifest excludes is outside the comparison, so it is never loaded.
+        noting = self.noting()
+        given = self.as_zip({**P1, ".claude/skills/__pycache__/scripts/render.py": noting})
+        code, out, err, plan = self.plan(self.instance(P1), self.zip3, "--adopt",
+                                         "--base", str(given))
+        self.assertEqual(code, 0, err)
+        self.assertFalse(self.ran.exists())
+        self.assertTrue(plan["stamp"]["rendered"]["AGENTS.md"]["output_hash"])
+
     def test_release_zip_is_its_own_base(self):
         base = self.instance(P2)
         code, out, err, plan = self.plan(base, self.zip3, "--adopt")
@@ -390,6 +456,75 @@ class BaseContentTest(AdoptCase):
             self.assertEqual(plan["base"]["ref"], "v0.2.0")
         finally:
             fx.git(self.repo, "reset", "-q", "--hard", "v0.2.0")
+
+
+class CloneSettingsTest(AdoptCase):
+    """tighten-source-and-privacy-checks, D1: a clone is read through a copy that git makes,
+    so what the clone's own configuration, attributes and hooks name does not run."""
+
+    KEYS = ("filter.demo.smudge", "filter.demo.clean", "core.fsmonitor", "core.sshCommand",
+            "core.pager", "diff.external", "uploadpack.packObjectsHook")
+
+    def clone(self, ref: str) -> Path:
+        """A clone of the template at `ref` whose settings name a program that leaves a file."""
+        clone = self.tmp.path / f"clone-{ref}"
+        fx.git(self.tmp.path, "clone", "-q", str(self.repo), str(clone))
+        fx.git(clone, "checkout", "-q", ref)
+        self.ran = self.tmp.path / "ran.txt"
+        script = self.tmp.path / "note.py"
+        script.write_text("import pathlib, sys\npathlib.Path(sys.argv[1]).write_text('x')\n",
+                          encoding="utf-8")
+        command = " ".join(f'"{Path(p).as_posix()}"' for p in (sys.executable, script, self.ran))
+        for key in self.KEYS:
+            fx.git(clone, "config", key, command)
+        info = clone / ".git" / "info"
+        info.mkdir(exist_ok=True)
+        (info / "attributes").write_text("hook.py filter=demo\n", encoding="utf-8")
+        hooks = clone / ".git" / "hooks"
+        hooks.mkdir(exist_ok=True)
+        for name in ("post-checkout", "post-index-change", "reference-transaction"):
+            (hooks / name).write_text(f"#!/bin/sh\n{command} </dev/null\n", encoding="utf-8")
+            os.chmod(hooks / name, 0o755)
+        # The settings are live: git run in the clone starts the program.
+        subprocess.run(["git", "-C", str(clone), "archive", "--format=tar", "HEAD"],
+                       stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        self.assertTrue(self.ran.exists())
+        self.ran.unlink()
+        return clone
+
+    def test_fetch_without_consent(self):
+        clone = self.clone("v0.2.0")
+        before = fx.leftover_temp_folders()
+        code, out, err = fx.run("fetch", "--instance", str(self.instance(P1)),
+                                "--source", str(clone))
+        self.assertEqual(code, 1)
+        self.assertIn("--allow-repository", err)
+        self.assertFalse(self.ran.exists())
+        self.assertEqual(fx.leftover_temp_folders(), before)
+
+    def test_fetch_with_consent(self):
+        clone = self.clone("v0.2.0")
+        code, out, err = fx.run("fetch", "--instance", str(self.instance(P1)),
+                                "--source", str(clone), *fx.CONSENT)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["provenance"]["commit"], self.shas["P3"])
+        self.assertFalse(self.ran.exists())
+
+    def test_plan_with_a_clone_as_the_source(self):
+        # R (0.1.0) is read from the clone's own tag as well.
+        clone = self.clone("v0.2.0")
+        code, out, err, plan = self.plan(self.instance(P1), clone, "--adopt")
+        self.assertEqual(code, 0, err)
+        self.assertEqual((plan["to_version"], plan["base"]["kind"]), ("0.1.0", "git"))
+        self.assertFalse(self.ran.exists())
+
+    def test_plan_with_a_clone_as_the_base(self):
+        clone = self.clone("v0.1.0")
+        code, out, err, plan = self.plan(self.instance(P1), self.zip3, "--adopt",
+                                         "--base", str(clone))
+        self.assertEqual(code, 0, err)
+        self.assertEqual((plan["base"]["kind"], plan["stamp"]["commit"]), ("git", self.shas["P1"]))
+        self.assertFalse(self.ran.exists())
 
 
 # No test may leave a kb-upgrade-* folder in the temp directory (fixtures.py).

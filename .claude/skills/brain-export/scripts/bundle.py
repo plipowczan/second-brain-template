@@ -12,6 +12,7 @@ Bundle layout:
 
 Commands (run from repo root):
     pack   --source NAME --out FILE.zip PATH [PATH ...]   paths relative to content/
+           (a symbolic link or junction, and a note below one, is left out and listed)
     unpack --bundle FILE.zip --dest DIR                    extract + verify, JSON to stdout
     same   FILE_A FILE_B                                   newline-normalized equality
 
@@ -22,7 +23,9 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import re
+import stat
 import sys
 import zipfile
 from pathlib import Path
@@ -47,7 +50,7 @@ def note_title(path: Path, data: bytes) -> str:
 
 
 def unsafe_member(path: str) -> bool:
-    """Reject path traversal in bundle member paths (zip slip)."""
+    """Reject path traversal in bundle member paths (zip slip) and in paths to pack."""
     parts = path.split("/")
     return (
         path.startswith("/")
@@ -66,12 +69,34 @@ def excluded(rel: Path) -> bool:
     )
 
 
+def through_link(rel: Path) -> bool:
+    """Whether the note, or a folder above it below content/, is a symbolic link or a Windows
+    junction: what it leads to may lie outside the base or in a folder that stays home. The
+    test of okf_export.through_link, copied because that script needs PyYAML to load."""
+    path = CONTENT
+    for part in rel.parts:
+        path = path / part
+        try:
+            tag = getattr(os.lstat(path), "st_reparse_tag", None)
+        except OSError:     # not there: the caller says so
+            return False
+        if path.is_symlink() or tag is not None and tag == stat.IO_REPARSE_TAG_MOUNT_POINT:
+            return True
+    return False
+
+
 def cmd_pack(args: argparse.Namespace) -> int:
-    notes, skipped = [], []
+    notes, skipped, links = [], [], []
     for raw in args.paths:
+        if unsafe_member(raw.replace("\\", "/")):
+            print(f"error: not a path below content/: {raw}", file=sys.stderr)
+            return 1
         rel = Path(raw.replace("\\", "/"))
         if excluded(rel):
             skipped.append(rel.as_posix())
+            continue
+        if through_link(rel):
+            links.append(rel.as_posix())
             continue
         src = CONTENT / rel
         if not src.is_file():
@@ -81,7 +106,8 @@ def cmd_pack(args: argparse.Namespace) -> int:
         notes.append({"path": rel.as_posix(), "title": note_title(rel, data),
                       "sha256": sha256_bytes(data), "_data": data})
     if not notes:
-        print("error: empty selection after exclusions", file=sys.stderr)
+        print("error: empty selection after exclusions"
+              + (f"; links left out: {', '.join(links)}" if links else ""), file=sys.stderr)
         return 1
 
     manifest = {
@@ -96,7 +122,8 @@ def cmd_pack(args: argparse.Namespace) -> int:
         for n in notes:
             zf.writestr("notes/" + n["path"], n["_data"])
     print(json.dumps({"ok": True, "bundle": str(out), "packed": len(notes),
-                      "skipped_excluded": skipped}, ensure_ascii=False))
+                      "skipped_excluded": skipped, "skipped_links": links},
+                     ensure_ascii=False))
     return 0
 
 

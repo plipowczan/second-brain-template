@@ -107,6 +107,74 @@ def parse_fm(text):
     return fm, body
 
 
+# How many values the aliases of a frontmatter may add to those written in it.
+MAX_REPEATED = 10_000
+
+
+def repeated_too_often(root):
+    """The top-level key of a composed frontmatter at which its aliases, followed, have met
+    more than MAX_REPEATED values beyond those written in it, or None. Such a frontmatter must
+    not be loaded: an alias of an alias doubles, so a few lines stand for more than memory
+    holds, and the loader copies the pairs of a merge (`<<`). A text counts once more for
+    every 100 characters. A value that holds itself is not followed again, but a mapping that
+    merges one it lies in counts as too much, because the loader then copies in circles.
+    Copied into each script that loads a frontmatter; test_alias_limit.py of brain-lint
+    compares the copies."""
+    def cost(node):
+        return 1 + (len(node.value) // 100 if node.id == "scalar" else 0)
+
+    def inside(node):
+        return ([] if node.id == "scalar" else node.value if node.id == "sequence" else
+                [x for pair in node.value for x in pair])
+
+    left, seen, todo = MAX_REPEATED, set(), [root] if root else []
+    while todo:     # what is written: every node once
+        node = todo.pop()
+        if id(node) not in seen:
+            seen.add(id(node))
+            left += cost(node)
+            todo.extend(inside(node))
+    if not root or root.id != "mapping":
+        parts = [(root, root)] if root else []
+    else:
+        left -= cost(root)     # met here, not on the walk below
+        parts = [(key, x) for key, value in root.value for x in (key, value)]
+    for name, part in parts:
+        todo, open_ = [(part, False)], {id(root)} - {id(part)}     # open_: on the way down
+        while todo:
+            node, leaving = todo.pop()
+            if leaving:
+                open_.discard(id(node))
+                continue
+            left -= cost(node)
+            if left < 0:
+                return name
+            if node.id == "scalar" or id(node) in open_:
+                continue
+            open_.add(id(node))
+            for key, value in node.value if node.id == "mapping" else ():
+                if key.tag == "tag:yaml.org,2002:merge" and not open_.isdisjoint(
+                        map(id, [value] + (value.value if value.id == "sequence" else []))):
+                    return name
+            todo.append((node, True))
+            todo.extend((x, False) for x in reversed(inside(node)))
+    return None
+
+
+def too_many_repeats(block):
+    """The line of the frontmatter block, 1-based, at which its aliases repeat too much, or
+    None, also when the block does not compose. The nodes come from PyYAML's own loader:
+    that of yaml_defects makes a value of its own for every alias of a text."""
+    import yaml
+    if "&" not in block or "*" not in block:     # no alias
+        return None
+    try:
+        key = repeated_too_often(yaml.compose(block, Loader=yaml.SafeLoader))
+    except Exception:     # yaml_defects names it
+        return None
+    return None if key is None else key.start_mark.line + 1
+
+
 def _as_text(value):
     """One loaded value as text. A nested list or mapping, or a number too long to print, is
     `[...]`: aliases let a few short lines stand for gigabytes once written out."""
@@ -126,7 +194,8 @@ def complete_fm(fm, text):
     A field that holds one value comes out as text even when the header gives it a list."""
     try:
         import yaml
-        data = yaml.safe_load(split_fm(text)[0])
+        block = split_fm(text)[0]
+        data = None if too_many_repeats(block) else yaml.safe_load(block)
     except Exception:     # no PyYAML, or a header that does not load (yaml_defects names it)
         data = None
     for key, value in (data.items() if isinstance(data, dict) else ()):
@@ -202,8 +271,15 @@ def yaml_defects(text):
         out["frontmatter_end"] = frontmatter_ends(text, None)
         return out
     out["frontmatter_end"] = frontmatter_ends(text, root)
+    loop, at = alias_loop(root), too_many_repeats(split[0])
+    if loop is not None:     # the finding to fix first, as the export has it
+        out["alias_loop"].append(f"line={loop.start_mark.line + 1}")
+    elif at:
+        out["invalid_yaml"].append(f"line={at}, problem=aliases that repeat more than "
+                                   f"{MAX_REPEATED} values")
     try:
-        yaml.safe_load(split[0])     # refuses {{date}} as a key and an impossible date
+        if not at:
+            yaml.safe_load(split[0])     # refuses {{date}} as a key and an impossible date
     except Exception as e:     # a value that does not fit its !!tag raises KeyError and the like
         failed(e)
     if root is None:     # an empty block: the missing_* classes name it
@@ -211,9 +287,6 @@ def yaml_defects(text):
     if not isinstance(root, yaml.MappingNode):
         out["invalid_yaml"] = out["invalid_yaml"] or ["problem=not a list of `key: value` lines"]
         return out
-    loop = alias_loop(root)
-    if loop is not None:
-        out["alias_loop"].append(f"line={loop.start_mark.line + 1}")
     loader = yaml.SafeLoader("")
 
     def loaded(key):
@@ -252,11 +325,9 @@ def frontmatter_ends(text, root):
     which brain-export's okf_export.read_header reads a header (OKF 0.3 §4), so that every
     note the export keeps at home for one of its ends is named here; a test runs both on the
     same headers.
-    - The first line, when it is not exactly `---` but is once white space and byte-order
-      marks are taken away (`--- `): a reader that follows OKF sees no frontmatter, so the
-      note loses its type and marks. Lint reads on as before. Other first lines that start
-      with `---` (`----`, `--- # c`) the export reads as a file without a header, and they
-      are not named here.
+    - The first line, when it is not exactly `---` (`--- `, `----`, `--- # c`): a reader that
+      follows OKF sees no frontmatter, so the note loses its type and marks. Lint reads on
+      as before.
     - An indented `---`, a line that is `---` once white space is stripped, outside a block
       scalar (| or >) or a quoted value: most likely an end typed with a space in front.
       YAML, and with it build_indexes.py, reads it as part of the value above it.
@@ -266,8 +337,7 @@ def frontmatter_ends(text, root):
       line break, LF or CRLF, is not part of the line."""
     block = split_fm(text)[0].split("\n")     # line n of the block is line n of the file
     out = []
-    first = "---" + block[0]
-    if first.removesuffix("\r") != "---" and first.replace("\ufeff", "").strip() == "---":
+    if block[0].removesuffix("\r"):     # what follows the `---` the file starts with
         out.append(f"line=1, problem={OPENING_END}")
     if root is not None:
         out += [f"line={number}, problem={INDENTED_END}"

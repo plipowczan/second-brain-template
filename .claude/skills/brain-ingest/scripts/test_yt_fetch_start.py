@@ -38,7 +38,7 @@ class TestYtDlpCommandCannotStart(unittest.TestCase):
         # Get past the ffmpeg and whisper.cpp checks to the yt-dlp audio download.
         whisper = {"WHISPER_CPP_BIN": sys.executable, "WHISPER_MODEL": yt_fetch.__file__}
         with mock.patch.dict(os.environ, whisper), \
-                mock.patch.object(yt_fetch.shutil, "which", return_value="ffmpeg"):
+                mock.patch.object(yt_fetch, "find_program", return_value="ffmpeg"):
             with self.assertRaisesRegex(YTFetchError, "yt-dlp not found: .*fix YT_DLP_CMD"):
                 yt_fetch.transcribe_with_whisper(URL)
 
@@ -47,6 +47,35 @@ class TestYtDlpCommandCannotStart(unittest.TestCase):
                 mock.patch("sys.stderr", new_callable=io.StringIO) as err:
             self.assertEqual(yt_fetch.main([URL, "--out-dir", out]), 3)
         self.assertIn("yt-dlp not found", err.getvalue())
+
+
+class TestWhereYtDlpRuns(unittest.TestCase):
+    """yt-dlp starts ffmpeg and other helpers by name, and Windows looks for such a name in
+    the current folder first: yt-dlp must not run in the owner's base."""
+
+    def folders(self, env):
+        seen = []
+
+        def run(cmd, **kw):
+            cwd = kw.get("cwd")
+            seen.append((cwd, None if cwd is None else os.listdir(cwd)))
+            return mock.Mock(stdout='{"id": "abc"}', stderr="", returncode=0)
+
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(yt_fetch, "yt_dlp_cmd", return_value=("yt-dlp",)), \
+                mock.patch.object(yt_fetch.subprocess, "run", side_effect=run):
+            yt_fetch.fetch_metadata(URL)
+            yt_fetch.fetch_captions_vtt(URL, langs=("en",))
+        return seen
+
+    def test_in_an_empty_folder_that_is_deleted(self):
+        seen = self.folders({"YT_DLP_CMD": ""})
+        self.assertEqual([names for _, names in seen], [[], []])
+        for cwd, _ in seen:
+            self.assertFalse(os.path.exists(cwd))
+
+    def test_the_owners_own_command_runs_where_it_did(self):
+        self.assertEqual(self.folders({"YT_DLP_CMD": "tools/yt-dlp"}), [(None, None)] * 2)
 
 
 if __name__ == "__main__":

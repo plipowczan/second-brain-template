@@ -7,6 +7,8 @@ import sys
 
 root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 path = os.path.join(root, "content", "_indexes", "vault-map.md")
+# Claude Code reads UTF-8; on Windows Python would write in the console's code page.
+sys.stdout.reconfigure(encoding="utf-8")
 
 try:
     with open(path, encoding="utf-8") as f:

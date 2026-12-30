@@ -77,6 +77,54 @@ class BundleTest(unittest.TestCase):
         r = self.pack(["_indexes/catalog.md"])
         self.assertEqual(r.returncode, 1)
 
+    # --- only notes that lie in the base (tighten-source-and-privacy-checks)
+
+    def link(self, make, *args):
+        try:
+            make(*args)
+        except (OSError, NotImplementedError) as e:  # Windows without the right to make links
+            self.skipTest(f"cannot make a link here: {e}")
+
+    def packed(self, name="pack.zip"):
+        with zipfile.ZipFile(self.root / name) as zf:
+            return sorted(n for n in zf.namelist() if n != "manifest.json")
+
+    def test_pack_leaves_out_symbolic_links(self):
+        (self.root / "elsewhere").mkdir()
+        (self.root / "elsewhere/Other.md").write_text("not in the base", encoding="utf-8")
+        self.link(os.symlink, self.root / "elsewhere/Other.md", self.root / "content/AI/Linked.md")
+        self.link(os.symlink, self.root / "elsewhere", self.root / "content/AI/Folder", True)
+        r = self.pack(["AI/TOOLS/Serena.md", "AI/Linked.md", "AI/Folder/Other.md"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertEqual((out["packed"], out["skipped_links"]),
+                         (1, ["AI/Linked.md", "AI/Folder/Other.md"]))
+        self.assertEqual(self.packed(), ["notes/AI/TOOLS/Serena.md"])
+
+    @unittest.skipUnless(os.name == "nt", "junctions exist on Windows only")
+    def test_pack_leaves_out_notes_below_a_junction(self):
+        import _winapi
+        (self.root / "elsewhere").mkdir()
+        (self.root / "elsewhere/Other.md").write_text("not in the base", encoding="utf-8")
+        _winapi.CreateJunction(str(self.root / "elsewhere"), str(self.root / "content/AI/Folder"))
+        r = self.pack(["AI/TOOLS/Serena.md", "AI/Folder/Other.md"])
+        self.assertEqual(json.loads(r.stdout)["skipped_links"], ["AI/Folder/Other.md"])
+        self.assertEqual(self.packed(), ["notes/AI/TOOLS/Serena.md"])
+        # Nothing but links: no bundle.
+        r = self.pack(["AI/Folder/Other.md"], out="none.zip")
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse((self.root / "none.zip").exists())
+
+    def test_pack_refuses_a_path_out_of_the_base(self):
+        (self.root / "Other.md").write_text("not in the base", encoding="utf-8")
+        for path in ("../Other.md", "AI/../../Other.md", "AI\\..\\..\\Other.md", "./AI/TOOLS/Serena.md",
+                     (self.root / "Other.md").as_posix()):
+            with self.subTest(path):
+                r = self.pack(["AI/TOOLS/Serena.md", path], out="none.zip")
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("not a path below content/", r.stderr)
+                self.assertFalse((self.root / "none.zip").exists())
+
     def test_unpack_rejects_tampered_hash(self):
         self.pack(["AI/TOOLS/Serena.md"])
         # rewrite note inside zip without updating manifest

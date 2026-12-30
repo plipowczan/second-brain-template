@@ -269,6 +269,23 @@ def lint_warnings_case():
               scan["counts"])
 
 
+def vault_map_hook_case():
+    """The session hook prints the map in UTF-8, whatever the console uses: Claude Code reads
+    it as UTF-8, and a Windows console has a code page of its own."""
+    with tempfile.TemporaryDirectory() as tmp:
+        indexes = Path(tmp) / "content" / "_indexes"
+        indexes.mkdir(parents=True)
+        text = "# Vault Map\nZażółć → 知識\n"
+        (indexes / "vault-map.md").write_text(text, encoding="utf-8")
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": tmp, "PYTHONIOENCODING": "cp1250",
+               "PYTHONUTF8": "0"}
+        r = subprocess.run([sys.executable, str(ROOT / ".claude" / "hooks" / "load_vault_map.py")],
+                           env=env, capture_output=True)
+        check("the session hook prints the vault map in UTF-8",
+              r.returncode == 0 and r.stdout.decode("utf-8", "replace").splitlines()
+              == text.splitlines(), r.stdout + r.stderr[-300:])
+
+
 def hook_placement_case():
     """With the pre-commit hook on, a note outside its type's folders is a warning and the
     commit goes through, and so does one with a key written twice, with a closing or a first
@@ -392,6 +409,7 @@ def run_all(tmp):
 
     okf_export_case()
     lint_warnings_case()
+    vault_map_hook_case()
     hook_placement_case()
     adoption_case()
     one_cycle_case()

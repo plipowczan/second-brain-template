@@ -83,8 +83,9 @@ first question: no session file, no log row. Without a topic, ask for one.
 
 `content/_outputs/learning/YYYY-MM-DD_<slug>.md`, where `<slug>` is what
 `python .claude/skills/brain-reindex/scripts/oplog.py slug "<topic>"` prints (it prints
-`private` when the topic holds a private term; without the script, a short kebab-case
-slug of the topic). When the name is taken, add `-2`, `-3`: never overwrite a session.
+`private` when the topic holds a private term, or when it cannot check that; without
+`oplog.py` itself, a short kebab-case slug of the topic with no client or project name in
+it). When the name is taken, add `-2`, `-3`: never overwrite a session.
 
 **On the first run** (the folder does not exist yet), tell the owner once, in the
 closing message, before the block: sessions are

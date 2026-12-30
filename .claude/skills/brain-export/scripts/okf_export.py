@@ -155,17 +155,73 @@ def select(notes, folders, content):
 Header = namedtuple("Header", "start end body data node")
 
 
+# How many values the aliases of a frontmatter may add to those written in it.
+MAX_REPEATED = 10_000
+
+
+def repeated_too_often(root):
+    """The top-level key of a composed frontmatter at which its aliases, followed, have met
+    more than MAX_REPEATED values beyond those written in it, or None. Such a frontmatter must
+    not be loaded: an alias of an alias doubles, so a few lines stand for more than memory
+    holds, and the loader copies the pairs of a merge (`<<`). A text counts once more for
+    every 100 characters. A value that holds itself is not followed again, but a mapping that
+    merges one it lies in counts as too much, because the loader then copies in circles.
+    Copied into each script that loads a frontmatter; test_alias_limit.py of brain-lint
+    compares the copies."""
+    def cost(node):
+        return 1 + (len(node.value) // 100 if node.id == "scalar" else 0)
+
+    def inside(node):
+        return ([] if node.id == "scalar" else node.value if node.id == "sequence" else
+                [x for pair in node.value for x in pair])
+
+    left, seen, todo = MAX_REPEATED, set(), [root] if root else []
+    while todo:     # what is written: every node once
+        node = todo.pop()
+        if id(node) not in seen:
+            seen.add(id(node))
+            left += cost(node)
+            todo.extend(inside(node))
+    if not root or root.id != "mapping":
+        parts = [(root, root)] if root else []
+    else:
+        left -= cost(root)     # met here, not on the walk below
+        parts = [(key, x) for key, value in root.value for x in (key, value)]
+    for name, part in parts:
+        todo, open_ = [(part, False)], {id(root)} - {id(part)}     # open_: on the way down
+        while todo:
+            node, leaving = todo.pop()
+            if leaving:
+                open_.discard(id(node))
+                continue
+            left -= cost(node)
+            if left < 0:
+                return name
+            if node.id == "scalar" or id(node) in open_:
+                continue
+            open_.add(id(node))
+            for key, value in node.value if node.id == "mapping" else ():
+                if key.tag == "tag:yaml.org,2002:merge" and not open_.isdisjoint(
+                        map(id, [value] + (value.value if value.id == "sequence" else []))):
+                    return name
+            todo.append((node, True))
+            todo.extend((x, False) for x in reversed(inside(node)))
+    return None
+
+
 def read_header(text):
     """The header of a file as OKF reads it (§4), or None when the file has none."""
     lines = text.split("\n")
     if lines[0].removesuffix("\r") != "---":
-        first = next((x for x in (y.replace("\ufeff", "").strip() for y in lines) if x), "")
+        number, first = next(((n, x) for n, x in enumerate(
+            (y.replace("\ufeff", "").strip() for y in lines), 1) if x), (1, ""))
         if first == "---":
             raise HeaderError("the first line of the file is not exactly ---")
         # `----` or `--- # c` opens no header here, but lint reads the lines below it as
-        # one: a `publish: false` there would be lost
-        if lines[0].startswith("---"):
-            raise HeaderError("line 1: the opening line is not exactly ---")
+        # one: a `publish: false` there would be lost. With a byte-order mark, a space or a
+        # blank line in front lint reads none either, but it was meant as one all the same
+        if first.startswith("---"):
+            raise HeaderError(f"line {number}: the opening line is not exactly ---")
         return None
     start = end = len(lines[0]) + 1
     for number, line in enumerate(lines[1:], 2):
@@ -180,10 +236,23 @@ def read_header(text):
         raise HeaderError(f"line {number}: the closing line is not exactly ---")
     try:
         node = yaml.compose(text[start:end], Loader=yaml.SafeLoader)
+        # Before it is loaded: neither could be, or not in any time worth waiting for.
+        loop = in_itself(node)
+        if loop:
+            raise HeaderError(f"line {loop.start_mark.line + 2}: a value that holds itself "
+                              "through an alias")
+        many = repeated_too_often(node)
+        if many:
+            raise HeaderError(f"line {many.start_mark.line + 2}: aliases that repeat more than "
+                              f"{MAX_REPEATED} values")
         data = yaml.safe_load(text[start:end])
-    except (yaml.YAMLError, ValueError, RecursionError) as e:
+    except HeaderError:
+        raise
+    except Exception as e:     # one note must not end the export; the same words as in lint
         mark = getattr(e, "problem_mark", None) or getattr(e, "context_mark", None)
-        problem = getattr(e, "problem", None) or str(e).splitlines()[0]
+        problem = getattr(e, "problem", None) or (str(e).splitlines() or [""])[0]
+        if not isinstance(e, (yaml.YAMLError, ValueError)):     # KeyError says only "'x'"
+            problem = f"{type(e).__name__}: {problem}"
         raise HeaderError((f"line {mark.line + 2}: " if mark else "") + problem) from e
     if data is not None and not isinstance(data, dict):
         raise HeaderError("not a list of `key: value` lines")
@@ -192,9 +261,6 @@ def read_header(text):
     twice = repeated_key(node)
     if twice:
         raise HeaderError(f"line {twice.start_mark.line + 2}: the key {twice.value!r} is there twice")
-    loop = in_itself(node)
-    if loop:
-        raise HeaderError(f"line {loop.start_mark.line + 2}: a value that holds itself through an alias")
     for at, dashes in enumerate(lines[1:number - 1]):
         if dashes.strip() == "---" and not in_written_value(node, at):
             raise HeaderError(f"line {at + 2}: an indented --- outside a | or > or quoted value")

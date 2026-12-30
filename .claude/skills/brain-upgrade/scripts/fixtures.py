@@ -111,6 +111,19 @@ CLASSES = {
 }
 EXCLUDE = ["**/__pycache__/**", "**/*.pyc", ".claude/settings.local.json", "graft/**",
            ".kb-template.json", ".kb-onboard.json", ".kb-upgrade-backup/**"]
+def link(case, path: Path, target: Path) -> None:
+    """Make `path` a link to `target`: on Windows a junction for a folder, which needs no
+    rights. Skips the test where the system does not let it make a link."""
+    try:
+        if os.name == "nt" and target.is_dir():
+            import _winapi
+            _winapi.CreateJunction(str(target), str(path))
+        else:
+            os.symlink(target, path, target_is_directory=target.is_dir())
+    except (OSError, NotImplementedError) as e:
+        case.skipTest(f"this system does not let the test create a link ({e})")
+
+
 REPO = "example/kb-template"
 # The owner's consent to a source that cannot prove its origin (a folder, a zip, a local
 # clone): plan and fetch refuse such a source without it. Explicit options given after

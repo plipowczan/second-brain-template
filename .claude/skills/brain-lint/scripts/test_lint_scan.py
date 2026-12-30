@@ -660,10 +660,10 @@ class TestOkfDefects(unittest.TestCase):
         # Keys parse_fm does not read (a space in the name), so the loaded value is used.
         fm = {}
         lint_scan.complete_fm(fm, "---\na 0: &a0 [x]\n" + "".join(
-            f"a {n}: &a{n} [*a{n - 1}, *a{n - 1}]\n" for n in range(1, 16))
+            f"a {n}: &a{n} [*a{n - 1}, *a{n - 1}]\n" for n in range(1, 11))
             + "big: 0x" + "f" * 9000 + "\nlist: [0x" + "f" * 9000 + ", 2]\n---\n")
         self.assertEqual(fm["a 0"], ["x"])
-        self.assertEqual(fm["a 15"], ["[...]", "[...]"])
+        self.assertEqual(fm["a 10"], ["[...]", "[...]"])
         self.assertEqual((fm["big"], fm["list"]), ("[...]", ["[...]", "2"]))
 
     def test_header_that_is_not_a_mapping(self):
@@ -937,12 +937,13 @@ class TestFrontmatterEnd(unittest.TestCase):
         self.assertEqual(self.ends("--- \ntype: tool\n--- \n" + self.BODY),
                          [self.finding(1, self.OPENING), self.finding(3, self.CLOSING)])
 
-    def test_first_lines_the_export_reads_as_no_header_are_not_named(self):
-        # The export copies these files as notes without a header; which reader is right is
-        # a question for the export, not for this class.
-        for opening in ("----", "---x", "--- # c"):
-            with self.subTest(opening):
-                self.assertEqual(self.ends(opening + "\ntype: tool\n---\n" + self.BODY), [])
+    def test_more_after_the_opening_dashes(self):
+        # Lint reads the frontmatter below such a line; the export keeps the note at home.
+        for opening in ("----", "---x", "--- # c", "--- &x"):
+            for eol in ("\n", "\r\n"):
+                with self.subTest(opening, eol=eol):
+                    text = f"{opening}\ntype: tool\n---\n{self.BODY}".replace("\n", eol)
+                    self.assertEqual(self.ends(text), [self.finding(1, self.OPENING)])
 
     # --- the class
 
@@ -986,6 +987,11 @@ class TestFrontmatterEnd(unittest.TestCase):
         "opening with a no-break space": "---\u00a0\ntype: tool\n---\n",
         "opening with a byte-order mark after it": "---\ufeff\ntype: tool\n---\n",
         "opening and closing with a space": "--- \ntype: tool\n--- \n",
+        "opening ----": "----\ntype: tool\n---\n",
+        "opening ---x": "---x\ntype: tool\n---\n",
+        "opening with a comment": "--- # c\ntype: tool\n---\n",
+        "opening with an anchor": "--- &x\ntype: tool\n---\n",
+        "opening with a comment, CRLF": "--- # c\r\ntype: tool\r\n---\r\n",
         "a list that holds itself": "---\ntype: tool\nrel: &x [*x]\n---\n",
         "a mapping that holds itself": "---\ntype: tool\nrel: &x {a: *x}\n---\n",
         "a loop further down": "---\ntype: tool\nitems:\n  - a\n  - &y\n    b: [c, *y]\n---\n",
@@ -1031,7 +1037,7 @@ class TestFrontmatterEnd(unittest.TestCase):
                 if m and m.group(2) == self.ALIAS:
                     verdicts.add(self.ALIAS)
                     self.assertEqual(loops, [f"T/N.md (line={m.group(1)})"])
-                if refused == self.OPENING:
+                if refused in (self.OPENING, "line 1: the opening line is not exactly ---"):
                     verdicts.add(self.OPENING)
                     self.assertIn(self.finding(1, self.OPENING), ends)
                 verdicts.add("read" if refused is None else "refused")

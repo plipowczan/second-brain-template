@@ -258,6 +258,17 @@ class FrontmatterTest(unittest.TestCase):
         self.assertEqual(out, 'title: "X"\ntype: tool\nrepo: "u"')
         self.assertEqual(watch.set_fm(out, "repo", '"v"'), 'title: "X"\ntype: tool\nrepo: "v"')
 
+    def test_aliases_that_repeat_too_much_do_not_load(self):
+        lines = ["v0: &v0 {k: x}"] + [f"v{i}: &v{i} {{<<: [*v{i - 1}, *v{i - 1}]}}"
+                                      for i in range(1, 40)]
+        self.assertEqual(watch.parse_fm("\n".join(lines) + "\nrepo: u"), {})
+        self.assertEqual(watch.parse_fm("a: &x [1]\nb: *x"), {"a": [1], "b": [1]})
+
+    def test_a_header_that_does_not_load_is_empty(self):
+        for header in ("date: 2026-02-30", "n: !!bool x", "n: " + "[" * 5000 + "]" * 5000):
+            with self.subTest(header[:20]):
+                self.assertEqual(watch.parse_fm(header + "\nrepo: u"), {})
+
     def test_append_keeps_blank_line_before_closing_fence(self):
         text = '---\ntitle: "X"\ntype: tool\n\n---\n# X\n'
         fm, body = watch.split_fm(text)
@@ -735,6 +746,23 @@ class PipelineTest(unittest.TestCase):
         report = watch.build_report(self.v.root, self.scan(gh=gh), dry=True)
         self.assertNotIn("vexmoor", report.lower())
         self.assertIn("(withheld: a private term)", report)
+
+    def test_report_shows_a_status_word_as_text(self):
+        # A held entry quotes the word a researcher gave, and a note its own status.
+        self.v.write("content/AI/TOOLS/Widget.md", (self.v.root / "content/AI/TOOLS/Widget.md")
+                     .read_text(encoding="utf-8").replace("type: tool", "type: tool\n"
+                                                          "project-status: <b>x|y", 1))
+        scan, ws = self.scan(), self.v.root / "ws"
+        watch.build_outline(scan, ws)
+        r = {"liveness": "<img/src=x>", "liveness_evidence": "Fine.", "sources": []}
+        (ws / "results" / "Widget.json").write_text(json.dumps(r), encoding="utf-8")
+        dg = watch.build_digest(self.v.root, scan, ws)
+        self.assertIn("<img/src=x>", dg["held"][0]["reason"])
+        for report in (watch.build_report(self.v.root, scan, dg),
+                       watch.build_report(self.v.root, scan, dry=True)):
+            self.assertNotIn("<img", report)
+            self.assertNotIn("<b>", report)
+        self.assertIn("&lt;img/src=x&gt;", watch.build_report(self.v.root, scan, dg))
 
     def test_rate_limit_skips_rest(self):
         scan = self.scan(gh=FakeGitHub(self.gh.routes, remaining=28))

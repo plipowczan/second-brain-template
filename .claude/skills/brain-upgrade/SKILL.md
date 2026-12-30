@@ -43,10 +43,13 @@ it reports where the source comes from before any code from the source runs.
    `SOURCE=<folder or zip>` (a zip carries the release commit).
 
    For a **clone**, add `--to X.Y.Z`, the release the owner wants; by default the newest
-   tag in the clone (the first line of `git -C <clone> tag --list "v*" --sort=-v:refname`).
-   `VERSION=X.Y.Z`. `fetch` reads that tag with git and unpacks it into a temporary
+   tag in the clone (the first line of
+   `git ls-remote --refs --sort=-v:refname <clone> "refs/tags/v*"`).
+   `VERSION=X.Y.Z`. `fetch` reads that tag from a private copy of the clone, so the clone's
+   own git settings take no part, and unpacks it into a temporary
    folder, and the engine it names is the one there: whatever the clone has checked out,
-   uncommitted edits included, never runs. Without such a tag `fetch` stops.
+   uncommitted edits included, never runs. Without such a tag `fetch` stops. Do not run
+   git inside a clone the owner has not agreed to yet.
 2. **No source named:** download the latest release (or `--to X.Y.Z`):
    `python .claude/skills/brain-upgrade/scripts/upgrade.py fetch [--to X.Y.Z]`.
    `VERSION=<provenance.version>`. There is no `SOURCE`: in Phase 3 the engine downloads
@@ -71,7 +74,8 @@ it reports where the source comes from before any code from the source runs.
    - every line of `warnings`, in plain words.
 
    `fetch` itself stops in two cases, says why, and unpacks nothing:
-   - **another repository** than the base's stamp names: tell the owner outright that
+   - **another repository** than the base's stamp names, or than the template's own when
+     the base has no stamp: tell the owner outright that
      this base follows that repository, the source is another one, and upgrading from it
      replaces the template files with that repository's;
    - **an unverified source** (`verified` is null: a folder, a zip, or a local clone,
@@ -353,13 +357,15 @@ engine directly against the base:
 2. **Provenance and consent first.** The base has no engine to run `fetch`, so read the
    facts without running anything from the release: for a zip,
    `python -c "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); m=[n for n in z.namelist() if n.count('/')==1 and n.endswith('/.kb-manifest.json')][0]; d=json.loads(z.read(m)); print(d['repository'], d['version'], z.comment.decode() or 'commit unknown')" <zip>`
-   (for a clone, from the tag of the release, not from what the clone has checked out:
-   `git -C <clone> rev-parse vX.Y.Z^{commit}` and
-   `git -C <clone> show vX.Y.Z:.kb-manifest.json` for the repository and version). Show
+   (for a clone, from the tag of the release, not from what the clone has checked out, and
+   from a copy, so that the clone's own git settings take no part:
+   `git clone --no-local --mirror --config core.useReplaceRefs=false <clone> <copy>` with
+   `<copy>` a new folder outside the base, then `git -C <copy> rev-parse vX.Y.Z^{commit}` and
+   `git -C <copy> show vX.Y.Z:.kb-manifest.json` for the repository and version). Show
    the owner the repository, version, tag, commit and where it came from, as in Phase 1
    step 5, and ask for an explicit yes. No yes, stop.
-3. Unpack it outside the base (a clone's tag first as a zip, outside the base:
-   `git -C <clone> archive --format=zip -o <zip> vX.Y.Z`) and follow **that copy** of
+3. Unpack it outside the base (a clone's tag first as a zip, outside the base, from the
+   copy of step 2: `git -C <copy> archive --format=zip -o <zip> vX.Y.Z`) and follow **that copy** of
    this file, with
    `ENGINE=<unpacked>/.claude/skills/brain-upgrade/scripts/upgrade.py`, starting at
    Phase 2 (`--adopt`). A release you downloaded takes the default lines of Phase 3 with
@@ -368,7 +374,8 @@ engine directly against the base:
    from step 2 is the `--allow-repository <repository>` of Phase 3. A clone also takes
    `VERSION=X.Y.Z`, the tag of step 2, and keeps `--to VERSION` in Phase 3 whatever the
    unpacked copy of this file says, so the plan reads the tag; the zip of the tag only
-   supplied the engine. Delete that zip and the unpacked copy in Phase 8.
+   supplied the engine. Delete that zip, the copy of the clone and the unpacked copy in
+   Phase 8.
 4. When the nearest release R is `0.2.0` or newer, the adoption commit brings this skill
    into the base, and later upgrades start at Phase 1. With an older R it does not: the
    skill arrives with the upgrade commit, so run that cycle straight after the adoption,

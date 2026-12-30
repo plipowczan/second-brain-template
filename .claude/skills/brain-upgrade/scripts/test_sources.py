@@ -3,6 +3,8 @@
 the network: downloads go through a stub opener. Run: python -m unittest -v"""
 
 import json
+import os
+import shutil
 import unittest
 import urllib.error
 from pathlib import Path
@@ -42,6 +44,38 @@ class DirSourceTest(unittest.TestCase):
     def test_no_such_source(self):
         with self.assertRaises(kt.TemplateError):
             sources.resolve(str(self.tmp.path / "nope"))
+
+    # --- links (tighten-source-and-privacy-checks): what they lead to is not the source's
+
+    def linked(self, *links):
+        """A template folder with links at these paths, each to a file or folder outside it."""
+        root = fx.write_tree(self.tmp.path / f"rel{len(list(self.tmp.path.iterdir()))}",
+                             fx.template("0.2.0"))
+        outside = fx.write_tree(self.tmp.path / f"{root.name}-outside", {"x.md": b"outside"})
+        for path in links:
+            link, folder = root / path.rstrip("/"), path.endswith("/")
+            if folder and link.exists():
+                shutil.rmtree(link)
+            elif link.exists():
+                link.unlink()
+            link.parent.mkdir(parents=True, exist_ok=True)
+            fx.link(self, link, outside if folder else outside / "x.md")
+        return root
+
+    def test_link_in_place_of_a_template_path(self):
+        # A file, a folder of template files, a folder above them, and a new name among them.
+        for path in (".claude/hooks/hook.py", ".claude/hooks/", ".github/", ".claude/", "content/",
+                     ".claude/skills/demo/more.md", ".claude/skills/demo/more/"):
+            with self.subTest(path):
+                root = self.linked(path)
+                with self.assertRaises(kt.TemplateError) as cm:
+                    sources.resolve(str(root))
+                self.assertIn(f"{path.rstrip('/')} is a link or junction", str(cm.exception))
+
+    def test_link_the_manifest_leaves_out(self):
+        root = self.linked("graft/", "mine.txt", ".claude/skills/demo/__pycache__/")
+        src = sources.resolve(str(root))
+        self.assertEqual(set(src.files), set(fx.template("0.2.0")))
 
 
 class GitSourceTest(unittest.TestCase):
@@ -92,6 +126,53 @@ class GitSourceTest(unittest.TestCase):
         fx.commit_tree(self.repo, fx.template("0.3.0"), "next", tag="v0.3.0")
         self.assertEqual(sources.resolve(str(self.repo), to="0.2.0").commit, self.tagged)
         self.assertEqual(sources.resolve(str(self.repo), ref="v0.2.0").version, "0.2.0")
+
+
+    # --- read through a copy (tighten-source-and-privacy-checks, D1)
+
+    def test_linked_working_tree(self):
+        later = fx.commit_tree(self.repo, fx.template("0.3.0"), "later")
+        tree = self.tmp.path / "linked"
+        fx.git(self.repo, "worktree", "add", "-q", "--detach", str(tree), later)
+        fx.git(self.repo, "checkout", "-q", "v0.2.0")
+        fx.git(self.repo, "remote", "add", "origin", "https://example.com/kb-template.git")
+        src = sources.resolve(str(tree))
+        self.assertEqual((src.kind, src.ref, src.commit), ("git", "HEAD", later))
+        self.assertEqual(src.origin_url, "https://example.com/kb-template.git")
+        self.assertEqual(sources.resolve(str(tree), to="0.2.0").commit, self.tagged)
+
+    def test_branch_the_clone_only_tracks(self):
+        clone = self.tmp.path / "clone"
+        fx.git(self.tmp.path, "clone", "-q", str(self.repo), str(clone))
+        later = fx.commit_tree(self.repo, fx.template("0.3.0"), "later")
+        fx.git(clone, "fetch", "-q")
+        self.assertEqual(sources.resolve(str(clone), ref="origin/main").commit, later)
+        self.assertEqual(sources.resolve(str(clone), ref="HEAD").commit, self.tagged)
+
+    def test_commit_the_clone_replaces(self):
+        """`git replace` puts another object in the place of one, under its old name. The
+        files are those of the commit named, as in GitHub's archive."""
+        clone = self.tmp.path / "clone"
+        fx.git(self.tmp.path, "clone", "-q", str(self.repo), str(clone))
+        fx.git(clone, "config", "user.email", "test@example.com")
+        fx.git(clone, "config", "user.name", "Test")
+        other = fx.commit_tree(clone, fx.template("0.2.0", {"LICENSE": "other\n"}), "other")
+        fx.git(clone, "replace", self.tagged, other)
+        self.assertEqual(fx.git(clone, "show", "v0.2.0:LICENSE"), "other")
+        src = sources.resolve(str(clone))
+        self.assertEqual((src.commit, src.files["LICENSE"]), (self.tagged, b"MIT\n"))
+
+    def test_clone_that_cannot_be_copied(self):
+        tree = fx.git(self.repo, "rev-parse", "HEAD^{tree}")
+        lost = self.repo / ".git" / "objects" / tree[:2] / tree[2:]
+        os.chmod(lost, 0o666)
+        lost.unlink()
+        before = fx.leftover_temp_folders()
+        with self.assertRaises(kt.TemplateError) as cm:
+            sources.resolve(str(self.repo))
+        self.assertIn("could not be copied", str(cm.exception))
+        self.assertIn("release .zip", str(cm.exception))
+        self.assertEqual(fx.leftover_temp_folders(), before)
 
 
 class ZipSourceTest(unittest.TestCase):
