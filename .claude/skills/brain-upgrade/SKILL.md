@@ -359,8 +359,8 @@ engine directly against the base:
    `python -c "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); m=[n for n in z.namelist() if n.count('/')==1 and n.endswith('/.kb-manifest.json')][0]; d=json.loads(z.read(m)); print(d['repository'], d['version'], z.comment.decode() or 'commit unknown')" <zip>`
    (for a clone, from the tag of the release, not from what the clone has checked out, and
    from a copy, so that the clone's own git settings take no part:
-   `git clone --no-local --mirror <clone> <copy>` with `<copy>` a new folder outside the
-   base, then `git -C <copy> rev-parse vX.Y.Z^{commit}` and
+   `git clone --no-local --mirror --config core.useReplaceRefs=false <clone> <copy>` with
+   `<copy>` a new folder outside the base, then `git -C <copy> rev-parse vX.Y.Z^{commit}` and
    `git -C <copy> show vX.Y.Z:.kb-manifest.json` for the repository and version). Show
    the owner the repository, version, tag, commit and where it came from, as in Phase 1
    step 5, and ask for an explicit yes. No yes, stop.

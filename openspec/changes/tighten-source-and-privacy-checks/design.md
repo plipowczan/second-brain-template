@@ -30,6 +30,8 @@ folder, runs every read there, and deletes the copy before the function returns.
 documentation names this as the way to look into a repository one does not trust: the serving
 side ignores the settings that could start something, and the copy gets objects and refs but
 no configuration and no hooks. `--mirror` keeps every ref, so `--ref origin/main` still works.
+The refs of `git replace` come along too, so the copy is told not to use them
+(`core.useReplaceRefs=false`): the files are those of the commit the owner is shown.
 
 Two questions still go to the clone itself: whether the folder is the top of a working tree
 (`git rev-parse --show-toplevel`), and where its configuration file is

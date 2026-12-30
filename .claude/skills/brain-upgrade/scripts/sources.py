@@ -287,12 +287,14 @@ def clean_copy(root: Path):
     follows that repository's configuration, attributes and hooks. `git clone --no-local` is
     how git itself says to look into a repository one does not trust: the copy gets its
     objects and refs, none of its settings. `--mirror` keeps every ref, the ones the clone
-    only tracks included. Line ends come out as committed, as in GitHub's archive, whatever
-    this computer's git is set to."""
+    only tracks included, but an object that one of them replaces (`git replace`) is read as
+    it is, so the files are those of the commit named. Line ends come out as committed, as in
+    GitHub's archive, whatever this computer's git is set to."""
     folder = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX))
     try:
         copy = folder / ".git"  # the name git accepts also with safe.bareRepository=explicit
         r = kt.git(folder, "clone", "--quiet", "--no-local", "--mirror",
+                   "--config", "core.useReplaceRefs=false",
                    "--config", "core.autocrlf=false", "--config", "core.eol=lf", "--",
                    os.path.abspath(root), str(copy), check=False)
         if r.returncode != 0:

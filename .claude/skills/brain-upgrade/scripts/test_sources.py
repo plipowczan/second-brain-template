@@ -149,6 +149,19 @@ class GitSourceTest(unittest.TestCase):
         self.assertEqual(sources.resolve(str(clone), ref="origin/main").commit, later)
         self.assertEqual(sources.resolve(str(clone), ref="HEAD").commit, self.tagged)
 
+    def test_commit_the_clone_replaces(self):
+        """`git replace` puts another object in the place of one, under its old name. The
+        files are those of the commit named, as in GitHub's archive."""
+        clone = self.tmp.path / "clone"
+        fx.git(self.tmp.path, "clone", "-q", str(self.repo), str(clone))
+        fx.git(clone, "config", "user.email", "test@example.com")
+        fx.git(clone, "config", "user.name", "Test")
+        other = fx.commit_tree(clone, fx.template("0.2.0", {"LICENSE": "other\n"}), "other")
+        fx.git(clone, "replace", self.tagged, other)
+        self.assertEqual(fx.git(clone, "show", "v0.2.0:LICENSE"), "other")
+        src = sources.resolve(str(clone))
+        self.assertEqual((src.commit, src.files["LICENSE"]), (self.tagged, b"MIT\n"))
+
     def test_clone_that_cannot_be_copied(self):
         tree = fx.git(self.repo, "rev-parse", "HEAD^{tree}")
         lost = self.repo / ".git" / "objects" / tree[:2] / tree[2:]

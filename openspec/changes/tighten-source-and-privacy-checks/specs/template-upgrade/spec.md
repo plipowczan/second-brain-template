@@ -3,10 +3,10 @@
 ### Requirement: Reading a clone does not use the clone's settings
 
 When `--source` or `--base` is a git clone, brain-upgrade SHALL read its files, tags and
-commits from a private temporary copy that git makes of it, and SHALL NOT run a command that
-the clone's own configuration, attributes or hooks name. It SHALL delete the copy before the
-subcommand ends, also when it refuses the source. A clone that cannot be copied SHALL be
-refused with the reason, and nothing SHALL change.
+commits, none of them replaced (`git replace`), from a private temporary copy that git makes of
+it, and SHALL NOT run a command that the clone's own configuration, attributes or hooks name. It
+SHALL delete the copy before the subcommand ends, also when it refuses the source. A clone that
+cannot be copied SHALL be refused with the reason, and nothing SHALL change.
 
 #### Scenario: A clone with settings of its own
 - **WHEN** `fetch` or `plan` reads a clone whose configuration names commands for reading files
@@ -23,6 +23,10 @@ refused with the reason, and nothing SHALL change.
 #### Scenario: A branch the clone only tracks
 - **WHEN** `plan --source <clone> --ref origin/main` runs with the owner's consent
 - **THEN** the files are those of `origin/main` as the clone last fetched it
+
+#### Scenario: A commit the clone replaces
+- **WHEN** the clone names another commit in the place of the release's commit with `git replace`
+- **THEN** the files are those of the release's commit
 
 ### Requirement: A folder source is read without following links
 

@@ -185,6 +185,7 @@ def repeated_too_often(root):
     if not root or root.id != "mapping":
         parts = [(root, root)] if root else []
     else:
+        left -= cost(root)     # met here, not on the walk below
         parts = [(key, x) for key, value in root.value for x in (key, value)]
     for name, part in parts:
         todo, open_ = [(part, False)], {id(root)} - {id(part)}     # open_: on the way down

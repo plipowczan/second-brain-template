@@ -91,6 +91,15 @@ class AliasLimitTest(unittest.TestCase):
                          for i in range(30))
         self.assertEqual(name(f"a: &x\n{many}"), "a")
 
+    def test_the_limit_itself(self):
+        """10,000 repeated values are read, one more is not, whatever the frontmatter is."""
+        for shape in ("a: &a x\nb: [{}]", "- &a x\n- [{}]"):
+            for count, named in ((lint_scan.MAX_REPEATED, False),
+                                 (lint_scan.MAX_REPEATED + 1, True)):
+                with self.subTest(shape=shape, count=count):
+                    root = yaml.compose(shape.format(", ".join(["*a"] * count)))
+                    self.assertEqual(lint_scan.repeated_too_often(root) is not None, named)
+
     def test_nothing_to_name(self):
         self.assertIsNone(lint_scan.repeated_too_often(None))
         self.assertIsNone(lint_scan.repeated_too_often(yaml.compose("just text")))

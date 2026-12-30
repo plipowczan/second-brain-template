@@ -163,8 +163,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 - **`/b:upgrade` reads a git clone without using the clone's own git settings.** `fetch`
   has to read a named source before it can tell you where it comes from. For a clone it now
   reads a private copy that git makes of it, and deletes the copy at once. The same goes for
-  a clone given with `--base`. The manual steps for a base without the skill (`Bootstrap` in
-  the skill) do the same.
+  a clone given with `--base`. The files are always those of the commit it shows you, also
+  when the clone replaces that commit (`git replace`). The manual steps for a base without
+  the skill (`Bootstrap` in the skill) do the same.
 
   A clone made without all its objects, or a `--ref` that only its reflog or stash knows, is
   no longer accepted; the message says what to pass instead.
