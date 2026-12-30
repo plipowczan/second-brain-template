@@ -268,13 +268,12 @@ closing line is listed under `frontmatter_end`.
 - **WHEN** `okf_export.read_header` refuses a header for an indented `---` or for its closing line
 - **THEN** the scanner lists that note under `frontmatter_end`, with the line the export names when it names one
 
-### Requirement: A first line with white space after its dashes is an issue
+### Requirement: A first line that is not exactly the dashes is an issue
 
 The scanner SHALL list in `frontmatter_end`, with `line=1` and the problem `the first line
 of the file is not exactly ---`, every note whose frontmatter it reads (the file starts with
-`---`) and whose first line, without its line break, is not exactly `---` but is `---` once
-white space and byte-order marks are taken away, whether or not the YAML composes. The
-other findings of the note SHALL NOT change.
+`---`) and whose first line, without its line break, is not exactly `---`, whether or not the
+YAML composes. The other findings of the note SHALL NOT change.
 
 #### Scenario: A space after the opening dashes
 - **WHEN** the first line of a note is `--- ` and its frontmatter is otherwise valid
@@ -283,6 +282,10 @@ other findings of the note SHALL NOT change.
 #### Scenario: A tab after the opening dashes
 - **WHEN** the first line of a note is `---` followed by a tab
 - **THEN** the scanner lists the note under `frontmatter_end` with `line=1`, and under `invalid_yaml` as before
+
+#### Scenario: More after the opening dashes
+- **WHEN** the first line of a note is `----`, `---x`, `--- # c` or `--- &x` and a `---` line follows further down
+- **THEN** the scanner lists the note under `frontmatter_end` with `line=1`
 
 #### Scenario: Line breaks of Windows
 - **WHEN** every line of a note ends with CRLF and its first line is `---`
@@ -317,3 +320,17 @@ for its first line or for a value that holds itself is listed.
 #### Scenario: The same notes as the export
 - **WHEN** `okf_export.read_header` refuses a header because its first line is not exactly `---`, or for a value that holds itself through an alias
 - **THEN** the scanner lists that note under `frontmatter_end` with `line=1` when it reads a frontmatter in the note, under `missing_frontmatter` when it does not (a blank or indented first line, a byte-order mark before the `---`, no closing line), or under `alias_loop` with the line the export names
+
+### Requirement: Aliases that repeat too much are an issue
+
+The scanner SHALL list under `invalid_yaml`, with that reason, every note whose frontmatter
+meets more than 10,000 values beyond those written in it when its aliases are followed. It
+SHALL NOT load such a frontmatter, and SHALL go on with the other notes.
+
+#### Scenario: Aliases of aliases
+- **WHEN** each of 40 lines of a note's frontmatter repeats the line above it twice through an alias, in a list or in a merge
+- **THEN** the scan finishes in seconds and lists the note under `invalid_yaml`, and the OKF export keeps it at home
+
+#### Scenario: A long list without aliases
+- **WHEN** a note's frontmatter has a list of 20,000 items and no alias
+- **THEN** the scanner lists nothing under `invalid_yaml` for it
