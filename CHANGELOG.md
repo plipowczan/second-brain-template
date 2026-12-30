@@ -5,7 +5,7 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-30
 
 ### Added
 - **`/b:lint` names two more frontmatter mistakes that make `/b:export --okf` keep a note
