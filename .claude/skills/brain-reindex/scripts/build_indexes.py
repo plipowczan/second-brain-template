@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import datetime
 from collections import Counter, defaultdict
 
@@ -110,6 +111,19 @@ def parse_frontmatter(text: str):
     return meta, body
 
 
+def as_text(value) -> str:
+    """A value of a frontmatter as text that UTF-8 can hold. YAML gives a number, a date, true
+    or a list for a value without quotes. Its escapes can write a character as two halves
+    (surrogates), as JSON does for an emoji: two that belong together become the character, a
+    half on its own U+FFFD. An integer too long for Python to write out is `[...]`, as in
+    lint_scan.py."""
+    try:
+        text = str(value)
+    except ValueError:
+        return "[...]"
+    return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+
+
 def first_summary_line(body: str) -> str:
     for line in body.split("\n"):
         s = line.strip()
@@ -139,6 +153,8 @@ def extract_links(body: str):
 
 
 # ---- scan ----
+if not os.path.isdir(CONTENT):
+    sys.exit(f"no {CONTENT}/ in {os.getcwd()}: run this from the root of the base")
 notes = []  # list of dicts
 for dirpath, dirnames, filenames in os.walk(CONTENT):
     parts = rel(dirpath).split("/")
@@ -161,24 +177,22 @@ for dirpath, dirnames, filenames in os.walk(CONTENT):
         with open(full, encoding="utf-8") as f:
             text = f.read()
         meta, body = parse_frontmatter(text)
-        relpath = rel(full)
+        relpath = as_text(rel(full))     # a file name can hold half a character too
         relnoext = relpath[:-3]
         folder = os.path.dirname(relpath).replace("\\", "/")
         if folder == "":
             folder = "(root)"
         stem = os.path.basename(relnoext)
-        title = meta.get("title") or stem
-        if isinstance(title, str):
-            title = title.strip()
-        ntype = meta.get("type") or "untyped"
+        title = as_text(meta.get("title") or stem).strip()
+        ntype = as_text(meta.get("type") or "untyped")
         tags = meta.get("tags") or []
-        if isinstance(tags, str):
+        if not isinstance(tags, (list, dict, set)):     # one tag, not a list of them
             tags = [tags]
-        tags = [str(t).strip() for t in tags if str(t).strip()]
+        tags = [t for t in (as_text(tag).strip() for tag in tags) if t]
         date = meta.get("date")
-        date = str(date).strip() if date is not None else ""
+        date = as_text(date).strip() if date is not None else ""
         summary = meta.get("summary") or first_summary_line(body)
-        summary = re.sub(r"\s+", " ", str(summary)).strip()
+        summary = re.sub(r"\s+", " ", as_text(summary)).strip()
         notes.append({
             "relpath": relnoext, "folder": folder, "stem": stem,
             "title": title, "type": ntype, "tags": tags, "date": date,
@@ -226,8 +240,6 @@ graph_lines += ["", "## Incoming"]
 for tgt in sorted(incoming, key=str.lower):
     srcs = sorted(set(incoming[tgt]), key=str.lower)
     graph_lines.append(f"{tgt} <- " + ", ".join(srcs))
-with open(os.path.join(CONTENT, "_indexes", "graph.md"), "w", encoding="utf-8") as f:
-    f.write("\n".join(graph_lines) + "\n")
 
 
 # ---- catalog ----
@@ -250,8 +262,6 @@ for fld in sorted(by_folder, key=folder_sort_key):
         cat_lines.append(
             f"- **{n['title']}** | {n['type']} | {n['date']} | [{tags}] | {n['summary']} | → {links}"
         )
-with open(os.path.join(CONTENT, "_indexes", "catalog.md"), "w", encoding="utf-8") as f:
-    f.write("\n".join(cat_lines) + "\n")
 
 
 # ---- vault-map ----
@@ -301,8 +311,13 @@ else:
         snip = n["summary"][:75]
         vm.append(f"- {n['date']} {n['relpath']} ({snip})")
 
-with open(VAULT_MAP, "w", encoding="utf-8") as f:
-    f.write("\n".join(vm) + "\n")
+
+# ---- write ----
+# Only now that all three are built: a build that stops leaves the old ones as they were.
+os.makedirs(os.path.join(CONTENT, "_indexes"), exist_ok=True)
+for name, lines in (("graph.md", graph_lines), ("catalog.md", cat_lines), ("vault-map.md", vm)):
+    with open(os.path.join(CONTENT, "_indexes", name), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 print(f"OK notes={len(notes)} edges={edge_count} "
       f"incoming_targets={len(incoming)} tags={len(tag_counter)} dated={len(dated)}")
