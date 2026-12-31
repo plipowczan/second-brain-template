@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -181,6 +182,139 @@ class NotesThatCannotBeRead(Base):
         self.assertIn("NOT READ content/AI/Bad\\udce9.md: not UTF-8 (line 1)", printed)
 
 
+class NewNamesThatArePaths(Base):
+    """A new name is the name of a file. What one system reads as a folder or a drive is refused
+    on every system, because a base moves between them."""
+
+    NOTES = {**GOOD, "AI/Sub/Note.md": b"x\n", "DEV/Note.md": b"x\n"}    # the folders exist
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.home)                        # "C: notes" is a file in the current folder
+
+    def start_again(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.put(self.NOTES)
+
+    def refused_names(self, action, names):
+        for name, sign in names.items():
+            self.start_again()
+            with self.subTest(action=action.__name__, name=name):
+                message = self.refused(action, "Old", name)
+                self.assertIn(f'nothing was changed: the new name "{name}" holds {sign}', message)
+                self.assertEqual(os.listdir(self.home), ["content"])
+
+    def test_rename(self):
+        self.refused_names(refactor.rename, {
+            "C: notes": ":", "C:notes": ":", "Book: part": ":",
+            "Sub/New": "/", "../DEV/New": "/", "Sub\\New": "\\", "..\\DEV\\New": "\\",
+            "C:Sub\\New": "\\ :"})
+
+    def test_the_command(self):
+        for name in ("C: notes", "Sub/New", "Sub\\New"):
+            self.start_again()
+            with self.subTest(name):
+                run = subprocess.run(
+                    [sys.executable, refactor.__file__, "rename", "--old", "Old", "--new", name],
+                    cwd=self.home, capture_output=True)
+                printed = run.stderr.decode("utf-8")
+                self.assertEqual((run.returncode, run.stdout), (2, b""), printed)
+                self.assertIn(f'the new name "{name}" holds', printed)
+                self.assertNotIn("Traceback", printed)
+                self.assertEqual(self.files(), self.NOTES)
+                self.assertEqual(os.listdir(self.home), ["content"])
+
+
+class TheNoteALinkGets(Base):
+    """`relink` points links to a note that exists somewhere. Two notes may share a name, and a
+    link to the wrong one looks right: lint does not see it, and a merge deletes the old note."""
+
+    LINKS = b"[[Old]] [[AI/Old]] [[Old#h|it]] ![[AI/Old#h]] [[Other]]\n"
+    TWO = {"AI/Aaa.md": LINKS, "AI/Old.md": b"x\n", "AI/New.md": b"x\n", "DEV/New.md": b"x\n"}
+
+    def linked(self, notes, old, new):
+        """The note AI/Aaa.md after a relink that changes no other file."""
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.put(notes)
+        refactor.relink(old, new, root=str(self.root))
+        after = self.files()
+        self.assertEqual({**after, "AI/Aaa.md": b""}, {**notes, "AI/Aaa.md": b""})
+        return after["AI/Aaa.md"]
+
+    def test_one_of_two_with_its_folder(self):
+        self.assertEqual(self.linked(self.TWO, "Old", "DEV/New"),
+                         b"[[DEV/New]] [[DEV/New]] [[DEV/New#h|it]] ![[DEV/New#h]] [[Other]]\n")
+        self.assertEqual(self.linked(self.TWO, "Old", "AI/New"),
+                         b"[[AI/New]] [[AI/New]] [[AI/New#h|it]] ![[AI/New#h]] [[Other]]\n")
+
+    def test_a_name_that_two_notes_have(self):
+        self.put(self.TWO)
+        message = self.refused(refactor.relink, "Old", "New")
+        self.assertIn('nothing was changed: 2 notes have the name "New"', message)
+        self.assertIn("AI/New or DEV/New", message)
+
+    def test_one_of_the_two_merged_into_the_other(self):
+        notes = {"AI/Aaa.md": b"[[New]] [[AI/New]] [[DEV/New]]\n",
+                 "AI/New.md": b"x\n", "DEV/New.md": b"x\n"}
+        self.assertEqual(self.linked(notes, "New", "DEV/New"),
+                         b"[[DEV/New]] [[DEV/New]] [[DEV/New]]\n")
+
+    def test_one_of_two_in_no_folder(self):
+        """`[[New]]` means the note in content/ itself. The name alone may be a mistake."""
+        notes = {"AI/Aaa.md": self.LINKS, "New.md": b"x\n", "AI/New.md": b"x\n"}
+        self.put(notes)
+        self.assertIn("./New or AI/New", self.refused(refactor.relink, "Old", "New"))
+        self.assertEqual(self.linked(notes, "Old", "./New"),
+                         b"[[New]] [[New]] [[New#h|it]] ![[New#h]] [[Other]]\n")
+
+    def test_the_folder_of_the_old_note_goes(self):
+        """`[[AI/New]]` would name a note that is not there."""
+        notes = {"AI/Aaa.md": self.LINKS, "AI/Old.md": b"x\n", "DEV/New.md": b"x\n"}
+        self.assertEqual(self.linked(notes, "Old", "New"),
+                         b"[[New]] [[New]] [[New#h|it]] ![[New#h]] [[Other]]\n")
+
+    def test_a_path_that_leads_to_no_note(self):
+        """Compared with the notes as text, so a system that takes `dev/new` or `..` for the
+        folder does not matter."""
+        self.put({**self.TWO, "AI/Sub/Note.md": b"x\n"})
+        for path in ("DEV/Nope", "Nope/New", "DEV/New.md", "content/DEV/New", "../DEV/New",
+                     "AI/../DEV/New", "/DEV/New", "./DEV/New", "DEV//New", "DEV/", "./New",
+                     "Sub/Note", "dev/new", "DEV\\New", ".\\DEV\\New"):
+            with self.subTest(path):
+                self.assertIn(f'nothing was changed: no note has the path "{path}"',
+                              self.refused(refactor.relink, "Old", path))
+        self.assertIn("AI/New or DEV/New", self.refused(refactor.relink, "Old", "DEV\\New"))
+
+    def test_a_retired_note_does_not_count(self):
+        """The indexes and lint leave _graveyard/ out, so no link may lead there."""
+        notes = {"AI/Aaa.md": b"[[Old]]\n", "AI/New.md": b"x\n", "_graveyard/New.md": b"x\n"}
+        self.assertEqual(self.linked(notes, "Old", "New"), b"[[New]]\n")
+        self.put(notes)
+        message = self.refused(refactor.relink, "New", "_graveyard/New")
+        self.assertIn('no note has the path "_graveyard/New"', message)
+
+    def test_a_name_with_a_colon(self):
+        """Linux and macOS allow such a file, and a merge may go into it."""
+        self.assertEqual(self.linked({"AI/Aaa.md": b"[[Old]]\n"}, "Old", "Book: part"),
+                         b"[[Book: part]]\n")
+
+    def test_the_command(self):
+        self.put(self.TWO)
+
+        def run(new):
+            return subprocess.run(
+                [sys.executable, refactor.__file__, "relink", "--old", "Old", "--new", new],
+                cwd=self.home, capture_output=True, encoding="utf-8")
+        refused = run("New")
+        self.assertEqual((refused.returncode, refused.stdout), (2, ""), refused.stderr)
+        self.assertIn("AI/New or DEV/New", refused.stderr)
+        self.assertEqual(self.files(), self.TWO)
+        done = run("DEV/New")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertIn(b"[[DEV/New]] [[DEV/New]]", self.files()["AI/Aaa.md"])
+
+
 class WritesThatFail(Base):
     """The disk can refuse after the notes were read. What was done is then undone."""
 
@@ -204,8 +338,9 @@ class WritesThatFail(Base):
         return mock.patch.object(refactor, "put", put)
 
     def test_a_name_the_system_refuses(self):
-        self.assertIn("no such folder/New.md",
-                      self.refused(refactor.rename, "Old", "no such folder/New"))
+        name = "N" * 300                           # longer than any of the systems allows
+        self.assertIn(f"cannot write {refactor.shown(str(self.root))}/AI/{name}.md: ",
+                      self.refused(refactor.rename, "Old", name))
 
     def test_a_note_that_cannot_be_opened_for_writing(self):
         def locked(path, mode="r", *args, **kwargs):

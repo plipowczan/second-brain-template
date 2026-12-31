@@ -15,9 +15,15 @@ links to the old title, and nobody would see them break. When the system refuses
 editor saved a note in the meantime, what was written before it is put back. Only the links and
 the title change: line ends stay.
 
+--new is a name for `rename`, which refuses one with `/`, `\\` or `:` on every system. `relink`
+points to another note: it takes its name or, as two notes may share one, its path below content/
+without `.md`, such as `AI/New`, or `./New` for a note in content/ itself. It refuses a path that
+leads to no note and a name that several notes have.
+
 Usage:
   python refactor.py rename --old "Old Title" --new "New Title"
   python refactor.py relink --old "Old Title" --new "Target Title"
+  python refactor.py relink --old "Old Title" --new "FOLDER/Target Title"
 """
 from __future__ import annotations
 
@@ -58,9 +64,10 @@ def find_note(title, root=CONTENT):
     return matches[0]
 
 
-def rewrite_link_target(inside, old, new):
+def rewrite_link_target(inside, old, new, keep_folder=True):
     """Given the text inside [[...]], return the rewritten inside if its target
-    basename equals `old`, else None (leave untouched)."""
+    basename equals `old`, else None (leave untouched). A renamed note is still in the
+    folder the link may name; another note may be in another one."""
     target = inside
     alias = heading = ""
     if "|" in target:
@@ -72,13 +79,13 @@ def rewrite_link_target(inside, old, new):
     base = target.split("/")[-1]
     if base != old:
         return None
-    prefix = target[: len(target) - len(base)]
+    prefix = target[: len(target) - len(base)] if keep_folder else ""
     return f"{prefix}{new}{heading}{alias}"
 
 
-def rewrite_text(text, old, new):
+def rewrite_text(text, old, new, keep_folder=True):
     def repl(m):
-        out = rewrite_link_target(m.group(1), old, new)
+        out = rewrite_link_target(m.group(1), old, new, keep_folder)
         return f"[[{out}]]" if out is not None else m.group(0)
     return WIKILINK.sub(repl, text)
 
@@ -89,7 +96,8 @@ def shown(path):
 
 def plan(old, new, root, src=None):
     """Every note that has to change, as (path, its bytes now, its bytes then). `src` is the
-    note that gets the new title. Writes nothing; raises when a note cannot be read."""
+    note that gets the new title; without it the links go to another note. Writes nothing;
+    raises when a note cannot be read."""
     changes, not_read = [], []
     for p in iter_notes(root):
         try:
@@ -103,7 +111,7 @@ def plan(old, new, root, src=None):
         except OSError as e:
             not_read.append(f"{shown(p)}: {e.strerror}")
             continue
-        new_txt = rewrite_text(txt, old, new)
+        new_txt = rewrite_text(txt, old, new, keep_folder=src is not None)
         if p == src:
             new_txt = re.sub(
                 r'(?<![^\r\n])(title:\s*")' + re.escape(old) + r'(")',
@@ -182,13 +190,40 @@ def apply(changes, src=None, dst=None):
         raise RefactorError(text) from e
 
 
+def link_to(new, root):
+    """The target of a link to the note `new`, a name or a path below `root`. Raises when that
+    may be the wrong note: such a link looks right, and lint takes it."""
+    notes = [os.path.relpath(p, root)[:-3].replace(os.sep, "/") for p in iter_notes(root)]
+    paths = sorted(n if "/" in n else f"./{n}" for n in notes
+                   if not n.startswith("_graveyard/"))  # retired
+    name = re.split(r"[/\\]", new)[-1]
+    same = [p for p in paths if p.split("/")[-1] == name]
+    if new == name:
+        if len(same) < 2:
+            return new
+        why = f'{len(same)} notes have the name "{new}"'
+    else:
+        if new in paths:
+            return new.removeprefix("./")
+        why = f'no note has the path "{new}"'
+    way = (f"the one you mean: {' or '.join(same)}" if same else
+           "the path of a note below content/, with / and without .md")
+    raise RefactorError(f"nothing was changed: {why}. Give {way}")
+
+
 def relink(old, new, root=CONTENT):
-    changes = plan(old, new, root)
+    changes = plan(old, link_to(new, root), root)
     apply(changes)
     return {"changed": sorted(shown(p) for p, _, _ in changes)}
 
 
 def rename(old, new, root=CONTENT):
+    # Listed, not taken from `os.path`: what is a letter on one system is part of a path on
+    # another, and a base moves between them.
+    found = [s for s in "/\\:" if s in new]
+    if found:
+        raise RefactorError(f'nothing was changed: the new name "{new}" holds {" ".join(found)}. '
+                            "It is the name of a note, not a path: leave out / \\ :")
     src = find_note(old, root)
     dst = os.path.join(os.path.dirname(src), new + ".md")
     if os.path.exists(dst):

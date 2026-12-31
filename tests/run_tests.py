@@ -419,11 +419,35 @@ def run_all(tmp):
               {p: p.read_bytes() for p in c.rglob("*.md")} == before)
         wide.unlink()
 
+        before = {p: p.read_bytes() for p in Path(d).rglob("*.md")}
+        r = run(REFACTOR, ["rename", "--old", "Beta", "--new", "C: Gamma"], cwd=d)
+        check("refactor refuses a new name that Windows reads as a drive",
+              r.returncode == 2 and '"C: Gamma" holds :' in r.stderr, r.stdout + r.stderr)
+        check("refactor that refuses a name changes no file",
+              {p: p.read_bytes() for p in Path(d).rglob("*.md")} == before)
+
         r = run(REFACTOR, ["rename", "--old", "Beta", "--new", "Gamma"], cwd=d)
         check("refactor rename ok", r.returncode == 0, r.stderr)
         alpha = (c / "Alpha.md").read_text(encoding="utf-8")
         check("refactor rewrote link", "[[Gamma]]" in alpha and "[[Beta]]" not in alpha)
         check("refactor renamed file", (c / "Gamma.md").exists())
+
+        # A merge into one of two notes of the same name. Lint takes a link to either.
+        twin = Path(d) / "content" / "Twin"
+        twin.mkdir()
+        (twin / "Gamma.md").write_text(NOTE_B, encoding="utf-8")
+        (twin / "Old.md").write_text(NOTE_B, encoding="utf-8")
+        (twin / "Ref.md").write_text("[[Old]] [[Twin/Old]]\n", encoding="utf-8")
+        r = run(REFACTOR, ["relink", "--old", "Old", "--new", "Gamma"], cwd=d)
+        check("refactor relink refuses a name that two notes have, and names both",
+              r.returncode == 2 and "REFERENCE/Gamma or Twin/Gamma" in r.stderr,
+              r.stdout + r.stderr)
+        r = run(REFACTOR, ["relink", "--old", "Old", "--new", "Twin/Gamma"], cwd=d)
+        check("refactor relink takes the folder of one of them", r.returncode == 0, r.stderr)
+        r = run(BUILD, cwd=d)
+        graph = (Path(d) / "content" / "_indexes" / "graph.md").read_text(encoding="utf-8")
+        check("the graph then leads to that note",
+              "\nTwin/Ref -> Twin/Gamma\n" in graph, r.stdout + r.stderr + graph)
 
     okf_export_case()
     lint_warnings_case()
