@@ -34,11 +34,13 @@ just reindex afterward.
   after the change nobody would see that link break. Pass every line on to the user: the
   file has to be saved as UTF-8. Convert it yourself only when the user names the
   encoding; a wrong guess garbles letters without an error.
+- **the new name is a path**: `rename` takes no `/`, `\` or `:` in it, and `relink` no `/`
+  or `\`, on every system. Each of them is part of a path on some system, and the note
+  would leave its folder. Ask for another name, such as `Book - part` for `Book: part`. To
+  put the note in another folder, see "Rename or move".
 - **the system refuses a write**: a new name with a character it does not allow (on
   Windows `? * " < > |`), or a note that is read-only or open in another program. The
-  line names the file. Ask for another name, or have the file released. Never pass a new
-  name with `:`, `/` or `\`: the script does not refuse every one of them, and the note can
-  end up in another folder.
+  line names the file. Ask for another name, or have the file released.
 - **`another program saved it while this ran`**: an editor saved the note after the script
   had read it. What it saved is kept.
 

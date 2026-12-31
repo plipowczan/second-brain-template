@@ -15,6 +15,9 @@ links to the old title, and nobody would see them break. When the system refuses
 editor saved a note in the meantime, what was written before it is put back. Only the links and
 the title change: line ends stay.
 
+--new is the name of a note, not a path. `rename` refuses one with `/`, `\\` or `:`, `relink`
+one with `/` or `\\`, on every system.
+
 Usage:
   python refactor.py rename --old "Old Title" --new "New Title"
   python refactor.py relink --old "Old Title" --new "Target Title"
@@ -182,13 +185,25 @@ def apply(changes, src=None, dst=None):
         raise RefactorError(text) from e
 
 
+def refuse_path(new, signs):
+    """Raise when the new name holds one of these signs. They are listed, not taken from
+    `os.path`: what is a letter on one system is part of a path on another, and a base moves
+    between them."""
+    found = [s for s in signs if s in new]
+    if found:
+        raise RefactorError(f'nothing was changed: the new name "{new}" holds {" ".join(found)}. '
+                            f"It is the name of a note, not a path: leave out {' '.join(signs)}")
+
+
 def relink(old, new, root=CONTENT):
+    refuse_path(new, "/\\")  # not `:`, which a note to merge into may have on Linux and macOS
     changes = plan(old, new, root)
     apply(changes)
     return {"changed": sorted(shown(p) for p, _, _ in changes)}
 
 
 def rename(old, new, root=CONTENT):
+    refuse_path(new, "/\\:")
     src = find_note(old, root)
     dst = os.path.join(os.path.dirname(src), new + ".md")
     if os.path.exists(dst):

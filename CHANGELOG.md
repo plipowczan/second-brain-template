@@ -8,6 +8,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Fixed
+- **`/b:refactor` refuses a new name that is a path.** On Windows a new name that starts with a
+  letter and a colon, such as `C: notes`, was read as a drive: the note left `content/`, the
+  links to it led nowhere, and the script reported success. A `/` or `\` in the new name moved
+  the note to another folder, or ended the script with a Python error. Now `/`, `\` and `:` in
+  the new name are refused and nothing is changed. A merge refuses `/` and `\` in the name of
+  the note it points the links to.
+
+  This holds on every system, because a base moves between them: git on Windows cannot check
+  out a base that has one file with `:` in its name. So on macOS and Linux a rename to
+  `Book: part`, which worked until now, is refused too. A note that has such a name already
+  keeps it, and can still be renamed or merged into.
+
+  Existing bases: nothing to do before the upgrade. If you renamed a note to such a name on
+  Windows, look in the folder the command ran from, usually the main folder of the base. The
+  file is there under the rest of the name, with the space in front: ` notes.md`. Move it back
+  into its folder in `content/` as `notes.md`, change its `title` to `notes`, and ask
+  `/b:refactor` to point the links from `C: notes` to `notes`.
 - **`/b:refactor` changes every link or none.** Renaming a note stopped half-way when another
   note was not UTF-8 (saved in a Windows code page or in UTF-16, or with one damaged byte):
   some notes already linked to the new name, the file still had the old one, and the error did

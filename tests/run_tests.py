@@ -419,6 +419,13 @@ def run_all(tmp):
               {p: p.read_bytes() for p in c.rglob("*.md")} == before)
         wide.unlink()
 
+        before = {p: p.read_bytes() for p in Path(d).rglob("*.md")}
+        r = run(REFACTOR, ["rename", "--old", "Beta", "--new", "C: Gamma"], cwd=d)
+        check("refactor refuses a new name that Windows reads as a drive",
+              r.returncode == 2 and '"C: Gamma" holds :' in r.stderr, r.stdout + r.stderr)
+        check("refactor that refuses a name changes no file",
+              {p: p.read_bytes() for p in Path(d).rglob("*.md")} == before)
+
         r = run(REFACTOR, ["rename", "--old", "Beta", "--new", "Gamma"], cwd=d)
         check("refactor rename ok", r.returncode == 0, r.stderr)
         alpha = (c / "Alpha.md").read_text(encoding="utf-8")

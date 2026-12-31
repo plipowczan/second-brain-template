@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -181,6 +182,60 @@ class NotesThatCannotBeRead(Base):
         self.assertIn("NOT READ content/AI/Bad\\udce9.md: not UTF-8 (line 1)", printed)
 
 
+class NewNamesThatArePaths(Base):
+    """A new name is the name of a file. What one system reads as a folder or a drive is refused
+    on every system, because a base moves between them."""
+
+    NOTES = {**GOOD, "AI/Sub/Note.md": b"x\n", "DEV/Note.md": b"x\n"}    # the folders exist
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.home)                        # "C: notes" is a file in the current folder
+
+    def start_again(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.put(self.NOTES)
+
+    def refused_names(self, action, names):
+        for name, sign in names.items():
+            self.start_again()
+            with self.subTest(action=action.__name__, name=name):
+                message = self.refused(action, "Old", name)
+                self.assertIn(f'nothing was changed: the new name "{name}" holds {sign}', message)
+                self.assertEqual(os.listdir(self.home), ["content"])
+
+    def test_rename(self):
+        self.refused_names(refactor.rename, {
+            "C: notes": ":", "C:notes": ":", "Book: part": ":",
+            "Sub/New": "/", "../DEV/New": "/", "Sub\\New": "\\", "..\\DEV\\New": "\\",
+            "C:Sub\\New": "\\ :"})
+
+    def test_relink(self):
+        """`[[AI/Old]]` would become `[[AI/DEV/New]]`, and lint looks at the last part only."""
+        self.refused_names(refactor.relink, {"DEV/New": "/", "DEV\\New": "\\"})
+
+    def test_relink_to_a_note_with_a_colon(self):
+        """Linux and macOS allow such a file, and a merge may go into it."""
+        self.start_again()
+        refactor.relink("Old", "Book: part", root=str(self.root))
+        self.assertEqual(self.files()["AI/Aaa.md"], b"see [[Book: part]]\n")
+
+    def test_the_command(self):
+        for name in ("C: notes", "Sub/New", "Sub\\New"):
+            self.start_again()
+            with self.subTest(name):
+                run = subprocess.run(
+                    [sys.executable, refactor.__file__, "rename", "--old", "Old", "--new", name],
+                    cwd=self.home, capture_output=True)
+                printed = run.stderr.decode("utf-8")
+                self.assertEqual((run.returncode, run.stdout), (2, b""), printed)
+                self.assertIn(f'the new name "{name}" holds', printed)
+                self.assertNotIn("Traceback", printed)
+                self.assertEqual(self.files(), self.NOTES)
+                self.assertEqual(os.listdir(self.home), ["content"])
+
+
 class WritesThatFail(Base):
     """The disk can refuse after the notes were read. What was done is then undone."""
 
@@ -204,8 +259,9 @@ class WritesThatFail(Base):
         return mock.patch.object(refactor, "put", put)
 
     def test_a_name_the_system_refuses(self):
-        self.assertIn("no such folder/New.md",
-                      self.refused(refactor.rename, "Old", "no such folder/New"))
+        name = "N" * 300                           # longer than any of the systems allows
+        self.assertIn(f"cannot write {refactor.shown(str(self.root))}/AI/{name}.md: ",
+                      self.refused(refactor.rename, "Old", name))
 
     def test_a_note_that_cannot_be_opened_for_writing(self):
         def locked(path, mode="r", *args, **kwargs):
