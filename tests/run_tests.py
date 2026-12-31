@@ -449,6 +449,38 @@ def run_all(tmp):
         check("the graph then leads to that note",
               "\nTwin/Ref -> Twin/Gamma\n" in graph, r.stdout + r.stderr + graph)
 
+        # One of two notes of the same name is renamed, and one merged. Every other link, one in
+        # a table too, still leads to its note, and lint finds nothing.
+        def leads():
+            run(BUILD, cwd=d)
+            text = (Path(d) / "content" / "_indexes" / "graph.md").read_text(encoding="utf-8")
+            return next(x for x in text.splitlines() if x.startswith("Twin/Ref -> "))[12:]
+        for name in ("Zeta", "Eta"):
+            (twin / f"{name}.md").write_text(NOTE_B, encoding="utf-8")
+        ref = twin / "Ref.md"
+        ref.write_text("[[Gamma]]\n\n| [[Zeta\\|z]] |\n|---|\n", encoding="utf-8")
+        check("a link without a folder leads to the first of two notes",
+              leads() == "REFERENCE/Gamma, Twin/Zeta")
+        r = run(REFACTOR, ["rename", "--old", "Zeta", "--new", "Gamma#2"], cwd=d)
+        check("refactor refuses a new name that a link cannot hold",
+              r.returncode == 2 and '"Gamma#2" holds #' in r.stderr, r.stdout + r.stderr)
+        (twin / "Gamma.md").unlink()
+        r = run(REFACTOR, ["rename", "--old", "Zeta", "--new", "Gamma"], cwd=d)
+        check("refactor rename to the name of another note keeps the links apart",
+              r.returncode == 0 and leads() == "REFERENCE/Gamma, Twin/Gamma"
+              and "| [[Twin/Gamma\\|z]] |" in ref.read_text(encoding="utf-8"),
+              r.stdout + r.stderr + leads())
+        r = run(REFACTOR, ["relink", "--old", "Gamma", "--new", "Eta"], cwd=d)
+        check("refactor relink refuses an old name that two notes have, and names both",
+              r.returncode == 2 and "REFERENCE/Gamma or Twin/Gamma" in r.stderr,
+              r.stdout + r.stderr)
+        r = run(REFACTOR, ["relink", "--old", "Twin/Gamma", "--new", "Eta"], cwd=d)
+        check("refactor relink changes only the links to the note that is merged",
+              r.returncode == 0 and leads() == "REFERENCE/Gamma, Twin/Eta",
+              r.stdout + r.stderr + leads())
+        r = run(LINT_LINKS, cwd=d)
+        check("no broken link afterwards", json.loads(r.stdout)["broken"] == {}, r.stdout)
+
     okf_export_case()
     lint_warnings_case()
     vault_map_hook_case()

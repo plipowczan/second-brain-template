@@ -18,11 +18,18 @@ the current directory). After any operation, rebuild indexes:
 ```bash
 python .claude/skills/brain-refactor/scripts/refactor.py rename --old "Old Title" --new "New Title"
 ```
-Renames the file, rewrites every `[[Old Title]]` reference (preserving `|alias`
-and `#heading`), and updates the note's own `title:`. To **move** a note to a
-different folder, run `rename` (if also retitling), then move the file with `git mv`
-— wikilinks resolve by filename, so moving the file alone does not break links;
-just reindex afterward.
+Renames the file, rewrites every link that leads to it (preserving `|alias`
+and `#heading`), and updates the note's own `title:`. When several notes are named `Old Title`,
+give the one you mean with its folder below `content/`: `--old "FOLDER/Old Title"`, or
+`--old "./Old Title"` when it is in `content/` itself.
+
+Another note, in another folder, may have the new name already. The rename goes on, and links that
+would lead to the wrong one of the two get the folder. The result then lists the other note under
+`same_name`: tell the user, who may want another name.
+
+To **move** a note to a different folder, run `rename` (if also retitling), then move the
+file with `git mv` — wikilinks resolve by filename, so moving the file alone does not break
+links; just reindex afterward.
 
 ## When the script refuses
 
@@ -34,16 +41,20 @@ just reindex afterward.
   after the change nobody would see that link break. Pass every line on to the user: the
   file has to be saved as UTF-8. Convert it yourself only when the user names the
   encoding; a wrong guess garbles letters without an error.
+- **a link cannot hold the new name**: `rename` and `relink` take no `#`, `^`, `|`, `[` or `]`, no
+  blank at an end and no empty name. `[[C# notes]]` is read as a heading in the note `C`. Ask for
+  another name, such as `C sharp notes`. When `relink` refuses the name of a note that exists,
+  rename that note first.
 - **the new name of `rename` is a path**: it takes no `/`, `\` or `:`, on every system. Each
   of them is part of a path on some system, and the note would leave its folder. Ask for
   another name, such as `Book - part` for `Book: part`. To put the note in another folder,
   see "Rename or move".
-- **`relink` cannot tell which note is meant**: several notes have the name, or no note has
-  the path. The message lists the notes with that name. Pass the one the user means, as it
-  is written there, and ask when you do not know: a link to the wrong one looks right, and
-  `/b:lint` does not report it.
+- **the script cannot tell which note is meant**, in `--old` or in `--new` of `relink`: several
+  notes have the name, or no note has the path. The message lists the notes with that name.
+  Pass the one the user means, as it is written there, and ask when you do not know: a link to
+  the wrong one looks right, and `/b:lint` does not report it.
 - **the system refuses a write**: a new name with a character it does not allow (on
-  Windows `? * " < > |`), or a note that is read-only or open in another program. The
+  Windows `? * " < >`), or a note that is read-only or open in another program. The
   line names the file. Ask for another name, or have the file released.
 - **`another program saved it while this ran`**: an editor saved the note after the script
   had read it. What it saved is kept.
@@ -58,7 +69,10 @@ the file with git or a backup.
 1. Append B's body into A (de-duplicate overlapping content).
 2. Re-point links: `python .claude/skills/brain-refactor/scripts/refactor.py relink --old "B" --new "A"`.
    When another note has A's name too, and that may be B, give A with its folder below
-   `content/`: `--new "FOLDER/A"`, or `--new "./A"` when A is in `content/` itself.
+   `content/`: `--new "FOLDER/A"`, or `--new "./A"` when A is in `content/` itself. The same
+   goes for B: `--old "FOLDER/B"`. Then only the links that lead to B are changed, and those to
+   the other note with its name stay. A link without a folder leads to the note `graph.md`
+   shows for it, the first of the two.
    When it refuses, stop here and keep B: go on with this step once the cause is gone.
 3. Delete B's file.
 4. Reindex.
