@@ -1,6 +1,10 @@
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import refactor  # noqa: E402
@@ -76,6 +80,298 @@ class TestRelink(unittest.TestCase):
             ref = (root / "A" / "Ref.md").read_text(encoding="utf-8")
             self.assertEqual(ref.count("[[A]]"), 2)
             self.assertNotIn("[[B]]", ref)
+
+
+class Base(unittest.TestCase):
+    """A base in a temporary folder. The notes are written and compared as bytes: whatever
+    the script does to a note it should not touch is then seen, line ends included."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.root = self.home / "content"
+
+    def put(self, notes):
+        for path, data in notes.items():
+            file = self.root / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(data)
+
+    def files(self):
+        return {p.relative_to(self.root).as_posix(): p.read_bytes()
+                for p in self.root.rglob("*") if p.is_file()}
+
+    def refused(self, action, *args):
+        """The message of the RefactorError, after a check that no file changed."""
+        before = self.files()
+        with self.assertRaises(refactor.RefactorError) as caught:
+            action(*args, root=str(self.root))
+        self.assertEqual(self.files(), before)
+        return str(caught.exception)
+
+
+GOOD = {
+    "AI/Aaa.md": b"see [[Old]]\n",
+    "AI/Old.md": b'---\ntitle: "Old"\n---\n# Old\n',
+    "AI/Zzz.md": b"see [[Old|it]]\n",
+}
+
+
+class NotesThatCannotBeRead(Base):
+    """Such a note may link to the renamed one, and nobody could tell. Nothing is written."""
+
+    NOTE = "# Note\n\nZa\u017c\u00f3\u0142\u0107 [[Old]]\n"
+    BAD = {
+        "AI/CodePage.md": NOTE.encode("cp1250"),
+        "AI/Wide.md": NOTE.encode("utf-16"),
+        "DEV/Stray.md": NOTE.encode("utf-8") + b"one bad byte: \xff\n",
+    }
+    LINES = {"AI/CodePage.md": 3, "AI/Wide.md": 1, "DEV/Stray.md": 4}
+
+    def test_rename_and_relink_change_nothing_and_name_every_one(self):
+        self.put({**GOOD, **self.BAD})
+        for action in (refactor.rename, refactor.relink):
+            with self.subTest(action.__name__):
+                message = self.refused(action, "Old", "New")
+                for path, line in self.LINES.items():
+                    self.assertIn(f"content/{path}: not UTF-8 (line {line})", message)
+                self.assertNotIn("Aaa.md", message)
+
+    def test_the_renamed_note_itself(self):
+        self.put({**GOOD, "AI/Old.md": self.BAD["AI/CodePage.md"]})
+        self.assertIn("content/AI/Old.md: not UTF-8 (line 3)",
+                      self.refused(refactor.rename, "Old", "New"))
+
+    def test_a_note_the_system_does_not_open(self):
+        self.put(GOOD)
+        gone = str(self.root / "AI" / "Gone.md")
+        notes = [*refactor.iter_notes(str(self.root)), gone]
+        with mock.patch.object(refactor, "iter_notes", lambda root: iter(notes)):
+            self.assertIn("content/AI/Gone.md: ", self.refused(refactor.rename, "Old", "New"))
+
+    def test_a_file_that_is_no_note_does_not_matter(self):
+        self.put({**GOOD, "_raw/inbox/Wide.md": self.BAD["AI/Wide.md"]})
+        refactor.rename("Old", "New", root=str(self.root))
+        self.assertEqual(self.files()["AI/Aaa.md"], b"see [[New]]\n")
+
+    def test_the_command_names_it_whatever_the_terminal_shows(self):
+        """A Windows console and a pipe may use a code page without the letters of the name."""
+        name = "Za\u017c\u00f3\u0142\u0107"
+        self.put({**GOOD, f"AI/{name}.md": self.BAD["AI/Wide.md"]})
+        run = subprocess.run(
+            [sys.executable, refactor.__file__, "rename", "--old", "Old", "--new", "New"],
+            cwd=self.home, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "ascii"})
+        self.assertEqual((run.returncode, run.stdout), (2, b""))
+        printed = run.stderr.decode("utf-8")
+        self.assertIn(f"content/AI/{name}.md: not UTF-8 (line 1)", printed)
+        self.assertNotIn("Traceback", printed)
+
+    def test_the_command_names_it_when_the_name_is_no_valid_text(self):
+        """Linux gives a name in an old code page as half a character, which UTF-8 cannot hold."""
+        try:
+            self.put({**GOOD, "AI/Bad\udce9.md": self.BAD["AI/Wide.md"]})
+        except OSError as error:
+            self.skipTest(f"this system refuses the name: {error}")
+        run = subprocess.run(
+            [sys.executable, refactor.__file__, "rename", "--old", "Old", "--new", "New"],
+            cwd=self.home, capture_output=True)
+        printed = run.stderr.decode("utf-8")
+        self.assertEqual((run.returncode, run.stdout), (2, b""), printed)
+        self.assertIn("NOT READ content/AI/Bad\\udce9.md: not UTF-8 (line 1)", printed)
+
+
+class WritesThatFail(Base):
+    """The disk can refuse after the notes were read. What was done is then undone."""
+
+    def setUp(self):
+        super().setUp()
+        self.put(GOOD)
+        self.note = self.root / "AI" / "Zzz.md"
+
+    def breaks_at(self, path, error, times=1):
+        """Writing to path stops half-way with the error, the first `times` times."""
+        real, left = refactor.put, [times]
+
+        def put(f, data):
+            if Path(f.name) == path and left[0]:
+                left[0] -= 1
+                f.seek(0)
+                f.write(data[:3])
+                f.truncate()
+                raise error
+            real(f, data)
+        return mock.patch.object(refactor, "put", put)
+
+    def test_a_name_the_system_refuses(self):
+        self.assertIn("no such folder/New.md",
+                      self.refused(refactor.rename, "Old", "no such folder/New"))
+
+    def test_a_note_that_cannot_be_opened_for_writing(self):
+        def locked(path, mode="r", *args, **kwargs):
+            if Path(path) == self.note and mode != "rb":
+                raise PermissionError(13, "Permission denied", str(path))
+            return open(path, mode, *args, **kwargs)
+        for action in (refactor.rename, refactor.relink):
+            with self.subTest(action.__name__), \
+                    mock.patch.object(refactor, "open", locked, create=True):
+                message = self.refused(action, "Old", "New")
+                self.assertIn("content/AI/Zzz.md: Permission denied", message)
+                self.assertIn("nothing was changed", message)
+
+    def test_a_write_that_stops_half_way(self):
+        for action in (refactor.rename, refactor.relink):
+            with self.subTest(action.__name__), \
+                    self.breaks_at(self.note, OSError(28, "No space left on device")):
+                message = self.refused(action, "Old", "New")
+                self.assertIn("content/AI/Zzz.md: No space left on device", message)
+
+    def test_an_interrupt(self):
+        before = self.files()
+        with self.breaks_at(self.note, KeyboardInterrupt()), \
+                self.assertRaises(KeyboardInterrupt):
+            refactor.rename("Old", "New", root=str(self.root))
+        self.assertEqual(self.files(), before)
+
+    def test_a_note_that_cannot_be_put_back_is_named(self):
+        before = self.files()
+        with self.breaks_at(self.note, OSError(5, "Input/output error"), times=2), \
+                self.assertRaises(refactor.RefactorError) as caught:
+            refactor.rename("Old", "New", root=str(self.root))
+        message = str(caught.exception)
+        self.assertNotIn("nothing was changed", message)
+        self.assertRegex(message, r"NOT PUT BACK .*content/AI/Zzz\.md")
+        after = self.files()
+        self.assertEqual({p for p in before if after.get(p) != before[p]}, {"AI/Zzz.md"})
+
+    def test_the_renamed_note_that_cannot_be_put_back_is_named_as_it_is_on_the_disk(self):
+        new = self.root / "AI" / "New.md"
+        with self.breaks_at(new, OSError(5, "Input/output error"), times=2), \
+                self.assertRaises(refactor.RefactorError) as caught:
+            refactor.rename("Old", "New", root=str(self.root))
+        message = str(caught.exception)
+        self.assertEqual(self.files(), {**GOOD, "AI/Old.md": b"---"})
+        self.assertRegex(message, r"NOT PUT BACK .*content/AI/Old\.md")
+        self.assertNotIn("New.md", message)
+
+    def test_a_file_name_that_cannot_be_put_back(self):
+        real, calls = os.rename, []
+
+        def rename(a, b):
+            calls.append(a)
+            if len(calls) == 2:
+                raise PermissionError(13, "Permission denied", a, None, b)
+            real(a, b)
+        with self.breaks_at(self.note, OSError(28, "No space left on device")), \
+                mock.patch.object(refactor.os, "rename", rename), \
+                self.assertRaises(refactor.RefactorError) as caught:
+            refactor.rename("Old", "New", root=str(self.root))
+        self.assertRegex(str(caught.exception),
+                         r"NOT PUT BACK .*content/AI/New\.md: .*content/AI/Old\.md")
+        self.assertEqual(self.files(), {"AI/Aaa.md": GOOD["AI/Aaa.md"], "AI/New.md":
+                                        GOOD["AI/Old.md"], "AI/Zzz.md": GOOD["AI/Zzz.md"]})
+
+
+class NotesSavedMeanwhile(Base):
+    """An editor saves on its own. What it saves while the script runs is never lost."""
+
+    MINE = b"see [[Old]]\n\nA paragraph of mine.\n"
+
+    def setUp(self):
+        super().setUp()
+        self.put(GOOD)
+        notes = sorted(refactor.iter_notes(str(self.root)))    # the order on disk may differ
+        patch = mock.patch.object(refactor, "iter_notes", lambda root: iter(notes))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_between_reading_and_writing(self):
+        real = refactor.plan
+        for action in (refactor.rename, refactor.relink):
+            for path in GOOD:
+                def plan(*args):
+                    changes = real(*args)
+                    self.put({path: self.MINE})
+                    return changes
+                if action is refactor.relink and path == "AI/Old.md":
+                    continue                       # it has no link, so relink does not write it
+                self.put(GOOD)
+                with self.subTest(action=action.__name__, path=path), \
+                        mock.patch.object(refactor, "plan", plan):
+                    with self.assertRaises(refactor.RefactorError) as caught:
+                        action("Old", "New", root=str(self.root))
+                    self.assertEqual(self.files(), {**GOOD, path: self.MINE})
+                    self.assertIn(f"content/{path}: another program saved it",
+                                  str(caught.exception))
+
+    def fails_after(self, notes):
+        """The message of a rename that fails at the last note, just after an editor saved these."""
+        real = refactor.put
+
+        def put(f, data):
+            if Path(f.name).name == "Zzz.md" and b"New" in data:
+                self.put(notes)
+                raise OSError(28, "No space left on device")
+            real(f, data)
+        with mock.patch.object(refactor, "put", put), \
+                self.assertRaises(refactor.RefactorError) as caught:
+            refactor.rename("Old", "New", root=str(self.root))
+        return str(caught.exception)
+
+    def test_between_writing_and_undoing(self):
+        message = self.fails_after({"AI/Aaa.md": self.MINE})
+        self.assertEqual(self.files(), {**GOOD, "AI/Aaa.md": self.MINE})
+        self.assertRegex(message, r"NOT PUT BACK .*content/AI/Aaa\.md: another program saved it")
+
+    def test_a_note_made_meanwhile_under_the_new_name(self):
+        real = refactor.plan
+
+        def plan(*args):
+            changes = real(*args)
+            self.put({"AI/New.md": self.MINE})
+            return changes
+        # os.replace is what os.rename does on Linux and macOS: it replaces the other file.
+        with mock.patch.object(refactor, "plan", plan), \
+                mock.patch.object(refactor.os, "rename", os.replace), \
+                self.assertRaises(refactor.RefactorError) as caught:
+            refactor.rename("Old", "New", root=str(self.root))
+        self.assertEqual(self.files(), {**GOOD, "AI/New.md": self.MINE})
+        self.assertRegex(str(caught.exception), r"content/AI/New\.md exists")
+
+    def test_a_note_saved_again_under_its_old_name(self):
+        with mock.patch.object(refactor.os, "rename", os.replace):
+            message = self.fails_after({"AI/Old.md": self.MINE})
+        self.assertEqual(self.files(), {**GOOD, "AI/Old.md": self.MINE,
+                                        "AI/New.md": GOOD["AI/Old.md"]})
+        self.assertRegex(message, r"NOT PUT BACK .*content/AI/New\.md: .*content/AI/Old\.md")
+
+
+class WhatStaysAsItWas(Base):
+    """Only the links and the title change, not another byte of the note."""
+
+    def test_line_ends_and_the_byte_order_mark(self):
+        self.put({
+            "A/Lf.md": b"[[Old]]\nx\n",
+            "A/CrLf.md": b"\xef\xbb\xbf[[Old]]\r\nx\r\n",
+            "A/Mixed.md": b"[[Old]]\r\nx\ny\rz",
+            "A/Old.md": b'---\r\ntitle: "Old"\r\n---\r\n',
+            "A/Other.md": b"x\r\n",
+        })
+        refactor.rename("Old", "New", root=str(self.root))
+        self.assertEqual(self.files(), {
+            "A/Lf.md": b"[[New]]\nx\n",
+            "A/CrLf.md": b"\xef\xbb\xbf[[New]]\r\nx\r\n",
+            "A/Mixed.md": b"[[New]]\r\nx\ny\rz",
+            "A/New.md": b'---\r\ntitle: "New"\r\n---\r\n',
+            "A/Other.md": b"x\r\n",
+        })
+        refactor.relink("New", "Next", root=str(self.root))
+        self.assertEqual(self.files()["A/Mixed.md"], b"[[Next]]\r\nx\ny\rz")
+
+    def test_the_title_after_an_old_mac_line_end(self):
+        self.put({"A/Old.md": b'---\rtitle: "Old"\r---\r'})
+        refactor.rename("Old", "New", root=str(self.root))
+        self.assertEqual(self.files(), {"A/New.md": b'---\rtitle: "New"\r---\r'})
 
 
 if __name__ == "__main__":

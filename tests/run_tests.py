@@ -408,6 +408,17 @@ def run_all(tmp):
         r = run(GAPS, cwd=d)
         check("gaps runs", r.returncode == 0, r.stderr)
 
+        wide = c / "Wide.md"
+        wide.write_bytes(NOTE_B.encode("utf-16"))
+        before = {p: p.read_bytes() for p in c.rglob("*.md")}
+        r = run(REFACTOR, ["rename", "--old", "Beta", "--new", "Gamma"], cwd=d)
+        check("refactor refuses, and names the note, when one is not UTF-8",
+              r.returncode == 2 and "/Wide.md: not UTF-8 (line 1)" in r.stderr
+              and "Traceback" not in r.stderr, r.stdout + r.stderr)
+        check("refactor that refuses changes no file",
+              {p: p.read_bytes() for p in c.rglob("*.md")} == before)
+        wide.unlink()
+
         r = run(REFACTOR, ["rename", "--old", "Beta", "--new", "Gamma"], cwd=d)
         check("refactor rename ok", r.returncode == 0, r.stderr)
         alpha = (c / "Alpha.md").read_text(encoding="utf-8")

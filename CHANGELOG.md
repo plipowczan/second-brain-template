@@ -8,6 +8,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Fixed
+- **`/b:refactor` changes every link or none.** Renaming a note stopped half-way when another
+  note was not UTF-8 (saved in a Windows code page or in UTF-16, or with one damaged byte):
+  some notes already linked to the new name, the file still had the old one, and the error did
+  not name the note. The links of a merge had the same problem. Now all notes are read before
+  the first one is written. When one cannot be read, nothing is changed, and the message names
+  it with the line, because it may hold links to the old name.
+
+  A write the system refuses no longer leaves half of the work either, for example a new name
+  with `?` on Windows, or a note that is read-only: what was written before it is put back. The
+  same happens when an editor saves a note while the script runs, and what it saved is kept.
+
+  The line ends of a note stay as they are. Until now every note with a repaired link got the
+  line ends of the system, so on Windows a note with LF came out with CRLF.
+
+  Existing bases: nothing to do before the upgrade. If a rename ended with an error for you, run
+  the same rename again afterwards: it repairs the links that are left. If it was the new name
+  that the system refused, the links have that name already: `/b:lint` lists them as broken.
+- **`/b:gaps` goes on past a saved answer that is not UTF-8** and names it, instead of stopping
+  with an error that does not. Existing bases: nothing to do.
 - **One note with an unusual value no longer stops `/b:reindex`.** A `title` that YAML reads as
   a number or a date, such as `title: 2024`, ended the whole rebuild with an error that did not
   name the note. So did a list in `title` or `type`, and a single number in `tags`. Each is now

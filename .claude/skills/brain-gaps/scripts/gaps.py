@@ -4,7 +4,8 @@ content/_indexes/graph.md to compute per-note link degree and surface
 weakly-connected notes (total degree <= 1). Also lists saved Q&A answers
 (content/_outputs/answers/) whose `gaps:` count is above zero: questions the vault
 could not fully answer. An answer that a newer answer names in `supersedes:` is left
-out: the newer one carries the gaps still open. And it lists the research sources
+out: the newer one carries the gaps still open. A saved answer that is not UTF-8 cannot be
+read: `unreadable`, there only when there is one, names it. And it lists the research sources
 waiting in content/_raw/inbox/ (frontmatter `origin: agent-research`), each with the
 answer it was researched for. The `brain-gaps` skill layers semantic analysis (missing
 topics, stale clusters) on top of these signals.
@@ -81,10 +82,23 @@ def analyze(text):
     return {"nodes": len(nodes), "weak_count": len(weak), "weakly_connected": weak}
 
 
-def answer_gaps(folder):
+def not_utf8_line(path):
+    """The line of the first byte of the file that is not UTF-8."""
+    with open(path, "rb") as f:
+        data = f.read()
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        data = data[:e.start]
+    return len((data + b"x").splitlines())
+
+
+def answer_gaps(folder, unreadable=None):
     """Saved answers whose `gaps:` is above zero, newest first. Answers without the
     field predate it and are skipped; so is an answer another answer names in
-    `supersedes:`, whatever the newer answer's own gaps. A missing folder gives []."""
+    `supersedes:`, whatever the newer answer's own gaps. A missing folder gives []. An
+    answer that is not UTF-8 is skipped, supersedes nothing, and goes to the list
+    `unreadable`, as /b:lint shows such a note."""
     found, superseded = [], set()
     if not os.path.isdir(folder):
         return found
@@ -92,8 +106,14 @@ def answer_gaps(folder):
         if not fn.endswith(".md"):
             continue
         path = os.path.join(folder, fn)
-        with open(path, encoding="utf-8") as f:
-            block = frontmatter(f.read())
+        shown = path.replace("\\", "/")
+        try:
+            with open(path, encoding="utf-8") as f:
+                block = frontmatter(f.read())
+        except UnicodeDecodeError:
+            if unreadable is not None:
+                unreadable.append(f"{shown} (line={not_utf8_line(path)}, problem=not UTF-8)")
+            continue
         if block is None:
             continue
         fields = fields_of(block, ANSWER_FIELD)
@@ -104,7 +124,7 @@ def answer_gaps(folder):
         except ValueError:
             continue
         if gaps > 0:
-            found.append({"path": path.replace("\\", "/"), "title": fields.get("title") or fn[:-3],
+            found.append({"path": shown, "title": fields.get("title") or fn[:-3],
                           "date": fields.get("date", ""), "gaps": gaps, "file": fn})
     found = [a for a in found if a.pop("file") not in superseded]
     found.sort(key=lambda a: (a["date"], a["path"]), reverse=True)
@@ -142,7 +162,8 @@ def research_pending(folder):
 
 def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")  # avoid cp1252 crash on non-Latin content
+        # A code page may lack a letter, and UTF-8 half a character in a file name.
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     ap = argparse.ArgumentParser(description="Structural gap signals from the link graph.")
     ap.add_argument("--graph", default=os.path.join("content", "_indexes", "graph.md"))
     ap.add_argument("--answers", default=os.path.join("content", "_outputs", "answers"))
@@ -154,8 +175,11 @@ def main(argv=None):
         print(f"gaps: no graph index at {args.graph}; run /b:reindex first", file=sys.stderr)
         return 2
     result = analyze(text)
-    result["answer_gaps"] = answer_gaps(args.answers)
+    unreadable = []
+    result["answer_gaps"] = answer_gaps(args.answers, unreadable)
     result["research_pending"] = research_pending(args.inbox)
+    if unreadable:
+        result["unreadable"] = unreadable
     print(json.dumps(result, ensure_ascii=False, indent=1))
     return 0
 

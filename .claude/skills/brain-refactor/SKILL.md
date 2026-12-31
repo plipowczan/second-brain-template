@@ -1,6 +1,6 @@
 ---
 name: brain-refactor
-description: Use when the user says "rename note", "move note", "merge notes", "split note", or "refactor [[Note]]". Renames, moves, merges, or splits notes while repairing every wikilink and rebuilding the indexes.
+description: 'Use when the user says "rename note", "move note", "merge notes", "split note", or "refactor [[Note]]". Renames, moves, merges, or splits notes while repairing every wikilink, rebuilds the indexes and writes one row to the operation log. Do NOT use for finding notes to retire or merge (use `/b:curate`).'
 ---
 
 # REFACTOR
@@ -24,10 +24,34 @@ different folder, run `rename` (if also retitling), then move the file with `git
 — wikilinks resolve by filename, so moving the file alone does not break links;
 just reindex afterward.
 
+## When the script refuses
+
+`rename` and `relink` do all of it or nothing. They end with code 2 and
+`nothing was changed` when
+
+- **a note cannot be read**, most often because it is not UTF-8. Each one is on a line
+  `NOT READ content/AI/Old.md: not UTF-8 (line 8)`. It may link to the old title, and
+  after the change nobody would see that link break. Pass every line on to the user: the
+  file has to be saved as UTF-8. Convert it yourself only when the user names the
+  encoding; a wrong guess garbles letters without an error.
+- **the system refuses a write**: a new name with a character it does not allow (on
+  Windows `? * " < > |`), or a note that is read-only or open in another program. The
+  line names the file. Ask for another name, or have the file released. Never pass a new
+  name with `:`, `/` or `\`: the script does not refuse every one of them, and the note can
+  end up in another folder.
+- **`another program saved it while this ran`**: an editor saved the note after the script
+  had read it. What it saved is kept.
+
+Then run the same command again. Do not repair links by hand instead. A line `NOT PUT
+BACK` is the exception, and then `nothing was changed` is missing: that file could not be
+restored, or somebody saved it again first. Show every such line to the user, who compares
+the file with git or a backup.
+
 ## Merge B into A
 
 1. Append B's body into A (de-duplicate overlapping content).
 2. Re-point links: `python .claude/skills/brain-refactor/scripts/refactor.py relink --old "B" --new "A"`.
+   When it refuses, stop here and keep B: go on with this step once the cause is gone.
 3. Delete B's file.
 4. Reindex.
 
@@ -52,3 +76,21 @@ Note paths are relative to `content/`, without `.md`. Earlier rows keep the old 
 the log is history and is never rewritten. Write no row when another skill runs this
 one (`/b:curate` merging or archiving a note): that skill writes the row. When
 `oplog.py` is missing, skip the row and say so.
+
+## Calibration
+
+Refactor goes wrong when a refusal is worked around (links edited by hand, B deleted
+although `relink` changed nothing), and when a merge drops a sentence only B had. Right:
+the script changed every link or none, B's file goes last, and `/b:lint` lists no broken
+link that was not there before.
+
+## Closing message
+
+```
+<Renamed | Moved | Merged | Split>: [[<old>]] → [[<new>]]
+Links repaired: <n> notes
+Indexes: rebuilt · Lint: <no new broken links | the broken links>
+```
+
+After a refusal: `Nothing changed: <the lines NOT READ, or the file and the reason>`, and
+what the user has to do.

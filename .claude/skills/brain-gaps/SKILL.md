@@ -24,7 +24,9 @@ issues (that is `/b:lint`), but *knowledge* gaps.
    section. An answer a newer answer names in `supersedes:` is not listed: the newer
    one carries the gaps still open. `research_pending` lists research sources waiting in
    `content/_raw/inbox/` (`origin: agent-research`), each with the answer it was
-   researched for.
+   researched for. `unreadable` is there only when a saved answer is not UTF-8. Name
+   each one to the user, who has to save it as UTF-8: its gaps are not in the list, and
+   an older answer it replaced is listed again.
 3. Read `content/_indexes/catalog.md` and `content/_indexes/vault-map.md` and
    reason over them together with the signals to identify:
    - **Weakly-connected notes** — should they link to existing notes?
@@ -72,6 +74,8 @@ Unanswered questions:
      a. <gap>
 Research waiting in the inbox:
   - <file> — for <answer path>   (or: none)
+Not read:   (only when the script gives `unreadable`)
+  - <path> — not UTF-8, line <n>
 ```
 
 When the research offer follows, end with it as one question.

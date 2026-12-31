@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -141,6 +142,58 @@ class TestSupersedes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.write(d, "self.md", answer("Self", "2026-12-07", 1, "_outputs/answers/self.md"))
             self.assertEqual(self.titles(d), [("Self", 1)])
+
+
+class TestAnswersThatAreNotUtf8(unittest.TestCase):
+    """Such an answer cannot be read. It is left out and named; the others are listed."""
+
+    def listing(self, answers):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "answers"
+            folder.mkdir()
+            for name, data in answers.items():
+                (folder / name).write_bytes(data)
+            (Path(d) / "graph.md").write_text(SAMPLE, encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = gaps.main(["--graph", str(Path(d) / "graph.md"), "--answers", str(folder),
+                                  "--inbox", str(Path(d) / "none")])
+            self.assertEqual(code, 0)
+            return json.loads(out.getvalue()), folder.as_posix()
+
+    def test_left_out_and_named_with_the_line(self):
+        text = answer("Herbata", "2026-10-01", 2) + "Za\u017c\u00f3\u0142\u0107\n"
+        line = text.count("\n")
+        res, folder = self.listing({
+            "a.md": text.encode("cp1250"), "b.md": text.encode("utf-16"),
+            "c.md": answer("Pricing", "2026-10-02", 1).encode("utf-8")})
+        self.assertEqual([a["title"] for a in res["answer_gaps"]], ["Pricing"])
+        self.assertEqual(res["unreadable"], [f"{folder}/a.md (line={line}, problem=not UTF-8)",
+                                             f"{folder}/b.md (line=1, problem=not UTF-8)"])
+
+    def test_it_supersedes_nothing(self):
+        res, _ = self.listing({
+            "old.md": answer("Old", "2026-10-01", 2).encode("utf-8"),
+            "new.md": answer("New", "2026-12-07", 0, "_outputs/answers/old.md").encode("utf-16")})
+        self.assertEqual([a["title"] for a in res["answer_gaps"]], ["Old"])
+
+    def test_a_file_name_that_is_no_valid_text(self):
+        """Linux gives a name in an old code page as half a character, which UTF-8 cannot hold."""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "graph.md").write_text(SAMPLE, encoding="utf-8")
+            try:
+                (Path(d) / "Bad\udce9.md").write_bytes("x".encode("utf-16"))
+            except OSError as error:
+                self.skipTest(f"this system refuses the name: {error}")
+            run = subprocess.run([sys.executable, gaps.__file__, "--graph", "graph.md",
+                                  "--answers", ".", "--inbox", "none"], cwd=d, capture_output=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout)["unreadable"],
+                         ["./Bad\udce9.md (line=1, problem=not UTF-8)"])
+
+    def test_no_key_when_every_answer_is_utf8(self):
+        res, _ = self.listing({"c.md": answer("Pricing", "2026-10-02", 1).encode("utf-8")})
+        self.assertNotIn("unreadable", res)
 
 
 class TestResearchPending(unittest.TestCase):
