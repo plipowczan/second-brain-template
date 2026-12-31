@@ -34,10 +34,14 @@ just reindex afterward.
   after the change nobody would see that link break. Pass every line on to the user: the
   file has to be saved as UTF-8. Convert it yourself only when the user names the
   encoding; a wrong guess garbles letters without an error.
-- **the new name is a path**: `rename` takes no `/`, `\` or `:` in it, and `relink` no `/`
-  or `\`, on every system. Each of them is part of a path on some system, and the note
-  would leave its folder. Ask for another name, such as `Book - part` for `Book: part`. To
-  put the note in another folder, see "Rename or move".
+- **the new name of `rename` is a path**: it takes no `/`, `\` or `:`, on every system. Each
+  of them is part of a path on some system, and the note would leave its folder. Ask for
+  another name, such as `Book - part` for `Book: part`. To put the note in another folder,
+  see "Rename or move".
+- **`relink` cannot tell which note is meant**: several notes have the name, or no note has
+  the path. The message lists the notes with that name. Pass the one the user means, as it
+  is written there, and ask when you do not know: a link to the wrong one looks right, and
+  `/b:lint` does not report it.
 - **the system refuses a write**: a new name with a character it does not allow (on
   Windows `? * " < > |`), or a note that is read-only or open in another program. The
   line names the file. Ask for another name, or have the file released.
@@ -53,6 +57,8 @@ the file with git or a backup.
 
 1. Append B's body into A (de-duplicate overlapping content).
 2. Re-point links: `python .claude/skills/brain-refactor/scripts/refactor.py relink --old "B" --new "A"`.
+   When another note has A's name too, and that may be B, give A with its folder below
+   `content/`: `--new "FOLDER/A"`, or `--new "./A"` when A is in `content/` itself.
    When it refuses, stop here and keep B: go on with this step once the cause is gone.
 3. Delete B's file.
 4. Reindex.
