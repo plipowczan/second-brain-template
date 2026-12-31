@@ -5,6 +5,21 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
+## [Unreleased]
+
+### Fixed
+- **One note with an unusual value no longer stops `/b:reindex`.** A `title` that YAML reads as
+  a number or a date, such as `title: 2024`, ended the whole rebuild with an error that did not
+  name the note. So did a list in `title` or `type`, and a single number in `tags`. Each is now
+  shown as its text. An emoji written as two escapes (`"\ud83d\ude00"`, as JSON writes it) also
+  stopped it, and left `catalog.md` empty. It is now shown as the emoji.
+
+  `/b:reindex` also makes `content/_indexes` when the folder is missing, and writes the three
+  indexes only after all of them are built, so a rebuild that fails leaves the old ones whole.
+
+  Existing bases: nothing to do before the upgrade. If `/b:reindex` failed for you, or
+  `content/_indexes/catalog.md` is empty, run `/b:reindex` afterwards.
+
 ## [0.9.0] - 2026-12-30
 
 ### Added

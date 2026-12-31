@@ -1,4 +1,5 @@
-"""build_indexes.py ends a note's frontmatter where /b:lint ends it (lint_scan.split_fm).
+"""build_indexes.py ends a note's frontmatter where /b:lint ends it (lint_scan.split_fm), and
+no value of a frontmatter stops it.
 
 Run: python -m unittest test_build_indexes (from this folder). The script runs as a
 subprocess in a temporary base: importing it would rewrite the indexes of this one."""
@@ -155,6 +156,118 @@ class HeaderThatDoesNotLoad(unittest.TestCase):
         self.assertEqual({folder: [r[:2] for r in found] for folder, found in rows.items()},
                          {"plain": [("Mint", "tool")],
                           **{name: [("N", "untyped")] for name in headers}})
+
+
+class ValuesThatAreNotText(unittest.TestCase):
+    """YAML gives a number, a date, true or a list for a value without quotes. A note called
+    2024 has one for its title. Each is shown as its text and stops nothing."""
+
+    HEADERS = {
+        "title-int": ("title: 2024", ("2024", "untyped", "")),
+        "title-float": ("title: 1.5", ("1.5", "untyped", "")),
+        "title-date": ("title: 2026-01-02", ("2026-01-02", "untyped", "")),
+        "title-true": ("title: true", ("True", "untyped", "")),
+        "title-list": ("title: [a, b]", ("['a', 'b']", "untyped", "")),
+        "title-mapping": ("title: {a: b}", ("{'a': 'b'}", "untyped", "")),
+        "title-in-itself": ("title: &x [*x]", ("[[...]]", "untyped", "")),
+        "type-int": ("type: 5", ("N", "5", "")),
+        "type-list": ("type: [a, b]", ("N", "['a', 'b']", "")),
+        "type-mapping": ("type: {a: b}", ("N", "{'a': 'b'}", "")),
+        "tags-int": ("tags: 5", ("N", "untyped", "5")),
+        "tags-date": ("tags: 2026-01-02", ("N", "untyped", "2026-01-02")),
+        "tags-true": ("tags: true", ("N", "untyped", "True")),
+        "tags-text": ("tags: a", ("N", "untyped", "a")),
+        "tags-mapping": ("tags: {a: 1, b: 2}", ("N", "untyped", "a, b")),
+        "tags-mixed": ("tags: [a, 5, 2026-01-02]", ("N", "untyped", "a, 5, 2026-01-02")),
+    }
+
+    def test_each_is_its_text(self):
+        notes = {f"{name}/N.md": f"---\n{header}\n---\nBody\n".encode("utf-8")
+                 for name, (header, _) in self.HEADERS.items()}
+        rows = catalog_rows(build(notes)["catalog.md"])
+        for name, (_, expected) in self.HEADERS.items():
+            with self.subTest(header=name):
+                self.assertEqual([row[:2] + row[3:4] for row in rows[name]], [expected])
+
+    def test_a_number_too_long_to_write_out(self):
+        """Python refuses to turn an integer of more than 4,300 digits into text."""
+        long = "0x" + "f" * 5000
+        notes = {f"{key}/N.md": f"---\n{key}: {long}\n---\nBody\n".encode("utf-8")
+                 for key in ("title", "type", "tags", "date", "summary")}
+        self.assertEqual(set(catalog_rows(build(notes)["catalog.md"])), {path.split("/")[0] for path in notes})
+
+
+class HalvesOfACharacter(unittest.TestCase):
+    """JSON writes a character such as an emoji as two escapes, "\\ud83d\\ude00", and YAML
+    reads them as two halves (surrogates). UTF-8 cannot hold a half."""
+
+    KEYS = ("title", "type", "tags", "date", "summary")
+
+    def shown(self, escapes):
+        """What each key shows for this value, a double-quoted YAML text."""
+        notes = {f"{key}/N.md": f'---\n{key}: "{escapes}"\n---\nBody\n'.encode("ascii")
+                 for key in self.KEYS}
+        rows = catalog_rows(build(notes)["catalog.md"])
+        return {key: rows[key][0][at] for at, key in enumerate(
+            ("title", "type", "date", "tags", "summary"))}
+
+    def test_two_halves_are_the_character(self):
+        self.assertEqual(self.shown(r"a\ud83d\ude00b"), dict.fromkeys(self.KEYS, "a\U0001f600b"))
+
+    def test_a_half_on_its_own_is_the_replacement_character(self):
+        self.assertEqual(self.shown(r"a\ud800b"), dict.fromkeys(self.KEYS, "a\ufffdb"))
+        self.assertEqual(self.shown(r"a\ude00\ud83d"), dict.fromkeys(self.KEYS, "a\ufffd\ufffd"))
+
+
+    def test_a_half_in_a_file_name(self):
+        """Windows and Linux allow a name that is no valid text. Its note is still listed."""
+        name = "T\udc80/N\udc80.md"
+        try:
+            indexes = build({name: b"---\ntype: tool\n---\nSee [[Real]].\n"})
+        except OSError as error:
+            self.skipTest(f"this system refuses the name: {error}")
+        self.assertEqual({folder: [row[:2] for row in rows] for folder, rows in
+                          catalog_rows(indexes["catalog.md"]).items()},
+                         {"T\ufffd": [("N\ufffd", "tool")]})
+        self.assertIn("T\ufffd/N\ufffd -> Real\n", indexes["graph.md"])
+
+
+class WhereTheIndexesGo(unittest.TestCase):
+    NOTE = b"---\ntype: tool\ntitle: Mint\n---\nBody\n"
+
+    def run_in(self, tmp):
+        return subprocess.run([sys.executable, str(SCRIPT)], cwd=tmp, capture_output=True,
+                              text=True, encoding="utf-8")
+
+    def test_a_missing_folder_is_made(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "content" / "T").mkdir(parents=True)
+            (Path(tmp) / "content" / "T" / "Mint.md").write_bytes(self.NOTE)
+            run = self.run_in(tmp)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            made = {p.name for p in (Path(tmp) / "content" / "_indexes").iterdir()}
+            self.assertEqual(made, set(INDEXES))
+
+    def test_a_folder_that_is_no_base_is_left_alone(self):
+        """Without content/ there is nothing to index: most likely the wrong folder."""
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.run_in(tmp)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("content/", run.stderr)
+            self.assertNotIn("Traceback", run.stderr)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_a_build_that_stops_leaves_the_indexes_as_they_were(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            indexes = Path(tmp) / "content" / "_indexes"
+            indexes.mkdir(parents=True)
+            (Path(tmp) / "content" / "Mint.md").write_bytes(self.NOTE)
+            old = {"graph.md": b"old graph\n", "catalog.md": b"old catalog\n",
+                   "vault-map.md": b"## Recent Changes\n- \xff\n"}     # not UTF-8: cannot be kept
+            for name, data in old.items():
+                (indexes / name).write_bytes(data)
+            self.assertNotEqual(self.run_in(tmp).returncode, 0)
+            self.assertEqual({p.name: p.read_bytes() for p in indexes.iterdir()}, old)
 
 
 class SameKeysAsLint(unittest.TestCase):
