@@ -29,6 +29,8 @@ The note set, link resolution and orphan rule are those of lint_links.py, import
   git work tree with a commit and is not a shallow clone (basis `git`), the file's last
   commit date; else the basis is `frontmatter`. A note with no date from any source
   counts in untouched_unknown.
+- a note that is not UTF-8 counts as a note, and so do links to it. Its own links and dates
+  cannot be read, so `lists` then has one more entry, `unreadable`, that names such notes.
 
 Notes that share a file name: lint resolves a link by name, without case, so a link to
 `Dup` reaches every `Dup.md` and cannot tell them apart. Here the name (lower case) is
@@ -131,9 +133,12 @@ def parse_day(value):
 
 
 def frontmatter_days(path):
-    """The `date` and `agent-reviewed` of a note that has them."""
-    with open(path, encoding="utf-8") as f:
-        fm, _ = lint_scan.parse_fm(f.read())
+    """The `date` and `agent-reviewed` of a note that has them; none when it is not UTF-8."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            fm, _ = lint_scan.parse_fm(f.read())
+    except UnicodeDecodeError:
+        return []
     fm = fm or {}
     return [d for d in (parse_day(fm.get("date")), parse_day(fm.get("agent-reviewed"))) if d]
 
@@ -280,6 +285,8 @@ def measure(root, today, commit_dates=None, folders=None):
     })
     lists = {"orphans": orphans[:LIST_LIMIT], "isolated": isolated[:LIST_LIMIT],
              "weak": weak[:LIST_LIMIT], "untouched_90d": [p for _, p in untouched][:LIST_LIMIT]}
+    if result["unreadable"]:
+        lists["unreadable"] = names(result["unreadable"])[:LIST_LIMIT]
     if folders is not None:
         wanted = set(folders)
         lists["in_folders"] = {

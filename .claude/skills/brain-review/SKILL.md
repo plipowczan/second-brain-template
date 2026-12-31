@@ -121,7 +121,8 @@ The headings are in the vault language. What each section holds:
   comparable" for `untouched_90d` (the two snapshots measured last touch differently).
   With `metrics.previous` null, say that this is the first measurement and the trend
   starts at the next review. Never call a metric good or bad by its value alone: only a
-  callout says that something got worse.
+  callout says that something got worse. When `metrics.lists` has `unreadable`, name its
+  notes in one line: they are not UTF-8, so their links and dates are not in the numbers.
 - **Use.** From `sessions`, the session digest of the period: the window it covers
   (`coverage.first` to `coverage.last`); the sessions, interactive and headless; per
   operation (`operations`) the runs, input tokens (`input_tokens`, `cache_read_tokens`,

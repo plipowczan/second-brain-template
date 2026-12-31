@@ -290,8 +290,8 @@ def hook_placement_case():
     """With the pre-commit hook on, a note outside its type's folders is a warning and the
     commit goes through, and so does one with a key written twice, with a closing or a first
     line `--- `, or with a value that holds itself through an alias, issues that do not block.
-    A note without a type and one without frontmatter in the same base are blocked, which
-    shows the hook ran."""
+    A note without a type, one that is not UTF-8 and one without frontmatter in the same base
+    are blocked, which shows the hook ran."""
     sys.path.insert(0, str(UPGRADE_SCRIPTS))
     import fixtures as fx
 
@@ -359,6 +359,13 @@ def hook_placement_case():
               r.returncode != 0 and "Untyped.md" in r.stderr and "no type" in r.stderr,
               r.stdout + r.stderr)
         untyped.unlink()
+        old = base / "content" / "AI" / "Old.md"
+        old.write_bytes(NOTE_B.encode("utf-8") + "Zażółć\n".encode("cp1250"))
+        r = commit("note that is not UTF-8")
+        check("pre-commit hook blocks a note that is not UTF-8 and names it",
+              r.returncode != 0 and "content/AI/Old.md (line=" in r.stderr
+              and "Traceback" not in r.stderr, r.stdout + r.stderr)
+        old.unlink()
         (base / "content" / "AI" / "Bare.md").write_text("# Bare\n" + PAD, encoding="utf-8")
         r = commit("note without frontmatter")
         check("pre-commit hook still blocks a note without frontmatter",

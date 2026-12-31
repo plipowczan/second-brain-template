@@ -812,6 +812,63 @@ def load_okf_export():
     return module
 
 
+class TestNotUtf8(unittest.TestCase):
+    """A note that is not UTF-8 is a finding of its own, and the other notes are checked."""
+
+    TEXT = note(VALID_FM) + "Zażółć\n"
+
+    def scan(self, files):
+        with tempfile.TemporaryDirectory() as d:
+            content = Path(d) / "content"
+            for rel, data in files.items():
+                (content / rel).parent.mkdir(parents=True, exist_ok=True)
+                (content / rel).write_bytes(data)
+            res = lint_scan.scan(str(content))
+            prefix = str(content).replace("\\", "/") + "/"
+            res["issues"] = {k: [x.replace(prefix, "") for x in v]
+                             for k, v in res["issues"].items() if v}
+            return res
+
+    def test_each_is_named_once_with_the_line(self):
+        last = self.TEXT.count("\n")
+        res = self.scan({"T/N.md": self.TEXT.encode("utf-8"),
+                         "T/Old.md": self.TEXT.encode("cp1250"),
+                         "T/Wide.md": self.TEXT.encode("utf-16"),
+                         "T/Stray.md": self.TEXT.encode("utf-8") + b"one bad byte: \xff\n"})
+        self.assertEqual({k: sorted(v) for k, v in res["issues"].items()}, {"unreadable": [
+            f"T/Old.md (line={last}, problem=not UTF-8)",
+            f"T/Stray.md (line={last + 1}, problem=not UTF-8)",
+            "T/Wide.md (line=1, problem=not UTF-8)"]})
+        self.assertEqual(res["counts"]["unreadable"], 3)
+        self.assertEqual(res["total"], 4)
+        self.assertNotIn("unreadable", res["warnings"])
+
+    def test_the_line_with_every_kind_of_line_break(self):
+        for end in ("\n", "\r\n", "\r"):
+            res = self.scan({"T/N.md": f"a{end}b{end}".encode("ascii") + b"\xff"})
+            self.assertEqual(res["issues"], {"unreadable": ["T/N.md (line=3, problem=not UTF-8)"]})
+
+    def test_findings_of_the_other_notes_stay(self):
+        bad = {"T/Bare.md": b"# Bare\n"}
+        alone = self.scan(bad)["issues"]
+        with_it = self.scan({**bad, "T/Old.md": self.TEXT.encode("cp1250")})["issues"]
+        del with_it["unreadable"]
+        self.assertEqual(with_it, alone)
+
+    def test_a_reserved_name(self):
+        """Its layout cannot be checked, so it is not under reserved_name."""
+        res = self.scan({"T/log.md": "# Dziennik\nZażółć\n".encode("cp1250")})
+        self.assertEqual(res["issues"], {"unreadable": ["T/log.md (line=2, problem=not UTF-8)"]})
+
+    def test_script_prints_the_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "content" / "T").mkdir(parents=True)
+            (Path(d) / "content" / "T" / "Żółw.md").write_bytes(self.TEXT.encode("cp1250"))
+            r = subprocess.run([sys.executable, str(SCRIPT)], cwd=d, capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        self.assertEqual(json.loads(r.stdout.decode("utf-8"))["counts"]["unreadable"], 1)
+
+
 class TestFrontmatterEnd(unittest.TestCase):
     """add-frontmatter-end-check: an indented `---` outside a written value, and a closing
     line with something after its `---`; add-frontmatter-start-and-alias-check: a first line

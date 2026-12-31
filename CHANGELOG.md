@@ -19,6 +19,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 
   Existing bases: nothing to do before the upgrade. If `/b:reindex` failed for you, or
   `content/_indexes/catalog.md` is empty, run `/b:reindex` afterwards.
+- **One note that is not UTF-8 no longer stops `/b:reindex` and `/b:lint`.** A note saved in a
+  Windows code page or in UTF-16, or with one damaged byte, ended both with an error that did
+  not name the file. Now both go on with the other notes and name this one, with the line of
+  the first character that is not UTF-8:
+  - `/b:reindex` lists the note by its file name only, so links to it still work, and prints
+    a line `NOT READ content/…`;
+  - `/b:lint` has a new issue class, `unreadable`. The metrics of `/b:review` count the note
+    and say that its links and dates are missing.
+
+  The optional pre-commit hook still blocks the commit, as it did when the lint stopped, and
+  now names the note.
+
+  Existing bases: nothing to do before the upgrade. Afterwards save each note that is named
+  as UTF-8 and run `/b:reindex`.
 
 ## [0.9.0] - 2026-12-30
 

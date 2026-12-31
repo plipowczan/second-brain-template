@@ -41,7 +41,7 @@ def write_vault(root, files):
     for rel, text in files.items():
         path = content / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(text.encode("utf-8"))
+        path.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
     return content
 
 
@@ -155,6 +155,16 @@ class TestGraphMetrics(unittest.TestCase):
         self.assertEqual((s["orphans"], s["isolated"], s["weak"], s["islands"],
                           s["untouched_90d"], s["untouched_unknown"]), (0, 0, 0, 0, 0, 0))
         self.assertEqual(lists, {"orphans": [], "isolated": [], "weak": [], "untouched_90d": []})
+
+    def test_a_note_that_is_not_utf_8(self):
+        """It counts as a note, links to it count, and the lists name it: its own links and
+        dates are not in the numbers."""
+        old = "---\ndate: 2020-01-01\n---\nZażółć [[B]]\n".encode("cp1250")
+        s, lists = self.measure({"T/Old.md": old, "A.md": "[[Old]] [[B]]\n", "B.md": "[[A]]\n"})
+        self.assertEqual((s["notes"], s["orphans"], s["isolated"]), (3, 0, 0))
+        self.assertEqual((s["untouched_90d"], s["untouched_unknown"]), (0, 3))
+        self.assertEqual(lists["weak"], ["T/Old"])
+        self.assertEqual(lists["unreadable"], ["T/Old"])
 
     def test_case_insensitive_link_counts(self):
         s, lists = self.measure({"Hub.md": "[[leaf]]\n", "Leaf.md": "[[HUB]]\n"})

@@ -353,6 +353,18 @@ class InitTest(unittest.TestCase):
         self.assertEqual(nt.would_warn(r), [])
         self.assertIn("would then find every note inside", nt.preview(r))
 
+    def test_a_note_that_is_not_utf_8_does_not_stop_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "content" / "A" / "BOOKS"
+            folder.mkdir(parents=True)
+            for name in ("One", "Two"):
+                (folder / f"{name}.md").write_text(
+                    f"---\ntitle: {name}\ntype: book-note\n---\n", encoding="utf-8")
+            (folder / "Old.md").write_bytes("---\ntype: tool\n---\nZażółć\n".encode("cp1250"))
+            types = nt.build(d)["types"]
+        self.assertEqual(list(types), ["book-note"])
+        self.assertEqual(types["book-note"]["folders"], ["BOOKS"])
+
     def test_preview_groups_warnings(self):
         files = {"schema.yml": "types:\n  tool: {}\n  knowledge-note: {}\n"}
         for i in range(4):

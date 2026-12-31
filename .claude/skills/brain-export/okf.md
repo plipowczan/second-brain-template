@@ -57,6 +57,8 @@ note too, under `frontmatter_end`, as it lists a first line and a closing line w
 after their `---`. A value that holds itself through an alias
 (`a: &x [*x]`) is under `alias_loop`, a header YAML cannot read under `invalid_yaml`, as is one
 whose aliases repeat more than 10,000 values, and a key written twice under `duplicate_key`.
+A note that is not UTF-8 stays home for the reason `unreadable`, and `/b:lint` lists it under
+the same name.
 
 Another choice of folders needs a new preview. Another place is passed as `--out <folder>`; it
 must be new and outside the base.

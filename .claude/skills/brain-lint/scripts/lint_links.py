@@ -80,7 +80,9 @@ def scan(root=ROOT):
     - edges: [(source path, target name)], one per link that resolves to a note,
       self-links included; the target is the form that went into incoming;
     - other_links: [(source path, target)] for valid links that name no note:
-      templates/, attachments, images and PDFs."""
+      templates/, attachments, images and PDFs;
+    - unreadable: paths of the notes that are not UTF-8, in walk order. Links to them count,
+      the links in them are not known. lint_scan.py names them, so the script does not."""
     notes = walk_notes(root)
     names = set()
     paths = set()
@@ -91,10 +93,14 @@ def scan(root=ROOT):
         paths.add(relp.lower())
     names_l = {name_key(n) for n in names}
 
-    broken, incoming, edges, other = {}, set(), [], []
+    broken, incoming, edges, other, unreadable = {}, set(), [], [], []
     for p, _ in notes:
-        with open(p, encoding="utf-8") as f:
-            text = f.read()
+        try:
+            with open(p, encoding="utf-8") as f:
+                text = f.read()
+        except UnicodeDecodeError:
+            unreadable.append(p)
+            continue
         for tgt in link_targets(text):
             base = tgt.split("/")[-1]
             low = tgt.lower()
@@ -116,7 +122,7 @@ def scan(root=ROOT):
     orphan_notes = [(p, n) for p, n in notes if n not in incoming and name_key(n) not in incoming_l]
     return {"notes": notes, "incoming": incoming, "broken": broken,
             "orphans": sorted(n for _, n in orphan_notes), "orphan_notes": orphan_notes,
-            "edges": edges, "other_links": other}
+            "edges": edges, "other_links": other, "unreadable": unreadable}
 
 
 def report(result):

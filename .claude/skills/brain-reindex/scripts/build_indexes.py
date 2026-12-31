@@ -124,6 +124,17 @@ def as_text(value) -> str:
     return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
 
 
+def not_utf8_line(path: str) -> int:
+    """The line of the first byte of the file that is not UTF-8, as lint_scan.py names it."""
+    with open(path, "rb") as f:
+        data = f.read()
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        data = data[:e.start]
+    return len((data + b"x").splitlines())
+
+
 def first_summary_line(body: str) -> str:
     for line in body.split("\n"):
         s = line.strip()
@@ -156,6 +167,7 @@ def extract_links(body: str):
 if not os.path.isdir(CONTENT):
     sys.exit(f"no {CONTENT}/ in {os.getcwd()}: run this from the root of the base")
 notes = []  # list of dicts
+not_read = []  # (path below content/, line) of each note that is not UTF-8
 for dirpath, dirnames, filenames in os.walk(CONTENT):
     parts = rel(dirpath).split("/")
     if any(p in EXCLUDE for p in parts):
@@ -174,10 +186,15 @@ for dirpath, dirnames, filenames in os.walk(CONTENT):
         if fn.startswith("_"):
             continue
         full = os.path.join(dirpath, fn)
-        with open(full, encoding="utf-8") as f:
-            text = f.read()
-        meta, body = parse_frontmatter(text)
         relpath = as_text(rel(full))     # a file name can hold half a character too
+        try:
+            with open(full, encoding="utf-8") as f:
+                meta, body = parse_frontmatter(f.read())
+        except UnicodeDecodeError:
+            # Still listed, by its file name: links to it lead somewhere, and a reader of the
+            # catalog sees why there is no more. Guessing the encoding could garble it.
+            meta, body = {"summary": "not read: the file is not UTF-8"}, ""
+            not_read.append((relpath, not_utf8_line(full)))
         relnoext = relpath[:-3]
         folder = os.path.dirname(relpath).replace("\\", "/")
         if folder == "":
@@ -319,5 +336,10 @@ for name, lines in (("graph.md", graph_lines), ("catalog.md", cat_lines), ("vaul
     with open(os.path.join(CONTENT, "_indexes", name), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
+if hasattr(sys.stdout, "reconfigure"):     # a code page may lack a letter of a file name
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 print(f"OK notes={len(notes)} edges={edge_count} "
       f"incoming_targets={len(incoming)} tags={len(tag_counter)} dated={len(dated)}")
+for relpath, line in sorted(not_read):
+    print(f"NOT READ {CONTENT}/{relpath}: not UTF-8 (line {line}). Only its file name is in the "
+          "indexes: save the file as UTF-8 and run this again.")

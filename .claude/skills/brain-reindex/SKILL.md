@@ -23,6 +23,8 @@ python .claude/skills/brain-reindex/scripts/build_indexes.py
 
 Requires `python` on PATH with `PyYAML` (`pip install pyyaml` if missing). On success it prints a one-line summary, e.g. `OK notes=301 edges=1564 incoming_targets=228 tags=421 dated=297`. It overwrites `content/_indexes/{vault-map,catalog,graph}.md` in place with a fresh `updated:` timestamp on each.
 
+A note that is not UTF-8 cannot be read, and does not stop the rebuild. The indexes list it by its file name only, and the script names it on a line of its own: `NOT READ content/AI/Old.md: not UTF-8 (line 8). …`. Pass every such line on to the user: the file has to be saved as UTF-8, and `/b:reindex` run again. Convert it yourself only when the user names the encoding; a wrong guess garbles letters without an error.
+
 After running, **spot-check the output** before reporting done:
 
 1. `total_notes` / `entries` / `nodes` match the script's printed `notes=` count.
