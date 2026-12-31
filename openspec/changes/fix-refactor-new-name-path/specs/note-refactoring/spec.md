@@ -35,7 +35,7 @@ SHALL take every other name, also one with `:`.
 - **THEN** `relink` refuses the new name `New`, and with `./New` it makes `[[New]]` from `[[AI/Old]]`
 
 #### Scenario: A path that leads to no note
-- **WHEN** `content/DEV/New.md` exists and `relink` gets the new name `DEV/Nope`, `dev/new`, `../DEV/New`, `DEV/New.md` or `DEV\New`
+- **WHEN** `content/DEV/New.md` exists and `relink` gets the new name `DEV/Nope`, `dev/new`, `../DEV/New`, `./DEV/New`, `DEV/New.md` or `DEV\New`
 - **THEN** the script exits with code 2 on every system, and no file is changed
 
 #### Scenario: A retired note with the same name

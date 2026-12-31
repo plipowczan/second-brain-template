@@ -264,7 +264,7 @@ class TheNoteALinkGets(Base):
         """`[[New]]` means the note in content/ itself. The name alone may be a mistake."""
         notes = {"AI/Aaa.md": self.LINKS, "New.md": b"x\n", "AI/New.md": b"x\n"}
         self.put(notes)
-        self.assertIn("AI/New or ./New", self.refused(refactor.relink, "Old", "New"))
+        self.assertIn("./New or AI/New", self.refused(refactor.relink, "Old", "New"))
         self.assertEqual(self.linked(notes, "Old", "./New"),
                          b"[[New]] [[New]] [[New#h|it]] ![[New#h]] [[Other]]\n")
 
@@ -279,8 +279,8 @@ class TheNoteALinkGets(Base):
         folder does not matter."""
         self.put({**self.TWO, "AI/Sub/Note.md": b"x\n"})
         for path in ("DEV/Nope", "Nope/New", "DEV/New.md", "content/DEV/New", "../DEV/New",
-                     "AI/../DEV/New", "/DEV/New", "DEV//New", "DEV/", "./New", "Sub/Note",
-                     "dev/new", "DEV\\New", ".\\DEV\\New"):
+                     "AI/../DEV/New", "/DEV/New", "./DEV/New", "DEV//New", "DEV/", "./New",
+                     "Sub/Note", "dev/new", "DEV\\New", ".\\DEV\\New"):
             with self.subTest(path):
                 self.assertIn(f'nothing was changed: no note has the path "{path}"',
                               self.refused(refactor.relink, "Old", path))

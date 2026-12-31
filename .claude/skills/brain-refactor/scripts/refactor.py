@@ -194,17 +194,17 @@ def link_to(new, root):
     """The target of a link to the note `new`, a name or a path below `root`. Raises when that
     may be the wrong note: such a link looks right, and lint takes it."""
     notes = [os.path.relpath(p, root)[:-3].replace(os.sep, "/") for p in iter_notes(root)]
-    notes = sorted(n for n in notes if not n.startswith("_graveyard/"))  # retired
+    paths = sorted(n if "/" in n else f"./{n}" for n in notes
+                   if not n.startswith("_graveyard/"))  # retired
     name = re.split(r"[/\\]", new)[-1]
-    same = [n if "/" in n else f"./{n}" for n in notes if n.split("/")[-1] == name]
+    same = [p for p in paths if p.split("/")[-1] == name]
     if new == name:
         if len(same) < 2:
             return new
         why = f'{len(same)} notes have the name "{new}"'
     else:
-        path = new[2:] if new.startswith("./") else new
-        if path in notes:
-            return path
+        if new in paths:
+            return new.removeprefix("./")
         why = f'no note has the path "{new}"'
     way = (f"the one you mean: {' or '.join(same)}" if same else
            "the path of a note below content/, with / and without .md")

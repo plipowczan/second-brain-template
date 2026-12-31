@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Fixed
+- **A merge with `/b:refactor` points the links to the right one of two notes with the same
+  name.** Given the folder of the note, `DEV/New`, it made `[[AI/DEV/New]]` from `[[AI/Old]]`.
+  Given the name alone, it wrote a link that may lead to the other note. `/b:lint` reports
+  neither. Now the folder and the name take the place of the whole old link target, a name that
+  several notes have is refused with the list of these notes, and so is a path that leads to no
+  note. A link never keeps the folder of the old note.
+
+  Existing bases: nothing to do before the upgrade. If you merged a note into one of two notes
+  with the same name, look at the links to that name: one with the folders of both notes, such
+  as `[[AI/DEV/New]]`, comes from this, and one without a folder may mean the other note.
 - **`/b:refactor` refuses a new name that is a path.** On Windows a new name that starts with a
   letter and a colon, such as `C: notes`, was read as a drive: the note left `content/`, the
   links to it led nowhere, and the script reported success. A `/` or `\` in the new name moved
@@ -24,16 +34,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   file is there under the rest of the name, with the space in front: ` notes.md`. Move it back
   into its folder in `content/` as `notes.md`, change its `title` to `notes`, and ask
   `/b:refactor` to point the links from `C: notes` to `notes`.
-- **A merge with `/b:refactor` points the links to the right one of two notes with the same
-  name.** Given the folder of the note, `DEV/New`, it made `[[AI/DEV/New]]` from `[[AI/Old]]`.
-  Given the name alone, it wrote a link that may lead to the other note. `/b:lint` reports
-  neither. Now the folder and the name take the place of the whole old link target, a name that
-  several notes have is refused with the list of these notes, and so is a path that leads to no
-  note. A link never keeps the folder of the old note.
-
-  Existing bases: nothing to do before the upgrade. If you merged a note into one of two notes
-  with the same name, look at the links to that name: one with the folders of both notes, such
-  as `[[AI/DEV/New]]`, comes from this, and one without a folder may mean the other note.
 - **`/b:refactor` changes every link or none.** Renaming a note stopped half-way when another
   note was not UTF-8 (saved in a Windows code page or in UTF-16, or with one damaged byte):
   some notes already linked to the new name, the file still had the old one, and the error did
