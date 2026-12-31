@@ -134,6 +134,21 @@ class TestScanFunction(unittest.TestCase):
             ("T/Hub.md", "templates/Note Template")])
         self.assertEqual({t for _, t in result["edges"]}, result["incoming"])
 
+    def test_a_note_that_is_not_utf_8(self):
+        """Links to it lead to it; the links in it are not read, and the script does not stop."""
+        with tempfile.TemporaryDirectory() as d:
+            content = Path(d) / "content"
+            (content / "T").mkdir(parents=True)
+            (content / "T" / "Good.md").write_text("[[Old]]\n", encoding="utf-8")
+            (content / "T" / "Old.md").write_bytes("Zażółć [[Good]] [[Gone]]\n".encode("cp1250"))
+            printed = run_in(d)
+            sys.path.insert(0, str(LINT_LINKS.parent))
+            import lint_links
+            result = lint_links.scan(str(content))
+        self.assertEqual(printed, {"broken": {}, "orphan_count": 1, "orphans": ["Good"]})
+        self.assertEqual(sorted(n for _, n in result["notes"]), ["Good", "Old"])
+        self.assertEqual([p.rsplit("/", 1)[1] for p in result["unreadable"]], ["Old.md"])
+
     def test_link_targets(self):
         sys.path.insert(0, str(LINT_LINKS.parent))
         import lint_links

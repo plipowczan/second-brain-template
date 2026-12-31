@@ -1,11 +1,12 @@
 """build_indexes.py ends a note's frontmatter where /b:lint ends it (lint_scan.split_fm), and
-no value of a frontmatter stops it.
+neither a value of a frontmatter nor a note that is not UTF-8 stops it.
 
 Run: python -m unittest test_build_indexes (from this folder). The script runs as a
 subprocess in a temporary base: importing it would rewrite the indexes of this one."""
 
 import importlib.util
 import io
+import os
 import re
 import subprocess
 import sys
@@ -26,6 +27,11 @@ ROW = re.compile(r"^- \*\*(.*)\*\* \| (.*?) \| (.*?) \| \[(.*?)\] \| (.*) \| →
 def build(notes):
     """The three indexes the script writes for a base of these notes, {path below content/:
     bytes}, as {file name: text}. The notes are written as bytes, so their line ends stay."""
+    return build_and_print(notes)[0]
+
+
+def build_and_print(notes, **env):
+    """(the three indexes, what the script printed), with env added to its environment."""
     with tempfile.TemporaryDirectory() as tmp:
         content = Path(tmp) / "content"
         (content / "_indexes").mkdir(parents=True)
@@ -33,11 +39,11 @@ def build(notes):
             (content / path).parent.mkdir(parents=True, exist_ok=True)
             (content / path).write_bytes(data)
         run = subprocess.run([sys.executable, str(SCRIPT)], cwd=tmp, capture_output=True,
-                             text=True, encoding="utf-8")
+                             text=True, encoding="utf-8", env={**os.environ, **env})
         if run.returncode:
             raise AssertionError(f"build_indexes.py failed:\n{run.stdout}\n{run.stderr}")
         return {name: (content / "_indexes" / name).read_text(encoding="utf-8")
-                for name in INDEXES}
+                for name in INDEXES}, run.stdout
 
 
 def catalog_rows(catalog):
@@ -230,6 +236,55 @@ class HalvesOfACharacter(unittest.TestCase):
                           catalog_rows(indexes["catalog.md"]).items()},
                          {"T\ufffd": [("N\ufffd", "tool")]})
         self.assertIn("T\ufffd/N\ufffd -> Real\n", indexes["graph.md"])
+
+
+class NotesThatAreNotUtf8(unittest.TestCase):
+    """Such a note cannot be read. It stays in the indexes under its file name, so that links
+    to it still lead somewhere, and the script names it. The other notes are indexed."""
+
+    NOTE = ("---\ntitle: Title\ntype: tool\ntags: [x]\ndate: 2026-01-02\nsummary: s\n---\n"
+            "Zażółć [[Good]]\n")
+    NOTES = {
+        "T/Good.md": (NOTE.replace("[[Good]]", "[[Old]] [[Wide]] [[Stray]]")).encode("utf-8"),
+        "T/Old.md": NOTE.encode("cp1250"),
+        "T/Wide.md": NOTE.encode("utf-16"),
+        "T/Stray.md": NOTE.encode("utf-8") + b"one bad byte: \xff\n",
+    }
+    LINES = {"T/Old.md": 8, "T/Wide.md": 1, "T/Stray.md": 9}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.indexes, cls.printed = build_and_print(cls.NOTES)
+
+    def test_each_is_listed_by_its_file_name(self):
+        why = "not read: the file is not UTF-8"
+        self.assertEqual(sorted(catalog_rows(self.indexes["catalog.md"])["T"]), [
+            ("Old", "untyped", "", "", why), ("Stray", "untyped", "", "", why),
+            ("Title", "tool", "2026-01-02", "x", "s"), ("Wide", "untyped", "", "", why)])
+        self.assertIn("total_notes: 4\n", self.indexes["vault-map.md"])
+
+    def test_links_to_it_lead_to_it(self):
+        self.assertIn("T/Good -> T/Old, T/Wide, T/Stray\n", self.indexes["graph.md"])
+        for name in ("Old", "Wide", "Stray"):
+            self.assertIn(f"T/{name} <- T/Good\n", self.indexes["graph.md"])
+
+    def test_the_script_names_each_with_the_line(self):
+        for path, line in self.LINES.items():
+            found = [x for x in self.printed.splitlines() if f"content/{path}" in x]
+            self.assertEqual(len(found), 1, self.printed)
+            self.assertIn(f"not UTF-8 (line {line})", found[0])
+        self.assertNotIn("Good.md", self.printed)
+        self.assertTrue(self.printed.startswith("OK notes=4 "), self.printed)
+
+    def test_nothing_more_is_printed_without_such_a_note(self):
+        printed = build_and_print({"T/Good.md": self.NOTES["T/Good.md"]})[1]
+        self.assertEqual(len(printed.splitlines()), 1, printed)
+
+    def test_a_name_the_terminal_cannot_show(self):
+        """A Windows console and a pipe may use a code page without the letters of the name."""
+        notes = {"Zażółć/Źdźbło.md": self.NOTE.encode("cp1250")}
+        printed = build_and_print(notes, PYTHONIOENCODING="ascii")[1]
+        self.assertIn("content/Zażółć/Źdźbło.md", printed)
 
 
 class WhereTheIndexesGo(unittest.TestCase):

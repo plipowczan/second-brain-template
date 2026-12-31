@@ -16,6 +16,8 @@ an alias (alias_loop), and an index.md or log.md without the layout OKF reserves
 for (reserved_name). An index.md or log.md that has the layout is not checked as a note.
 Without PyYAML the first four cannot be checked, and `not_checked` names them.
 
+A note that is not UTF-8 (unreadable) is in no other class: nothing in it can be checked.
+
 The classes named in WARNINGS (also printed as the report's `warnings` list) are
 advisory: a `_raw/` source path that does not exist, contradiction callouts left for the
 owner to resolve, and notes outside their type's folders. They never block a commit."""
@@ -627,8 +629,23 @@ def layout_breach(name, at_root, has_fm, body):
     return None if entries else "no list entry under a date"
 
 
+def not_utf8_line(path):
+    """The line of the first byte of the file that is not UTF-8. A file in UTF-16, as some
+    Windows programs write, breaks off at its first byte, one in a code page such as cp1250 at
+    its first letter outside ASCII."""
+    with open(path, "rb") as f:
+        data = f.read()
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        data = data[:e.start]
+    return len((data + b"x").splitlines())
+
+
 def iter_notes(root=ROOT):
-    """Every note lint checks under root, as {path, name, fm, body, has_fm, raw}."""
+    """Every note lint checks under root, as {path, name, fm, body, has_fm, raw, unreadable}.
+    unreadable is None, or for a note that is not UTF-8 what is wrong and where: such a note
+    has no fm, body or raw."""
     for dirpath, dirnames, filenames in os.walk(root):
         rel = os.path.relpath(dirpath, root)
         if rel != ".":
@@ -648,13 +665,18 @@ def iter_notes(root=ROOT):
             if fn.startswith("_"):
                 continue
             path = os.path.join(dirpath, fn)
-            with open(path, encoding="utf-8") as f:
-                text = f.read()
+            text, unreadable = "", None
+            try:
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+            except UnicodeDecodeError:
+                unreadable = f"line={not_utf8_line(path)}, problem=not UTF-8"
             fm, body = parse_fm(text)
             if fm is not None:
                 complete_fm(fm, text)
             yield {"path": path.replace("\\", "/"), "name": fn[:-3], "fm": fm or {},
-                   "body": body, "has_fm": fm is not None, "raw": text}
+                   "body": body, "has_fm": fm is not None, "raw": text,
+                   "unreadable": unreadable}
 
 
 def scan(root=ROOT, schema=None, extra_types=None, types=None):
@@ -670,13 +692,16 @@ def scan(root=ROOT, schema=None, extra_types=None, types=None):
 
     keys = ["missing_frontmatter", "missing_title", "missing_date", "missing_tags",
             "missing_type", "missing_summary", "bad_type", "stub", "todo", "stale",
-            "title_filename_mismatch", "schema_violation", "reserved_name"
+            "title_filename_mismatch", "schema_violation", "reserved_name", "unreadable"
             ] + YAML_CLASSES + WARNINGS
     issues = {k: [] for k in keys}
     processed_cache = {}
 
     for n in notes:
         fm, p, body = n["fm"], n["path"], n["body"]
+        if n["unreadable"]:
+            issues["unreadable"].append(f"{p} ({n['unreadable']})")
+            continue
         for key, details in (yaml_defects(n["raw"]) or {}).items():
             issues[key].extend(f"{p} ({detail})" for detail in details)
         if n["name"] in RESERVED:
