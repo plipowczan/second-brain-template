@@ -30,11 +30,17 @@ Linux and macOS CRLF becomes LF. Git normalizes them in a base that has the temp
 - **A write the system refuses is undone.** The file is renamed first, so a refused name
   touches no note. When a later write fails, or the run is interrupted from the keyboard, the
   notes written before it get their bytes back and the file its name. A file that cannot be put
-  back is named.
+  back is named, by the name it has then.
+- **What an editor saves in the meantime is kept.** Reading everything first makes the time
+  between reading a note and writing it longer, more than a second in a large base, and Obsidian
+  saves on its own. So a note is written, and put back, only while it holds the bytes the script
+  knows of. Otherwise the run ends as after a refused write.
 - **Line ends stay.** The notes are kept as bytes, because that is what has to be put back, so
   nothing translates line ends any more.
 - **`gaps.py` leaves out a saved answer that is not UTF-8** and names it in a new key
   `unreadable`, in the form `/b:lint` uses. The key is there only when there is such an answer.
+- **Both name a file whose name is no valid text**, as Linux shows a name in an old code page:
+  half a character is printed as its escape, `\udce9`.
 - `brain-refactor/SKILL.md` says what to do after a refusal, and takes the pattern of
   `CONTRIBUTING.md` for descriptions, calibration and the closing message, as a skill does the
   next time it is changed.
@@ -60,6 +66,10 @@ Non-goals:
 
 - A process that is killed, or a power cut, between two writes. That needs a journal on disk.
   In a base with git, `git status` shows what was written.
+- A save in the instant between that check and the write of the same note. A lock would close
+  it, and editors do not ask for one.
+- A link to the old name that an editor adds meanwhile to a note the script has no reason to
+  write. `/b:lint` lists it as broken.
 - A note in UTF-16 without a byte-order mark and with ASCII letters only. Those bytes are valid
   UTF-8, so no script of the template notices it.
 - A folder the system does not let the script list. It is passed over, as before.

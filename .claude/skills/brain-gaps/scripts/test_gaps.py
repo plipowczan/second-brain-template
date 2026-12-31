@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -175,6 +176,20 @@ class TestAnswersThatAreNotUtf8(unittest.TestCase):
             "old.md": answer("Old", "2026-10-01", 2).encode("utf-8"),
             "new.md": answer("New", "2026-12-07", 0, "_outputs/answers/old.md").encode("utf-16")})
         self.assertEqual([a["title"] for a in res["answer_gaps"]], ["Old"])
+
+    def test_a_file_name_that_is_no_valid_text(self):
+        """Linux gives a name in an old code page as half a character, which UTF-8 cannot hold."""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "graph.md").write_text(SAMPLE, encoding="utf-8")
+            try:
+                (Path(d) / "Bad\udce9.md").write_bytes("x".encode("utf-16"))
+            except OSError as error:
+                self.skipTest(f"this system refuses the name: {error}")
+            run = subprocess.run([sys.executable, gaps.__file__, "--graph", "graph.md",
+                                  "--answers", ".", "--inbox", "none"], cwd=d, capture_output=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout)["unreadable"],
+                         ["./Bad\udce9.md (line=1, problem=not UTF-8)"])
 
     def test_no_key_when_every_answer_is_utf8(self):
         res, _ = self.listing({"c.md": answer("Pricing", "2026-10-02", 1).encode("utf-8")})

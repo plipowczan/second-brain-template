@@ -11,8 +11,9 @@ Merge and split are orchestrated by the refactor skill on top of these.
 
 Both do all of it or nothing. Every note is read before the first one is written, and a note
 that cannot be read, such as one that is not UTF-8, ends the run with its name: it may hold
-links to the old title, and nobody would see them break. When the system refuses a write, what
-was written before it is put back. Only the links and the title change: line ends stay.
+links to the old title, and nobody would see them break. When the system refuses a write, or an
+editor saved a note in the meantime, what was written before it is put back. Only the links and
+the title change: line ends stay.
 
 Usage:
   python refactor.py rename --old "Old Title" --new "New Title"
@@ -118,44 +119,67 @@ def plan(old, new, root, src=None):
 
 
 def put(f, data):
+    f.seek(0)
     f.write(data)
     f.truncate()
 
 
+def move(a, b):
+    if os.path.exists(b):  # only Windows refuses this on its own
+        raise OSError(0, f"{shown(b)} exists")
+    os.rename(a, b)
+
+
 def apply(changes, src=None, dst=None):
     """Rename src to dst, when given, and write the changes. When a step fails, undo the ones
-    before it and raise. The rename is first: a name the system refuses then touches no note."""
-    written, renamed, at = [], False, dst
+    before it and raise. The rename is first: a name the system refuses then touches no note.
+
+    An editor may save a note after `plan` read it, or before the undo gets to it. So a note is
+    written only while it still holds the bytes this script knows of."""
+    written, renamed, note = [], False, None
+
+    def place(p):  # where the note is now
+        return dst if renamed and p == src else p
+
+    def check(f, known):
+        if f.read() != known:
+            raise OSError(0, "another program saved it while this ran")
+
     try:
         if src:
-            os.rename(src, dst)
+            move(src, dst)
             renamed = True
-        for p, before, after in changes:
-            at = dst if p == src else p
-            with open(at, "r+b") as f:  # unlike "wb", never makes a file
-                written.append((at, before))
+        for note, before, after in changes:
+            with open(place(note), "r+b") as f:  # unlike "wb", never makes a file
+                check(f, before)
+                written.append((note, before, after))
                 put(f, after)
     except BaseException as e:  # an interrupt too must not leave half of it
         stuck = []
-        for p, before in written:
+        for p, before, after in written:
             try:
-                with open(p, "r+b") as f:
+                with open(place(p), "r+b") as f:
+                    if p != note:  # the write of `note` may have ended anywhere
+                        check(f, after)
                     put(f, before)
-            except OSError:
-                stuck.append(f"NOT PUT BACK {shown(p)}")
+            except OSError as why:
+                stuck.append((p, why.strerror))
         if renamed:
             try:
-                os.rename(dst, src)
-            except OSError:
-                stuck.append(f"NOT PUT BACK {shown(dst)}: it was {shown(src)}")
+                move(dst, src)
+                renamed = False
+            except OSError as why:
+                stuck.append((src, f"its name was {shown(src)}: {why.strerror}"))
         if not stuck and not isinstance(e, OSError):
             raise
-        why = f"cannot write {shown(at)}: {getattr(e, 'strerror', None) or type(e).__name__}"
+        at = dst if note is None else place(note)
+        text = f"cannot write {shown(at)}: {getattr(e, 'strerror', None) or type(e).__name__}"
         if stuck:
-            why = "\n".join([why, *stuck, "Take what is named here from git or a backup."])
+            text = "\n".join([text] + [f"NOT PUT BACK {shown(place(p))}: {why}" for p, why in stuck]
+                             + ["Compare each file named here with git or a backup."])
         else:
-            why = f"nothing was changed: {why}"
-        raise RefactorError(why) from e
+            text = f"nothing was changed: {text}"
+        raise RefactorError(text) from e
 
 
 def relink(old, new, root=CONTENT):
@@ -185,7 +209,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # a code page may lack a letter of a file name
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         result = rename(args.old, args.new) if args.cmd == "rename" else relink(args.old, args.new)
     except RefactorError as e:

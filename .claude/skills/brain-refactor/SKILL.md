@@ -39,10 +39,13 @@ just reindex afterward.
   line names the file. Ask for another name, or have the file released. Never pass a new
   name with `:`, `/` or `\`: the script does not refuse every one of them, and the note can
   end up in another folder.
+- **`another program saved it while this ran`**: an editor saved the note after the script
+  had read it. What it saved is kept.
 
 Then run the same command again. Do not repair links by hand instead. A line `NOT PUT
-BACK` is the exception: that file could be neither written nor restored, so show it to the
-user, who takes it from git or a backup.
+BACK` is the exception, and then `nothing was changed` is missing: that file could not be
+restored, or somebody saved it again first. Show every such line to the user, who compares
+the file with git or a backup.
 
 ## Merge B into A
 

@@ -12,8 +12,9 @@ No `design.md`: there is one decision, to refuse and not to skip. `proposal.md` 
 - [x] 1.1 Tests of `refactor.py`, failing before 1.2, that compare every file as bytes: notes
       in cp1250, in UTF-16 and with one bad byte, in `rename` and `relink`; the renamed note
       itself; a note the system does not open; a file name the terminal cannot show; a refused
-      name, a locked note, a write that stops half-way, an interrupt, a note that cannot be put
-      back; line ends of each kind.
+      name, a locked note, a write that stops half-way, an interrupt, a note and a file name
+      that cannot be put back; a note an editor saves before the write and before the undo; a
+      file name that is no valid text; line ends of each kind.
 - [x] 1.2 `refactor.py`: `plan` reads and computes, `apply` writes and undoes.
 - [x] 1.3 Tests of `gaps.py`, then the key `unreadable`.
 - [x] 1.4 A check in `tests/run_tests.py` that the command refuses, names the note and changes

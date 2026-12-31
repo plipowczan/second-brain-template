@@ -16,7 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   it with the line, because it may hold links to the old name.
 
   A write the system refuses no longer leaves half of the work either, for example a new name
-  with `?` on Windows, or a note that is read-only: what was written before it is put back.
+  with `?` on Windows, or a note that is read-only: what was written before it is put back. The
+  same happens when an editor saves a note while the script runs, and what it saved is kept.
 
   The line ends of a note stay as they are. Until now every note with a repaired link got the
   line ends of the system, so on Windows a note with LF came out with CRLF.

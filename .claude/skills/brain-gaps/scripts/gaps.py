@@ -162,7 +162,8 @@ def research_pending(folder):
 
 def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")  # avoid cp1252 crash on non-Latin content
+        # A code page may lack a letter, and UTF-8 half a character in a file name.
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     ap = argparse.ArgumentParser(description="Structural gap signals from the link graph.")
     ap.add_argument("--graph", default=os.path.join("content", "_indexes", "graph.md"))
     ap.add_argument("--answers", default=os.path.join("content", "_outputs", "answers"))
