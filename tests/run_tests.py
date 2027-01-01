@@ -500,6 +500,25 @@ def run_all(tmp):
         r = run(LINT_LINKS, cwd=d)
         check("no broken link afterwards", json.loads(r.stdout)["broken"] == {}, r.stdout)
 
+        # A template with the name of a note, and a note that was retired before its links were
+        # changed: a link to the first stays, and one that may mean the second is not passed over.
+        ref.write_text("Template: [[templates/Eta]] [[Eta]]\n", encoding="utf-8")
+        r = run(REFACTOR, ["rename", "--old", "Eta", "--new", "Theta"], cwd=d)
+        check("refactor leaves a link to a template with the name of the note",
+              r.returncode == 0
+              and ref.read_text(encoding="utf-8") == "Template: [[templates/Eta]] [[Theta]]\n",
+              r.stdout + r.stderr)
+        retired = Path(d) / "content" / "_graveyard" / "Solo"
+        retired.mkdir(parents=True)
+        for folder in (retired, twin):
+            (folder / "Iota.md").write_text(NOTE_B, encoding="utf-8")
+        ref.write_text("[[Solo/Iota]] [[Iota]]\n", encoding="utf-8")
+        r = run(REFACTOR, ["relink", "--old", "_graveyard/Solo/Iota", "--new", "Theta"], cwd=d)
+        check("refactor relink refuses when a link may mean a retired note or another one",
+              r.returncode == 2 and 'mean "_graveyard/Solo/Iota" or Twin/Iota: [[Iota]]. ' in r.stderr
+              and ref.read_text(encoding="utf-8") == "[[Solo/Iota]] [[Iota]]\n",
+              r.stdout + r.stderr)
+
     okf_export_case()
     lint_warnings_case()
     vault_map_hook_case()

@@ -21,7 +21,9 @@ python .claude/skills/brain-refactor/scripts/refactor.py rename --old "Old Title
 Renames the file, rewrites every link that leads to it (preserving `|alias`
 and `#heading`), and updates the note's own `title:`. When several notes are named `Old Title`,
 give the one you mean with its folder below `content/`: `--old "FOLDER/Old Title"`, or
-`--old "./Old Title"` when it is in `content/` itself.
+`--old "./Old Title"` when it is in `content/` itself. A link to a template, a source or a saved
+answer, such as `[[templates/Old Title]]`, stays as it is: it names that file, not the note. One
+to a note in a folder such as `AI/templates/` is changed.
 
 Another note, in another folder, may have the new name already. The rename goes on, and links that
 would lead to the wrong one of the two get the folder. The result then lists the other note under
@@ -73,16 +75,25 @@ frontmatter.
   notes have the name, or no note has the path. The message lists the notes with that name.
   Pass the one the user means, as it is written there, and ask when you do not know: a link to
   the wrong one looks right, and `/b:lint` does not report it.
+- **the old note of `relink` is retired, and a link may mean another note with its name**:
+  `nothing tells whether these links mean "_graveyard/AI/Old" or DEV/Old: [[Old]]`. The file was
+  moved before its links were changed. This is the one case for git or for a move by hand: put the
+  file back where it was. `move` would keep these links at `DEV/Old`. Then run `relink` with
+  `--old "AI/Old"`, and retire the note again with `/b:curate`. If the user says that these links
+  mean the other note, leave the file where it is, write the path of that note into them by hand,
+  such as `[[DEV/Old]]`, and run the same command again.
 - **the system refuses a write**: a new name with a character it does not allow (on
   Windows `? * " < >`), or a note that is read-only or open in another program. The
   line names the file. Ask for another name, or have the file released.
 - **`another program saved it while this ran`**: an editor saved the note after the script
   had read it. What it saved is kept.
 
-Then run the same command again. Do not repair links by hand instead. A line `NOT PUT
-BACK` is the exception, and then `nothing was changed` is missing: that file could not be
-restored, or somebody saved it again first. Show every such line to the user, who compares
-the file with git or a backup.
+Then run the same command again. Do not repair links by hand instead, except for a retired note
+as above, when the user says which note a link means.
+
+With a line `NOT PUT BACK`, `nothing was changed` is missing: that file could not be restored, or
+somebody saved it again first. Show every such line to the user, who compares the file with git or
+a backup.
 
 ## Merge B into A
 
@@ -105,7 +116,9 @@ the file with git or a backup.
 
 ## After every operation
 
-Rebuild indexes and run `/b:lint` to confirm no broken links were introduced.
+Rebuild indexes and run `/b:lint` to confirm no broken links were introduced. One kind it may list
+is no fault of the operation: a link to a file in `_raw/` or `_outputs/` with the old name of the
+note. Lint took it for a link to that note. Leave it as it is.
 
 Then **log the operation** in the operation log, one row (the operation is `rename`,
 `move`, `merge` or `split`; `relinked` counts the notes whose links were repaired):
