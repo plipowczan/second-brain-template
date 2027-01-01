@@ -1,3 +1,4 @@
 Retired notes live here. Out of the vault indexes (excluded by the reindex/lint
-scripts). Moved here by the /curate skill on user confirmation. Move a file back
-to its original topic folder to restore it.
+scripts). Moved here by the /b:curate skill on user confirmation. To restore one, ask
+/b:refactor to move it back to its topic folder: links to another note with the same
+name then stay as they are.
