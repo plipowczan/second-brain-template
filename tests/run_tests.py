@@ -541,6 +541,17 @@ def run_all(tmp):
               and moved.read_text(encoding="utf-8") == "[[_raw/Theta]] [[Kappa]]\n",
               r.stdout + r.stderr)
 
+        # Twin/Gamma comes first for the name alone, and a path from the folder of the note says
+        # which of the two is meant.
+        ref.write_text("[[../Zed/Gamma]] [[./Gamma]]\n", encoding="utf-8")
+        check("the graph reads a path from the folder of the note",
+              leads() == "Zed/Gamma, Twin/Gamma", leads())
+        r = run(REFACTOR, ["rename", "--old", "Twin/Gamma", "--new", "Nu"], cwd=d)
+        check("refactor rename leaves such a link to the other note",
+              r.returncode == 0
+              and ref.read_text(encoding="utf-8") == "[[../Zed/Gamma]] [[Twin/Nu]]\n",
+              r.stdout + r.stderr)
+
     okf_export_case()
     lint_warnings_case()
     vault_map_hook_case()

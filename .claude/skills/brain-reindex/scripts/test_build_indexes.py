@@ -400,5 +400,44 @@ class LinksToFilesThatAreNoNotes(unittest.TestCase):
                          (["ATTACHMENTS/tool"], ["ATTACHMENTS/tool"]))
 
 
+class RelativeLinks(unittest.TestCase):
+    """A link with `./` or `../` starts at the folder of its note, as in Obsidian. That counts when two
+    notes have the name."""
+
+    def graph(self, notes):
+        """{a note: the targets graph.md shows for its links}, and the same for the incoming ones"""
+        graph = build({f"{n}.md": text.encode() for n, text in notes.items()})["graph.md"]
+        outgoing, incoming = graph.split("## Outgoing\n")[1].split("\n## Incoming\n")
+        return ({x.split(" -> ")[0]: x.split(" -> ")[1].split(", ") for x in outgoing.strip().splitlines()},
+                {x.split(" <- ")[0]: x.split(" <- ")[1].split(", ") for x in incoming.strip().splitlines()})
+
+    def test_two_notes_with_the_name(self):
+        outgoing, incoming = self.graph({
+            "AI/New": "x", "DEV/New": "x", "DEV/Sub/New": "x", "AI/Q": "[[../DEV/New]] [[./New]] [[New]]",
+            "DEV/Q": "[[./New|it]] [[./Sub/New#h]] [[../AI/New]]", "DEV/Sub/Q": "[[../New]] [[../../AI/New]]",
+            "Top": "[[./DEV/New]] [[./Q]]"})
+        self.assertEqual(outgoing, {
+            "AI/Q": ["DEV/New", "AI/New", "AI/New"], "DEV/Q": ["DEV/New", "DEV/Sub/New", "AI/New"],
+            "DEV/Sub/Q": ["DEV/New", "AI/New"], "Top": ["DEV/New", "AI/Q"]})
+        self.assertEqual(incoming, {
+            "AI/New": ["AI/Q", "DEV/Q", "DEV/Sub/Q"], "DEV/New": ["AI/Q", "DEV/Q", "DEV/Sub/Q", "Top"],
+            "DEV/Sub/New": ["DEV/Q"], "AI/Q": ["Top"]})
+
+    def test_a_path_that_no_note_has(self):
+        """It is read by its name, like any other path: also one out of `content/`, in other letters,
+        or to a retired note."""
+        links = ["./New", "../ZED/New", "../dev/New", "../../../x/New", "../_graveyard/New"]
+        outgoing, _ = self.graph({"AI/New": "x", "DEV/New": "x", "_graveyard/New": "x",
+                                  "ZED/Sub/Q": " ".join(f"[[{x}]]" for x in links)})
+        self.assertEqual(outgoing, {"ZED/Sub/Q": ["AI/New"] * 5})
+
+    def test_a_link_to_a_folder(self):
+        """A folder is no note, also when a note has its name."""
+        links = ["./", "../AI/", "../AI/New/.."]
+        outgoing, incoming = self.graph({"AI": "x", "AI/New": "x",
+                                         "AI/Q": " ".join(f"[[{x}]]" for x in links)})
+        self.assertEqual((outgoing, incoming), ({"AI/Q": links}, {}))
+
+
 if __name__ == "__main__":
     unittest.main()
