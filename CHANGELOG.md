@@ -5,6 +5,33 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
+## [Unreleased]
+
+### Fixed
+- **A link to a template or a source is no link to a note with its name, and a moved note keeps its
+  own links.**
+  - *`/b:lint` and a source with the name of a note.* After the note `tool` was renamed, lint listed
+    the right link `[[_raw/articles/tool]]` as broken. Before that it took the link for one to the
+    note. Now a path into `_raw/`, `_outputs/` or `_indexes/` is broken only when there is no such
+    file.
+  - *`graph.md` and `/b:export --okf`.* `Template: [[templates/tool]]` was shown as a link to the
+    note `tool`. A note named after its source, with `source: "[[_raw/articles/tool]]"`, was exported
+    as its own source. Now such a link leads to no note.
+  - *Moving a note with `/b:refactor`.* Its own links with `./` or `../`, such as `[[../_raw/talk]]` or
+    `![[./plan.png]]`, stayed as they were and led to nothing from the new folder. Now they get the
+    path, `[[_raw/talk]]`. One kind still stays as it is: a link to a note whose name another note
+    has, when `graph.md` shows that other one for it.
+  - *A link with other letters.* `[[old]]` leads to the note `Old` in Obsidian and in lint, but
+    `/b:refactor` left it behind, broken. Now a rename, a move and a merge treat it like `[[Old]]`. A
+    note whose name is written just like the link comes first. With a retired `Old` and a note `old` in
+    use, `[[Old]]` may mean either, so a merge of the retired one is refused.
+
+  Existing bases: run `/b:reindex` after the upgrade. `/b:lint` may then list more: a link to a
+  source that is gone, which passed until now because a note has its name, and a note without links
+  to it whose name only a link to a template or a source had. Both are right. If you moved a note
+  before, look at its links that start with `./` or `../`: lint does not report one to a note or a
+  picture.
+
 ## [0.9.1] - 2027-01-01
 
 ### Fixed

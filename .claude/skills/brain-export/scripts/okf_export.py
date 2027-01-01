@@ -60,6 +60,9 @@ except ImportError:
 # What build_indexes.py (brain-reindex) takes for a note, so that the notes here are the
 # nodes of graph.md. That script cannot be imported: importing it rewrites the indexes.
 NOT_NOTES = {"_raw", "_indexes", "_outputs", "_graveyard", "templates", ".obsidian"}
+# Folders directly below content/ whose files are no notes, and so are the hidden ones: a link
+# with such a path names a file there, also when a note has its name.
+FILE_FOLDERS = NOT_NOTES - {"_graveyard"} | {"ATTACHMENTS"}
 META_FILES = {"WRITING_STYLE.md", "WRITING_STYLE_ANALYSIS.md", "_index.md"}
 RESERVED = {"index.md", "log.md"}
 NO = {"false", "no", "n", "off", "0"}
@@ -108,8 +111,9 @@ def fold(name):
 
 class Names:
     """Which note a name in a wikilink means: resolve() of build_indexes.py (the exact path,
-    else the first note with that file name), then the file name without regard to case, as
-    lint does. Notes are named by their path without `.md`."""
+    else the first note with that file name, but none for a path into a folder such as
+    templates/), then the file name without regard to case, as lint does. Notes are named by
+    their path without `.md`."""
 
     def __init__(self, notes):
         self.paths = {n[:-3] for n in notes}
@@ -122,6 +126,9 @@ class Names:
     def find(self, name):
         if name in self.paths:
             return name
+        top, *rest = re.sub(r"^(\.\.?/)+", "", name).split("/")
+        if rest and (top in FILE_FOLDERS or top.startswith(".")):
+            return None
         stem = name.rsplit("/", 1)[-1]
         return self.stems.get(stem) or self.folded.get(fold(stem))
 

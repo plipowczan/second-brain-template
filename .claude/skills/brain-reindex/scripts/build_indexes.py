@@ -18,6 +18,9 @@ CONTENT = "content"
 EXCLUDE = {"_raw", "_indexes", "_outputs", "_graveyard", "templates", ".obsidian"}
 # Non-note markdown files at the content root (meta docs + unrendered templates).
 EXCLUDE_FILES = {"WRITING_STYLE.md", "WRITING_STYLE_ANALYSIS.md", "_index.md"}
+# Folders directly below content/ whose files are no notes, and so are the hidden ones. Not
+# _graveyard/: a retired note is one. As in refactor.py, lint_links.py and okf_export.py.
+FILE_FOLDERS = {"_raw", "_indexes", "_outputs", "templates", ".obsidian", "ATTACHMENTS"}
 WIKILINK = re.compile(r"\[\[([^\]]+)\]\]")
 # UTC, as the Z says: local time with a Z put every `updated:` hours off outside UTC.
 NOW = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -224,7 +227,13 @@ for n in notes:
 
 
 def resolve(raw: str) -> str:
+    """The note a link leads to: the one with this path, else the first one with its last part
+    as the name. A path into a folder such as templates/ names a file there and no note, so it
+    stays as it is written, like the target of any link that leads to none."""
     if raw in path_set:
+        return raw
+    top, *rest = re.sub(r"^(\.\.?/)+", "", raw).split("/")
+    if rest and (top in FILE_FOLDERS or top.startswith(".")):
         return raw
     stem = raw.split("/")[-1]
     if stem in stem_map:

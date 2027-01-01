@@ -23,7 +23,8 @@ and `#heading`), and updates the note's own `title:`. When several notes are nam
 give the one you mean with its folder below `content/`: `--old "FOLDER/Old Title"`, or
 `--old "./Old Title"` when it is in `content/` itself. A link to a template, a source or a saved
 answer, such as `[[templates/Old Title]]`, stays as it is: it names that file, not the note. One
-to a note in a folder such as `AI/templates/` is changed.
+to a note in a folder such as `AI/templates/` is changed. Letter case does not count, as in
+`/b:lint`: `[[old title]]` is changed too, unless a note has the name just as the link writes it.
 
 Another note, in another folder, may have the new name already. The rename goes on, and links that
 would lead to the wrong one of the two get the folder. The result then lists the other note under
@@ -36,6 +37,13 @@ Moves the file into another folder below `content/`, such as `DEV` or `DEV/Sub`,
 `content/` itself, and keeps every link at its note. `--old` and `same_name` are as above. The
 folder has to exist: make a new one first, when the user wants one. To change the title too, run
 both commands, in either order.
+
+The links of the moved note itself that start with `./` or `../`, such as `[[../_raw/talk]]`, get the
+path below `content/`, `[[_raw/talk]]`, when they lead to a note, a source or a picture. One kind
+stays: `[[../DEV/New]]` when another note, `AI/New`, comes first in `graph.md`, which reads such a
+link by its name alone. So look for links with `./` or `../` that are left in the moved note. When
+such a path, read from the old folder, is that of another note than `graph.md` shows, write it in by
+hand: `[[DEV/New]]`.
 
 Never move a note with `git mv` or by hand. When another note has the same name, `[[Title]]` can
 lead to that one afterwards, or a link to that one can lead to the moved note, also in notes that
@@ -116,9 +124,7 @@ a backup.
 
 ## After every operation
 
-Rebuild indexes and run `/b:lint` to confirm no broken links were introduced. One kind it may list
-is no fault of the operation: a link to a file in `_raw/` or `_outputs/` with the old name of the
-note. Lint took it for a link to that note. Leave it as it is.
+Rebuild indexes and run `/b:lint` to confirm no broken links were introduced.
 
 Then **log the operation** in the operation log, one row (the operation is `rename`,
 `move`, `merge` or `split`; `relinked` counts the notes whose links were repaired):

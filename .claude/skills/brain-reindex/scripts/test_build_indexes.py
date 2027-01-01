@@ -373,5 +373,32 @@ class SameKeysAsLint(unittest.TestCase):
         self.assertNotIn("quoted-four-at-column-0", read)
 
 
+class LinksToFilesThatAreNoNotes(unittest.TestCase):
+    """A template or a source may have the name of a note. Its path says that it is none."""
+
+    def graph(self, links, *notes):
+        """(the targets graph.md shows for these links, the notes it shows links to)"""
+        text = " ".join(f"[[{x}]]" for x in links).encode()
+        graph = build({**{f"{n}.md": b"x\n" for n in notes}, "DEV/Ref.md": text})["graph.md"]
+        outgoing, incoming = graph.split("## Outgoing\n")[1].split("\n## Incoming\n")
+        return (outgoing.strip().removeprefix("DEV/Ref -> ").split(", "),
+                [line.split(" <- ")[0] for line in incoming.splitlines()])
+
+    def test_they_lead_to_no_note(self):
+        links = ["templates/tool", "_raw/articles/tool", "_outputs/tool", "_indexes/tool",
+                 "ATTACHMENTS/tool", ".trash/tool", "../templates/tool", "./_raw/tool"]
+        self.assertEqual(self.graph(links, "AI/tool", "templates/tool"), (links, []))
+
+    def test_a_link_to_the_note(self):
+        """With a folder it is not in too, and that of a retired note: its name is what counts."""
+        links = ["tool", "AI/tool", "Gone/tool", "../AI/tool", "_graveyard/tool"]
+        self.assertEqual(self.graph(links, "AI/tool", "templates/tool"),
+                         (["AI/tool"] * len(links), ["AI/tool"]))
+
+    def test_a_note_with_such_a_path(self):
+        self.assertEqual(self.graph(["ATTACHMENTS/tool"], "AI/tool", "ATTACHMENTS/tool"),
+                         (["ATTACHMENTS/tool"], ["ATTACHMENTS/tool"]))
+
+
 if __name__ == "__main__":
     unittest.main()

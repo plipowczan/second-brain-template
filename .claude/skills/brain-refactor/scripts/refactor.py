@@ -19,15 +19,19 @@ the title change: line ends stay. `links` reads the same notes and ends in the s
 cannot read one: graph.md shows neither that nor a link in a frontmatter.
 
 Two notes may share a name, in two folders. A link leads to the note graph.md shows for it: the
-one with the path in the link, else the first one with its last part as the name. After a rename
-or a move every link leads to the note it led to before; where it would lead to another one, it
-gets the folder. The result then names the notes that share the name, as `same_name`. When a link
-needs a folder it cannot hold, such as `C#`, nothing is changed.
+one with the path in the link, else the first one with its last part as the name. Where it shows
+none, letter case does not count, as in lint. After a rename or a move every link leads to the note
+it led to before; where it would lead to another one, it gets the folder. The result then names the
+notes that share the name, as `same_name`. When a link needs a folder it cannot hold, such as `C#`,
+nothing is changed.
 
 A link with the path of a template, a source or another file that is no note stays as it is, also
-when a note has the same name. When --old of `relink` is a note in `_graveyard/`, a link with its
-path is meant, with that folder in front or without, and one with its name when no other note has
-it. When another one has, nothing tells which of the two such a link means, and `relink` refuses.
+when a note has the same name. One with `./` or `../` starts at the folder of its note: when that
+note is moved, such a link to a file or a note gets the path below content/.
+
+When --old of `relink` is a note in `_graveyard/`, a link with its path is meant, with that folder
+in front or without, and one with its name when no other note has it. When another one has, nothing
+tells which of the two such a link means, and `relink` refuses.
 
 --old, and --new of `relink`, is the name of a note or, when several have it, its path below
 content/ without `.md`, such as `AI/New`, or `./New` for a note in content/ itself. A path that
@@ -59,6 +63,7 @@ EXCLUDE = {"_raw", "_indexes", "_outputs", "templates", ".obsidian", "ATTACHMENT
 # As in build_indexes.py, at any depth: graph.md and lint leave out the notes in these.
 UNLISTED = {"_raw", "_indexes", "_outputs", "_graveyard", "templates", ".obsidian"}
 WIKILINK = re.compile(r"\[\[([^\]]+)\]\]")
+RELATIVE = re.compile(r"^(\.\.?/)+")
 TARGET_END = re.compile(r"\\?\||#")  # an alias, in a table after `\|`, or a heading
 RETIRED = "_graveyard/"
 PATH_SIGNS, LINK_SIGNS = "/\\:", "#^|[]"
@@ -101,31 +106,40 @@ def note_files(root=CONTENT):
 
 
 def other_files(root=CONTENT):
-    """The paths, as in `note_files`, of the files in the folders that `iter_folders` skips."""
-    _, folders, _ = next(os.walk(root), (root, [], []))
-    return {below(os.path.join(dp, fn), root)[:-3] for top in folders if left_out(top)
-            for dp, _, fns in os.walk(os.path.join(root, top)) for fn in fns if fn.endswith(".md")}
+    """The paths below root, in lower case, of the files that are no notes, such as a source or a
+    picture. One that ends with `.md` also without it: a link may name it in both ways."""
+    notes = set(iter_notes(root))
+    files = (os.path.join(dp, fn) for dp, _, fns in os.walk(root) for fn in fns)
+    found = {below(p, root).lower() for p in files if p not in notes}
+    return found | {p[:-3] for p in found if p.endswith(".md")}
+
+
+def from_folder(at, target):
+    """The path of a target with `./` or `../` in the note `at`. Only text: see `names`."""
+    return posixpath.normpath(posixpath.join(posixpath.dirname(at), target))
 
 
 def names(notes, others):
     """A function that gives what a link with this target, in the note `at`, names. That is the
     target, with one exception: one into a folder such as `templates/` names a file there, which is
     no note (None), or a note in a folder of that name further down, such as `AI/templates/` (its
-    path). graph.md would take the last part for the name of a note. As in Obsidian, a target with
-    `./` or `../` starts at the folder of `at`, and any other one at content/, or else anywhere,
-    first at the folder of `at`. Compared as text: a link may hold `..` or the address of another
-    computer, and the system would look there."""
+    path). graph.md shows such a link as it is written. As in Obsidian, a target with `./` or
+    `../` starts at the folder of `at`, and any other one at content/, or else anywhere, first at
+    the folder of `at`. Letter case does not count, as in `leads`. Compared as text: a link may hold
+    `..` or the address of another computer, and the system would look there."""
+    lower = {p.lower(): p for p in sorted(notes, reverse=True)}
+
     def named(target, at):
-        top, *rest = re.sub(r"^(\.\.?/)+", "", target).split("/")
+        top, *rest = RELATIVE.sub("", target).split("/")
         if not rest or not left_out(top):
             return target
-        near = posixpath.normpath(posixpath.join(posixpath.dirname(at), target))
-        if re.match(r"\.\.?/", target):
-            return near if near in notes else None
-        if target in others:
+        near, low = from_folder(at, target), target.lower()
+        if RELATIVE.match(target):
+            return near if near in notes else lower.get(near.lower())
+        if low in others:
             return None
-        return min((p for p in notes if p.endswith(f"/{target}")),
-                   key=lambda p: (p != near, p.lower()), default=None)
+        return min((p for p in notes if p.lower().endswith(f"/{low}")),
+                   key=lambda p: (p.lower() != near.lower(), p.lower(), p != near), default=None)
     return named
 
 
@@ -135,6 +149,13 @@ def name_of(path):
 
 def listed(path):
     return UNLISTED.isdisjoint(path.split("/")[:-1])
+
+
+def letters_count(target):
+    """Whether to read a target only as it is written. `_RAW/talk` most likely names a source, and
+    `graph.md` shows it for a note `talk`, so it must not lead to a note `Talk` too."""
+    top, *rest = RELATIVE.sub("", target).split("/")
+    return bool(rest) and top.lower() in {folder.lower() for folder in EXCLUDE}
 
 
 def as_given(path):
@@ -165,12 +186,24 @@ def pick(given, paths, or_else=""):
 
 def leads(paths):
     """A function that gives the note a link target leads to, or None. It is the one graph.md
-    shows (`resolve` in build_indexes.py). The notes graph.md does not list come last, but a
-    link with the path of such a note leads to it: graph.md takes another one for it."""
-    exact, first = set(paths), {}
-    for p in sorted(paths, key=lambda p: (not listed(p), p.lower())):
-        first.setdefault(name_of(p), p)
-    return lambda target: target if target in exact else first.get(name_of(target))
+    shows (`resolve` in build_indexes.py), or else the one lint takes it for, without regard to
+    letter case. The notes graph.md does not list come last, but a link with the path of such a
+    note leads to it: graph.md takes another one for it."""
+    def low(p):
+        return name_of(p).lower()
+
+    every = sorted(paths, key=lambda p: (not listed(p), p.lower()))
+    in_graph = [p for p in every if listed(p)]
+    exact = set(paths)
+    ways = [(key, {key(p): p for p in reversed(some)}) for key, some in (
+        (name_of, in_graph), (str.lower, every), (low, in_graph), (name_of, every), (low, every))]
+
+    def lead(target):
+        if target in exact:
+            return target
+        some = ways if not letters_count(target) else [w for w in ways if w[0] is name_of]
+        return next((first[key(target)] for key, first in some if key(target) in first), None)
+    return lead
 
 
 def rewrite_text(text, change):
@@ -314,7 +347,9 @@ def relink(old, new, root=CONTENT):
     # were changed, and they are the ones that are meant.
     src = pick(old, files, ", or the name alone of a note that is gone")
     named, lead, unclear = names(files, other_files(root)), leads(files), set()
-    others = [p for p in files if src and p != src and name_of(p) == name_of(src)]
+    # The notes a link with its name may mean too: lint does not count letter case.
+    others = [p for p in files if src and p != src and (
+        name_of(p) == name_of(src) or listed(p) and name_of(p).lower() == name_of(src).lower())]
 
     def change(written, at):
         target = named(written, at)
@@ -322,9 +357,13 @@ def relink(old, new, root=CONTENT):
             return None
         note = lead(target)
         if not src or not src.startswith(RETIRED):
-            return link if note == src and (src or name_of(target) == old) else None
-        if name_of(target) != name_of(src):
+            meant = src or name_of(target) == old or (
+                name_of(target).lower() == old.lower() and not letters_count(target))
+            return link if note == src and meant else None
+        if name_of(target) != name_of(src) and note != src:
             return None
+        if note and note.lower() == target.lower():
+            target = note
         for path in (target, RETIRED + target):  # where the note is, and where it was
             if path in files and (path == target or "/" in target):
                 return link if path == src else None
@@ -365,11 +404,19 @@ def place_at(dst, src, files, old, root):
     before, after = leads(files), leads(paths)
 
     def change(written, at):
+        path = None  # what the target names, when it names another file from the new folder
+        if at == src and RELATIVE.match(written) and (
+                from_folder(src, written) != from_folder(dst, written)):
+            path = from_folder(src, written)
+            if path.lower() in others:
+                return path if holds(path) else name_of(path)
         target = named(written, at)
         if target is None:
             return None
         note, links = before(target), [target]
-        if target not in (written, src):  # a note in a folder such as AI/templates/, by its path
+        if path and target == written and note not in (None, src) and note.lower() == path.lower():
+            links = [note, name_of(note)]
+        elif target not in (written, src):  # a note in a folder such as AI/templates/, by its path
             if named_then(written, dst if at == src else at) == target:
                 return None
         elif note is None or note != src and not listed(note):
@@ -377,7 +424,8 @@ def place_at(dst, src, files, old, root):
         if note != src:
             links.append(note)
         else:  # with the folder when the link has one, or another note has the name
-            note, links = dst, [dst, name] if same or "/" in target else [name, dst]
+            alone = target if name == name_of(src) and "/" not in target else name
+            note, links = dst, [dst, alone] if same or "/" in target else [alone, dst]
         for link in links:
             if after(link) == note and holds(link):
                 return link

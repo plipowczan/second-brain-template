@@ -156,5 +156,63 @@ class TestScanFunction(unittest.TestCase):
         self.assertEqual(lint_links.link_targets(text), ["A", "B", "C", "F/G"])
 
 
+class TestLinksToFilesThatAreNoNotes(unittest.TestCase):
+    """A template, a source or a saved answer may have the name of a note, or had it before the
+    note was renamed. The path says which of the two a link means."""
+
+    FILES = ("templates/tool.md", "_raw/articles/tool.md", "_raw/talk.csv", "_outputs/answers/tool.md")
+
+    def scan(self, links, *notes, at="AI/Ref"):
+        """(the broken targets, the names links lead to, the targets that are no notes)"""
+        sys.path.insert(0, str(LINT_LINKS.parent))
+        import lint_links
+        with tempfile.TemporaryDirectory() as d:
+            content = Path(d) / "content"
+            for rel in (*self.FILES, *(f"{n}.md" for n in notes)):
+                (content / rel).parent.mkdir(parents=True, exist_ok=True)
+                (content / rel).write_text("x\n", encoding="utf-8")
+            (content / f"{at}.md").parent.mkdir(parents=True, exist_ok=True)
+            (content / f"{at}.md").write_text(" ".join(f"[[{x}]]" for x in links), encoding="utf-8")
+            result = lint_links.scan(str(content))
+        return ([x for found in result["broken"].values() for x in found],
+                sorted(result["incoming"]), [x for _, x in result["other_links"]])
+
+    def test_a_file_that_exists(self):
+        """With a note of that name and without one: a rename makes the one into the other."""
+        links = ["templates/tool", "_raw/articles/tool", "_raw/articles/tool.md", "_raw/talk.csv",
+                 "_outputs/answers/tool", "../_raw/articles/tool", "../templates/tool"]
+        for notes in ((), ("AI/tool",)):
+            with self.subTest(notes):
+                self.assertEqual(self.scan(links, *notes), ([], [], links))
+
+    def test_one_that_does_not(self):
+        links = ["_raw/tool", "_outputs/tool", "_indexes/tool", "./_raw/articles/tool"]
+        for notes in ((), ("AI/tool",)):
+            with self.subTest(notes):
+                self.assertEqual(self.scan(links, *notes), (links, [], []))
+
+    def test_letter_case_does_not_count(self):
+        links = ["_raw/Articles/Tool", "templates/Tool"]
+        self.assertEqual(self.scan(links, "AI/tool"), ([], [], links))
+
+    def test_what_passes_without_such_a_file(self):
+        links = ["templates/Gone", "ATTACHMENTS/Gone", "_raw/gone.png"]
+        self.assertEqual(self.scan(links, "AI/Gone"), ([], [], links))
+
+    def test_a_note_in_a_folder_of_that_name(self):
+        links = ["templates/Invoice", "./templates/Invoice", "AI/templates/Invoice"]
+        self.assertEqual(self.scan(links, "AI/templates/Invoice"), ([], ["Invoice"], []))
+
+    def test_a_retired_note(self):
+        """Its folder is none of those: such a link is read by the name, as before."""
+        self.assertEqual(self.scan(["_graveyard/Old"], "_graveyard/Old"), (["_graveyard/Old"], [], []))
+        self.assertEqual(self.scan(["_graveyard/Old"], "_graveyard/Old", "AI/Old"), ([], ["Old"], []))
+
+    def test_a_link_is_no_path_on_the_disk(self):
+        """`\\\\host\\share` in a note would make Windows ask another computer."""
+        links = [r"_raw/\\host\share\x", "_raw/../../x", "../../../_raw/x"]
+        self.assertEqual(self.scan(links), (links, [], []))
+
+
 if __name__ == "__main__":
     unittest.main()
