@@ -891,6 +891,36 @@ class LinksToNotesInSuchAFolder(Base):
         refactor.relink("AI/templates/Invoice", "New", root=str(self.root))
         self.check({"AI/Q": "[[New]]", "AI/Sub/R": "[[New|it]]", "AI/S": "[[New]]"})
 
+    def test_the_note_with_the_link_is_moved(self):
+        """Its links started at its folder, and would name another note or none from the new one."""
+        for links, moved in ((self.LINKS, ("AI/Q", "AI/Sub/R", "AI/S")), (self.OTHER, ("DEV/U",))):
+            for at in moved:
+                with self.subTest(at):
+                    self.start("ABC/templates/Invoice", "ZED/x")
+                    refactor.move(at, "ZED", root=str(self.root))
+                    now = self.files()[f"ZED/{at.split('/')[-1]}.md"].decode()
+                    self.assertEqual(now, links[at] if links is self.OTHER else
+                                     links[at].replace("../", "").replace("./", "")
+                                     .replace("templates", "AI/templates"))
+
+    def test_a_note_that_comes_first_now(self):
+        self.start("ABC/templates/Bill")
+        refactor.rename("Bill", "Invoice", root=str(self.root))
+        self.check({"DEV/T": "[[AI/templates/Invoice#h]]"})
+
+    def test_a_folder_a_link_cannot_hold(self):
+        self.start("ZED/x")
+        self.put({"C#/templates/Bill.md": b"x\n", "C#/Q.md": b"[[./templates/Bill]]"})
+        self.assertIn('no link can lead to "C#/templates/Bill"',
+                      self.refused(refactor.move, "C#/Q", "ZED"))
+
+    def test_a_link_is_no_path_on_the_disk(self):
+        """`\\\\host\\share` in a note would make Windows ask another computer."""
+        self.start()
+        self.put({"Ref.md": rb"[[templates/\\host\share\x]] [[templates/../../x]] [[_raw/C:\x]]"})
+        with mock.patch.object(refactor.os.path, "exists", side_effect=AssertionError):
+            refactor.links("Invoice", root=str(self.root))
+
     def test_another_note(self):
         self.start("AI/Old", "DEV/Invoice")
         refactor.rename("Old", "New", root=str(self.root))

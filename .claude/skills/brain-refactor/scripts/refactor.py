@@ -100,22 +100,33 @@ def note_files(root=CONTENT):
     return {below(p, root)[:-3]: p for p in iter_notes(root)}
 
 
-def named(target, at, files, root):
-    """What a link in the note `at` names. That is its target, with one exception: one into a
-    folder such as `templates/` names a file there, which is no note (None), or a note in a folder
-    of that name further down, such as `AI/templates/` (its path). graph.md would take the last
-    part for the name of a note. As in Obsidian, a target with `./` or `../` starts at the folder
-    of `at`, and any other one at content/, or else anywhere, first at the folder of `at`."""
-    top, *rest = re.sub(r"^(\.\.?/)+", "", target).split("/")
-    if not rest or not left_out(top):
-        return target
-    near = posixpath.normpath(posixpath.join(posixpath.dirname(at), target))
-    if re.match(r"\.\.?/", target):
-        return near if near in files else None
-    if os.path.exists(os.path.join(root, *target.split("/")) + ".md"):
-        return None
-    return min((p for p in files if p.endswith(f"/{target}")),
-               key=lambda p: (p != near, p.lower()), default=None)
+def other_files(root=CONTENT):
+    """The paths, as in `note_files`, of the files in the folders that `iter_folders` skips."""
+    _, folders, _ = next(os.walk(root), (root, [], []))
+    return {below(os.path.join(dp, fn), root)[:-3] for top in folders if left_out(top)
+            for dp, _, fns in os.walk(os.path.join(root, top)) for fn in fns if fn.endswith(".md")}
+
+
+def names(notes, others):
+    """A function that gives what a link with this target, in the note `at`, names. That is the
+    target, with one exception: one into a folder such as `templates/` names a file there, which is
+    no note (None), or a note in a folder of that name further down, such as `AI/templates/` (its
+    path). graph.md would take the last part for the name of a note. As in Obsidian, a target with
+    `./` or `../` starts at the folder of `at`, and any other one at content/, or else anywhere,
+    first at the folder of `at`. Compared as text: a link may hold `..` or the address of another
+    computer, and the system would look there."""
+    def named(target, at):
+        top, *rest = re.sub(r"^(\.\.?/)+", "", target).split("/")
+        if not rest or not left_out(top):
+            return target
+        near = posixpath.normpath(posixpath.join(posixpath.dirname(at), target))
+        if re.match(r"\.\.?/", target):
+            return near if near in notes else None
+        if target in others:
+            return None
+        return min((p for p in notes if p.endswith(f"/{target}")),
+                   key=lambda p: (p != near, p.lower()), default=None)
+    return named
 
 
 def name_of(path):
@@ -177,21 +188,13 @@ def rewrite_text(text, change):
     return WIKILINK.sub(repl, text)
 
 
-def rewrite_note(text, at, files, root, change):
-    """`rewrite_text` for the text of the note `at`, with change(what a link names)."""
-    def there(target):
-        path = named(target, at, files, root)
-        new = None if path is None else change(path)
-        return None if new == path else new
-    return rewrite_text(text, there)
-
-
 def shown(path):
     return path.replace("\\", "/")
 
 
-def plan(files, root, change, old, src=None, new=None):
-    """Every note that has to change, as (path, its bytes now, its bytes then). `src` is the
+def plan(files, change, old, src=None, new=None):
+    """Every note that has to change, as (path, its bytes now, its bytes then). `change` gets the
+    target of a link and the path of the note it is in, as in `names`. `src` is the
     path below content/ of the note that gets the title `new`. Writes nothing; raises when a
     note cannot be read."""
     changes, not_read = [], []
@@ -207,7 +210,7 @@ def plan(files, root, change, old, src=None, new=None):
         except OSError as e:
             not_read.append(f"{shown(p)}: {e.strerror}")
             continue
-        new_txt = rewrite_note(txt, path, files, root, change)
+        new_txt = rewrite_text(txt, lambda target: change(target, path))
         if path == src:
             new_txt = re.sub(
                 r'(?<![^\r\n])(title:\s*")' + re.escape(name_of(src)) + r'(")',
@@ -310,10 +313,13 @@ def relink(old, new, root=CONTENT):
     # A note not listed counts here: it may have been retired a moment ago, before its links
     # were changed, and they are the ones that are meant.
     src = pick(old, files, ", or the name alone of a note that is gone")
-    lead, unclear = leads(files), set()
+    named, lead, unclear = names(files, other_files(root)), leads(files), set()
     others = [p for p in files if src and p != src and name_of(p) == name_of(src)]
 
-    def change(target):
+    def change(written, at):
+        target = named(written, at)
+        if target is None:
+            return None
         note = lead(target)
         if not src or not src.startswith(RETIRED):
             return link if note == src and (src or name_of(target) == old) else None
@@ -323,10 +329,10 @@ def relink(old, new, root=CONTENT):
             if path in files and (path == target or "/" in target):
                 return link if path == src else None
         if others and note != into:
-            unclear.add(target)
+            unclear.add(written)
         return link
 
-    changes = plan(files, root, change, old)
+    changes = plan(files, change, old)
     if unclear:
         others = [p for p in others if listed(p)] or others
         raise RefactorError(
@@ -354,11 +360,19 @@ def place_at(dst, src, files, old, root):
         raise RefactorError(f"target already exists: {dst_file}")
     name = name_of(dst)
     same = [p for p in files if p != src and listed(p) and name_of(p) == name]
-    before, after = leads(files), leads([dst if p == src else p for p in files])
+    others, paths = other_files(root), {dst if p == src else p for p in files}
+    named, named_then = names(files, others), names(paths, others)
+    before, after = leads(files), leads(paths)
 
-    def change(target):
+    def change(written, at):
+        target = named(written, at)
+        if target is None:
+            return None
         note, links = before(target), [target]
-        if note is None or note != src and not listed(note):
+        if target not in (written, src):  # a note in a folder such as AI/templates/, by its path
+            if named_then(written, dst if at == src else at) == target:
+                return None
+        elif note is None or note != src and not listed(note):
             return None  # no link is pointed at a retired note
         if note != src:
             links.append(note)
@@ -369,10 +383,10 @@ def place_at(dst, src, files, old, root):
                 return link
         raise RefactorError(
             f'nothing was changed: no link can lead to "{note}". It needs the folder, because '
-            f"another note has the name, and it cannot hold {' '.join(LINK_ENDS)} or a blank at "
-            "an end. Give the folder or one of the notes another name first")
+            f"the name alone leads elsewhere, and it cannot hold {' '.join(LINK_ENDS)} or a blank "
+            "at an end. Give the folder or one of the notes another name first")
 
-    changes = plan(files, root, change, old, src, name)
+    changes = plan(files, change, old, src, name)
     apply(changes, files[src], dst_file)
     result = {"changed": sorted(shown(p) for p, _, _ in changes)}
     if same:
@@ -411,17 +425,18 @@ def links(old, root=CONTENT):
     what it links to goes with it."""
     files = note_files(root)
     src = the_note(old, files)
-    lead = leads(files)
+    named, lead = names(files, other_files(root)), leads(files)
 
-    def change(target):
-        return "" if lead(target) == src else None
+    def change(written, at):
+        target = named(written, at)
+        return "" if target is not None and lead(target) == src else None
 
     def found(text, at):
         return [m[0] for m in WIKILINK.finditer(text)
-                if rewrite_note(m[0], at, files, root, change) != m[0]]
+                if rewrite_text(m[0], lambda target: change(target, at)) != m[0]]
 
     return {"links": {shown(p): found(data.decode("utf-8"), below(p, root)[:-3])
-                      for p, data, _ in sorted(plan(files, root, change, old)) if p != files[src]}}
+                      for p, data, _ in sorted(plan(files, change, old)) if p != files[src]}}
 
 
 def main(argv=None):

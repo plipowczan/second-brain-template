@@ -27,6 +27,14 @@ command of `refactor.py` SHALL treat it like any other link to that note, `links
 or `../` in front, the path SHALL start at the folder of the note the link is in. Without, the link
 SHALL name the note whose path ends with it, unless a file below `content/` has that very path.
 
+#### Scenario: The note with the link is moved
+- **WHEN** `content/AI/templates/Invoice.md` exists, `AI/Sub/R` has the link `[[../templates/Invoice]]`, and `R` is moved to `DEV`
+- **THEN** the link is `[[AI/templates/Invoice]]`
+
+#### Scenario: A link that looks like a path outside the base
+- **WHEN** a note has the link `[[templates/../../x]]`, or one with the address of another computer, and any command runs
+- **THEN** the link stays, and the script does not look for a file with that path
+
 #### Scenario: A part of the path, and a path from the folder of the note
 - **WHEN** `content/AI/templates/Invoice.md` exists, `AI/Q` has the link `[[templates/Invoice]]`, `AI/Sub/R` has `[[../templates/Invoice]]`, and `Invoice` is renamed to `Bill`
 - **THEN** both links are `[[AI/templates/Bill]]`

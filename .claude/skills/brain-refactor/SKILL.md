@@ -80,18 +80,20 @@ frontmatter.
   moved before its links were changed. This is the one case for git or for a move by hand: put the
   file back where it was. `move` would keep these links at `DEV/Old`. Then run `relink` with
   `--old "AI/Old"`, and retire the note again with `/b:curate`. If the user says that these links
-  mean the other note, leave the file where it is, write the path of that note into them, such as
-  `[[DEV/Old]]`, and run the same command again.
+  mean the other note, leave the file where it is, write the path of that note into them by hand,
+  such as `[[DEV/Old]]`, and run the same command again.
 - **the system refuses a write**: a new name with a character it does not allow (on
   Windows `? * " < >`), or a note that is read-only or open in another program. The
   line names the file. Ask for another name, or have the file released.
 - **`another program saved it while this ran`**: an editor saved the note after the script
   had read it. What it saved is kept.
 
-Then run the same command again. Do not repair links by hand instead. A line `NOT PUT
-BACK` is the exception, and then `nothing was changed` is missing: that file could not be
-restored, or somebody saved it again first. Show every such line to the user, who compares
-the file with git or a backup.
+Then run the same command again. Do not repair links by hand instead, except for a retired note
+as above, when the user says which note a link means.
+
+With a line `NOT PUT BACK`, `nothing was changed` is missing: that file could not be restored, or
+somebody saved it again first. Show every such line to the user, who compares the file with git or
+a backup.
 
 ## Merge B into A
 

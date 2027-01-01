@@ -11,9 +11,10 @@ No `design.md`: the decisions are in `proposal.md`.
 
 - [x] 1.1 Tests of links into `templates/`, `_raw/`, `_outputs/` and `ATTACHMENTS/`, failing before
       1.2: with the new name of a note, its old one, and that of a note that is merged or gone. And
-      of links to a note in `AI/templates/`, in every command.
-- [x] 1.2 `refactor.py`: `named` tells what such a link names, and `rewrite_note` passes over one
-      that names no note.
+      of links to a note in `AI/templates/`, in every command, and when the note with the link moves.
+- [x] 1.2 `refactor.py`: `names` tells what such a link names, and every command passes over one that
+      names no note. `move` keeps the links of the moved note, which start at its folder. The text of
+      a link is never used as a path on the disk.
 - [x] 1.3 Tests of `relink` for a retired note, failing before 1.4: with other retired notes of the
       name, each merged into another note, and with one in use, also as the target.
 - [x] 1.4 `refactor.py`: `relink` changes the links with the path of that note, and refuses when a

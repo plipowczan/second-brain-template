@@ -42,6 +42,10 @@ takes care of it, because it changes that part of the script.
   `[[../templates/Invoice]]` for a link to one. So the script first looks for that note: from the
   folder the link is in when it starts with `./` or `../`, and else for a path with that end. Only a
   link that names no note is left alone.
+- What such a link names depends on the folder it is in. So when the note with the link is moved, or
+  another note gets a path with that end, the link gets the full path of the note it named.
+- All of this compares text. A note may come from the web, and a link in it may look like
+  `[[templates/../..]]` or hold the address of another computer. The system would look there.
 - `[[templates/tool]]` with a template `tool` means the template, also next to `AI/templates/tool`:
   a path that starts at `content/` comes first, as in Obsidian.
 
