@@ -37,7 +37,7 @@ After running, **spot-check the output** before reporting done:
 2. Per note: parses YAML frontmatter (title, date, type, tags, summary); summary falls back to the first meaningful body line (~15 words) if no `summary:` field. Extracts wikilinks, handling aliases (`[[A|B]]`), header anchors (`[[A#h]]`), and Obsidian table-escaped pipes (`[[A\|B]]`).
 3. Builds `vault-map.md` — folder table (counts, type breakdown, top-5 tags), tag cloud, 15 most-recent dated notes.
 4. Builds `catalog.md` — one entry line per note in folder sections, per CLAUDE.md format.
-5. Builds `graph.md` — outgoing links (targets resolved to full paths via filename) and reverse-mapped incoming links.
+5. Builds `graph.md` — outgoing links (targets resolved to full paths via filename) and reverse-mapped incoming links. A target that leads to no note stays as it is written; so does a path into `templates/`, `_raw/`, `_outputs/` or `ATTACHMENTS/`, also when a note has the name of that file.
 
 If editing the generation logic, change `scripts/build_indexes.py` (not the indexes directly), then re-run.
 

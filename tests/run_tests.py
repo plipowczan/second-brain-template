@@ -519,6 +519,28 @@ def run_all(tmp):
               and ref.read_text(encoding="utf-8") == "[[Solo/Iota]] [[Iota]]\n",
               r.stdout + r.stderr)
 
+        # A source with the name of a note: the link to it is none to the note, and not broken. A
+        # link in other letters goes with the note, and so does one that starts at its folder.
+        source = Path(d) / "content" / "_raw" / "Theta.md"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text("A source.\n", encoding="utf-8")
+        ref.write_text("[[../_raw/Theta]] [[theta]]\n", encoding="utf-8")
+        check("the graph shows a link to a source as it is written",
+              leads() == "../_raw/Theta, theta", leads())
+        r = run(REFACTOR, ["rename", "--old", "Theta", "--new", "Kappa"], cwd=d)
+        check("refactor changes a link in other letters, and not the one to the source",
+              r.returncode == 0
+              and ref.read_text(encoding="utf-8") == "[[../_raw/Theta]] [[Kappa]]\n",
+              r.stdout + r.stderr)
+        r = run(LINT_LINKS, cwd=d)
+        check("lint does not list the link to the source", json.loads(r.stdout)["broken"] == {}, r.stdout)
+        r = run(REFACTOR, ["move", "--old", "Ref", "--to", "."], cwd=d)
+        moved = Path(d) / "content" / "Ref.md"
+        check("refactor move gives a link that starts at the folder the full path",
+              r.returncode == 0
+              and moved.read_text(encoding="utf-8") == "[[_raw/Theta]] [[Kappa]]\n",
+              r.stdout + r.stderr)
+
     okf_export_case()
     lint_warnings_case()
     vault_map_hook_case()

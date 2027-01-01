@@ -571,6 +571,15 @@ class Sources(Base):
                 self.assertEqual(self.sources(lines), want)
                 shutil.rmtree(self.area / "copy")
 
+    def test_a_source_with_the_name_of_a_note(self):
+        """A note is often named after its source: the link is to that file, not to the note."""
+        for name, text in (("Sage leaf", "Sage leaf"), ("No such note", "No such note"),
+                           ("Mint", "source as written in the base: Mint")):
+            with self.subTest(name):
+                self.assertEqual(self.sources(f"source: '[[_raw/processed/{name}]]'\n"),
+                                 [{"resource": text}])
+                shutil.rmtree(self.area / "copy")
+
     def test_entries_that_are_mappings(self):
         got = self.sources(
             "sources:\n  - {id: a, resource: _raw/processed/2026-05-03_article.md, author: 'team:x'}\n"
@@ -709,10 +718,12 @@ class SameNoteAsGraph(Base):
         self.put("C/Guide to AGENTS.md.md", note())
         self.put("C/Held.md", note(draft="true"))
         self.put("templates/plant.md", note())
+        self.put("C/plant.md", note())
         targets = ["Twin", "C/Twin", "X/Twin", "a/Twin", "Źródło wiedzy", "Guide to AGENTS.md",
-                   "Held", "Nope", "templates/plant", "Twin.md", "S/Start", "C/Źródło wiedzy"]
+                   "Held", "Nope", "templates/plant", "Twin.md", "S/Start", "C/Źródło wiedzy",
+                   "plant", "../templates/plant", "_raw/x/plant", "ATTACHMENTS/plant", "_graveyard/plant"]
         self.put("S/Start.md", note("".join(
-            f"[[{t}{tail}]]\n" for t, tail in zip(targets, ["", "|x", "#H", "#^b", "\\|y"] * 3))))
+            f"[[{t}{tail}]]\n" for t, tail in zip(targets, ["", "|x", "#H", "#^b", "\\|y"] * 4))))
         (self.root / "content/_indexes").mkdir()
         r = subprocess.run([sys.executable, str(BUILD_INDEXES)], cwd=self.root,
                            capture_output=True, text=True)
