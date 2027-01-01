@@ -24,7 +24,8 @@ with `./` or `../` in front.
 When the old note of `refactor.py relink` is one the indexes leave out, such as one in
 `_graveyard/`, it SHALL change the links with its path, and those with its name that are not the
 path of another note. When these lead to another note in the indexes that is not the new one, it
-SHALL change nothing, exit with code 2, and print these links and that note.
+SHALL change nothing, exit with code 2, and print these links and that note. It SHALL say to undo
+the move of the file, and not with `refactor.py move`.
 
 #### Scenario: Another note has the name
 - **WHEN** `content/_graveyard/AI/Old.md` and `content/DEV/Old.md` exist, a note has the links `[[AI/Old]]` and `[[DEV/Old]]`, and `relink` goes from `_graveyard/AI/Old` to `New`

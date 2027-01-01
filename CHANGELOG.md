@@ -25,6 +25,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   Existing bases: nothing to do before the upgrade. If you renamed or merged a note that has the
   name of a template, search your notes for `[[templates/` and put the name of the template back
   where it is gone. `/b:lint` does not report these links.
+- **A link stays at its note when that note, or another one with the same name, leaves its
+  folder.** With `AI/New` and `DEV/New` in a base, three instructions left links that lead to the
+  other note, and `/b:lint` does not report them:
+  - *Moving a note with `/b:refactor`.* The skill said to use `git mv`, because links go by file
+    name. After `AI/New` went to `ZED/`, `[[New]]` and `[[AI/New]]` led to `DEV/New`. A move into
+    a folder that comes first took over the links to the other note. Now the script has a command
+    for it, `refactor.py move --old "AI/New" --to "ZED"`. It gives such links the folder and, like
+    a rename, changes every link or none.
+  - *Retiring a note with `/b:curate`.* The file went to `_graveyard/` first and its links were
+    repaired afterwards, when they already led to the other note, or, with an older note of that
+    name in `_graveyard/`, to none. Now the links come first. The file moves only when no link
+    leads to the note any more. A new command says so, `refactor.py links --old "AI/Old"`. It also
+    finds links in a frontmatter, which `graph.md` does not show. Where no other note takes its
+    place, the text of the link stays.
+  - *Bringing a retired note back.* `/b:refactor` does it with `move` too. The text in
+    `content/_graveyard/.gitkeep` of your base may still say to move the file by hand.
+
+  A rename now also corrects the folder in a link when the note is in another one, as after an
+  earlier `git mv`. When a link would need a folder whose name it cannot hold, such as `C#`, the
+  script refuses. Until now it wrote `[[C#/New]]`, which is read as a heading in a note `C`.
+
+  Existing bases: nothing to do before the upgrade. If you moved or retired a note whose name
+  another note has, look at the links to that name: one without a folder, or with the old folder,
+  may mean the note that is gone from there.
 - **After `/b:refactor` every link leads to the note it led to before.** In four cases the script
   reported success and left links to the wrong note or to none:
   - *A new name that another note has.* With `DEV/Old` and `AI/New`, renaming `Old` to `New` made

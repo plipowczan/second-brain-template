@@ -28,13 +28,28 @@ Another note, in another folder, may have the new name already. The rename goes 
 would lead to the wrong one of the two get the folder. The result then lists the other note under
 `same_name`: tell the user, who may want another name.
 
-To **move** a note to a different folder, run `rename` (if also retitling), then move the
-file with `git mv` — wikilinks resolve by filename, so moving the file alone does not break
-links; just reindex afterward.
+```bash
+python .claude/skills/brain-refactor/scripts/refactor.py move --old "Title" --to "FOLDER"
+```
+Moves the file into another folder below `content/`, such as `DEV` or `DEV/Sub`, or `.` for
+`content/` itself, and keeps every link at its note. `--old` and `same_name` are as above. The
+folder has to exist: make a new one first, when the user wants one. To change the title too, run
+both commands, in either order.
+
+Never move a note with `git mv` or by hand. When another note has the same name, `[[Title]]` can
+lead to that one afterwards, or a link to that one can lead to the moved note, also in notes that
+have nothing to do with it. `/b:lint` does not report either.
+
+`move` does not retire a note: use `/b:curate`. It does bring one back, with
+`--old "_graveyard/Title"`.
+
+`refactor.py links --old "Title"` lists the links that lead to a note, and changes nothing. Use it
+instead of `graph.md` to be sure that there is none: `graph.md` does not show links in a
+frontmatter.
 
 ## When the script refuses
 
-`rename` and `relink` do all of it or nothing. They end with code 2 and
+`rename`, `move` and `relink` do all of it or nothing. They end with code 2 and
 `nothing was changed` when
 
 - **a note cannot be read**, most often because it is not UTF-8. Each one is on a line
@@ -49,16 +64,22 @@ links; just reindex afterward.
 - **the new name of `rename` is a path**: it takes no `/`, `\` or `:`, on every system. Each
   of them is part of a path on some system, and the note would leave its folder. Ask for
   another name, such as `Book - part` for `Book: part`. To put the note in another folder,
-  see "Rename or move".
+  use `move`.
+- **no folder for notes has the path** given to `move`. The message lists the folders. Pass the
+  one the user means as it is written there, capital letters included.
+- **a link would need a folder it cannot hold**: `no link can lead to "C#/New"`. Another note has
+  the name, so the folder has to be in the link, and `[[C#/New]]` is read as a heading in the note
+  `C`. Ask for another name for the folder or for one of the two notes.
 - **the script cannot tell which note is meant**, in `--old` or in `--new` of `relink`: several
   notes have the name, or no note has the path. The message lists the notes with that name.
   Pass the one the user means, as it is written there, and ask when you do not know: a link to
   the wrong one looks right, and `/b:lint` does not report it.
 - **the old note of `relink` is retired, and its links lead to another note by now**:
   `"_graveyard/AI/Old" is retired, and links that may mean it now lead to DEV/Old: [[AI/Old]]`.
-  Its file was moved before its links were changed. Put the file back where it was, with git or by
-  hand, run `relink` with `--old "AI/Old"`, then move the file again. If the user says that all
-  these links mean the other note, there is nothing to change.
+  Its file was moved before its links were changed. This is the one case for git or for a move by
+  hand: put the file back where it was. `move` would make `[[DEV/Old]]` of these links. Then run
+  `relink` with `--old "AI/Old"`, and retire the note again with `/b:curate`. If the user says that
+  all these links mean the other note, there is nothing to change.
 - **the system refuses a write**: a new name with a character it does not allow (on
   Windows `? * " < >`), or a note that is read-only or open in another program. The
   line names the file. Ask for another name, or have the file released.
@@ -110,7 +131,8 @@ one (`/b:curate` merging or archiving a note): that skill writes the row. When
 ## Calibration
 
 Refactor goes wrong when a refusal is worked around (links edited by hand, B deleted
-although `relink` changed nothing), and when a merge drops a sentence only B had. Right:
+although `relink` changed nothing), when a note is moved with `git mv`, and when a merge drops a
+sentence only B had. Right:
 the script changed every link or none, B's file goes last, and `/b:lint` lists no broken
 link that was not there before.
 

@@ -43,7 +43,9 @@ takes care of it, because it changes that part of the script.
 ### The decision: refuse, and do not guess
 
 - `[[Old]]` may mean `DEV/Old` or the retired note, and the script cannot know. Before the file was
-  moved it could: `graph.md` led to one of them. So the way out is to go back there.
+  moved it could: `graph.md` led to one of them. So the way out is to go back there, with git or by
+  hand. `refactor.py move` is no way back: it leaves each link at the note it leads to now, which is
+  the wrong one here. The message and `SKILL.md` say so.
 - `[[AI/Old]]` more likely means the retired note. To change that one and leave `[[Old]]` would be
   half of the work, with code 0.
 - A note in the result, next to code 0, would be read over. An empty list was.
