@@ -5,7 +5,7 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
-## [Unreleased]
+## [0.9.1] - 2027-01-01
 
 ### Fixed
 - **`/b:refactor` leaves a link to a template or a source alone, and no longer guesses which links
