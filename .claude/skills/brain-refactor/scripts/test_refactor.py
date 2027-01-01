@@ -344,21 +344,25 @@ class Graph(Base):
         files = self.files()
         return [(files[f"{n}.md"].decode(), leads.get(n)) for n in self.links]
 
+    def kept(self, action, old, new, want):
+        """The result of a rename or a move after which the links are `want`, each leading to the
+        note it led to before."""
+        before = self.now()
+        result = action(old, new, root=str(self.root))
+        src, dst = (p.split("/content/")[1][:-3] for p in next(iter(result.values())))
+        after = self.now()
+        self.assertEqual([link for link, _ in after], want)
+        self.assertEqual([note for _, note in after],
+                         [dst if note == src else note for _, note in before])
+        return result
+
 
 class ANameThatAnotherNoteHas(Graph):
     """Two notes may share a name, in two folders. After a rename every link leads to the note it
     led to before, also a link to the other one."""
 
     def renamed(self, old, new, want):
-        """The result of a rename after which the links are `want`, each leading where it did."""
-        before = self.now()
-        result = refactor.rename(old, new, root=str(self.root))
-        src, dst = (p.split("/content/")[1][:-3] for p in result["renamed"])
-        after = self.now()
-        self.assertEqual([link for link, _ in after], want)
-        self.assertEqual([note for _, note in after],
-                         [dst if note == src else note for _, note in before])
-        return result
+        return self.kept(refactor.rename, old, new, want)
 
     def test_the_links_get_the_folder(self):
         self.start(["[[Old]]", "[[DEV/Old]]", "[[Old#h|it]]", "[[New]]", "[[AI/New]]"],
@@ -416,6 +420,167 @@ class ANameThatAnotherNoteHas(Graph):
         self.renamed("DEV/Old", "New", ["[[Old]]", "[[AI/Old]]", "[[DEV/New]]"])
         self.start(links, "AI/Old", "DEV/Old")
         self.renamed("AI/Old", "New", ["[[New]]", "[[AI/New]]", "[[DEV/Old]]"])
+
+
+class ANoteInAnotherFolder(Graph):
+    """With two notes of one name, the folder decides which of them `[[New]]` leads to. So a note
+    that moves can lose its links to the other one, or take the links of the other one."""
+
+    def moved(self, old, to, want):
+        return self.kept(refactor.move, old, to, want)
+
+    def test_the_links_to_the_note_get_its_folder(self):
+        """`[[New]]` and `[[AI/New]]` would lead to DEV/New, the first one from now on."""
+        self.start(["[[New]]", "[[AI/New]]", "[[AI/New#h|it]]", "| [[New\\|it]] |", "[[DEV/New]]"],
+                   "AI/New", "DEV/New", "ZED/Note")
+        result = self.moved("AI/New", "ZED", ["[[ZED/New]]", "[[ZED/New]]", "[[ZED/New#h|it]]",
+                                              "| [[ZED/New\\|it]] |", "[[DEV/New]]"])
+        self.assertEqual(result["same_name"], ["DEV/New"])
+        self.assertEqual([p.split("/content/")[1] for p in result["moved"]],
+                         ["AI/New.md", "ZED/New.md"])
+
+    def test_the_links_to_the_other_note_get_the_other_folder(self):
+        """`AI/New` comes before `DEV/New`, so `[[New]]` would lead to it from now on."""
+        self.start(["[[New]]", "[[ZED/New]]", "[[DEV/New]]"], "ZED/New", "DEV/New", "AI/Note")
+        self.moved("ZED/New", "AI", ["[[DEV/New]]", "[[AI/New]]", "[[DEV/New]]"])
+
+    def test_a_link_with_the_folder_the_note_gets(self):
+        """`[[ZED/New]]` leads to AI/New, the first one, until there is a ZED/New."""
+        self.start(["[[ZED/New]]", "[[New]]"], "AI/New", "DEV/New", "ZED/Note")
+        self.moved("DEV/New", "ZED", ["[[AI/New]]", "[[New]]"])
+
+    def test_the_only_note_with_the_name(self):
+        """A link without a folder stays. One with a folder names the folder the note is in."""
+        self.start(["[[New]]", "[[AI/New]]", "[[Gone/New|it]]"], "AI/New", "ZED/Note")
+        result = self.moved("New", "ZED", ["[[New]]", "[[ZED/New]]", "[[ZED/New|it]]"])
+        self.assertNotIn("same_name", result)
+        self.assertEqual(len(result["changed"]), 2)
+
+    def test_into_and_out_of_no_folder(self):
+        self.start(["[[New]]", "[[AI/New]]", "[[DEV/New]]"], "AI/New", "DEV/New")
+        self.moved("AI/New", ".", ["[[New]]", "[[New]]", "[[DEV/New]]"])
+        self.moved("./New", "AI", ["[[AI/New]]", "[[AI/New]]", "[[DEV/New]]"])
+
+    def test_a_folder_in_a_folder(self):
+        self.start(["[[New]]"], "AI/New", "DEV/New", "ZED/Sub/Note")
+        self.moved("AI/New", "ZED/Sub", ["[[ZED/Sub/New]]"])
+
+    def test_a_folder_without_notes(self):
+        self.start(["[[New]]"], "AI/New", "DEV/New")
+        (self.root / "ZED").mkdir()
+        self.moved("AI/New", "ZED", ["[[ZED/New]]"])
+
+    def test_a_retired_note_comes_back(self):
+        """`[[Old]]` led to DEV/Old while the other one was retired, and still does."""
+        self.start(["[[Old]]", "[[DEV/Old]]"], "_graveyard/Old", "DEV/Old", "AI/Note")
+        self.moved("_graveyard/Old", "AI", ["[[DEV/Old]]", "[[DEV/Old]]"])
+        self.start(["[[Old]]", "[[_graveyard/Old]]"], "_graveyard/Old", "AI/Note")
+        refactor.move("Old", "AI", root=str(self.root))
+        self.assertEqual(self.now(), [("[[Old]]", "AI/Old"), ("[[AI/Old]]", "AI/Old")])
+
+    def test_a_folder_that_is_none(self):
+        """Compared with the folders as text: Windows takes `zed` for ZED, a link does not."""
+        self.start(["[[New]]"], "AI/New", "DEV/New", "ZED/Note")
+        for to in ("zed", "Nope", "ZED/", "ZED\\", "./ZED", "../content/ZED", "AI/../ZED", "..",
+                   "", "content/ZED", str(self.root / "ZED")):
+            with self.subTest(to):
+                message = self.refused(refactor.move, "AI/New", to)
+                self.assertIn(f'nothing was changed: no folder for notes has the path "{to}"',
+                              message)
+                self.assertIn("AI, DEV, Links, ZED", message)
+
+    def test_a_folder_the_indexes_leave_out(self):
+        """No link could lead to the note there, and those it has would lead to the other one."""
+        self.start(["[[New]]"], "AI/New", "DEV/New", "_graveyard/Note", "_raw/inbox/Note",
+                   "AI/templates/Note", "ATTACHMENTS/Note", ".obsidian/Note")
+        for to in ("_graveyard", "_raw", "_raw/inbox", "AI/templates", "ATTACHMENTS", ".obsidian"):
+            with self.subTest(to):
+                self.assertIn(f'no folder for notes has the path "{to}"',
+                              self.refused(refactor.move, "AI/New", to))
+
+    def test_a_folder_that_has_such_a_note(self):
+        self.start(["[[New]]"], "AI/New", "DEV/New")
+        for to in ("DEV", "AI"):
+            with self.subTest(to):
+                self.assertIn("already exists", self.refused(refactor.move, "AI/New", to))
+
+    def test_which_note_is_meant(self):
+        self.start(["[[New]]"], "AI/New", "DEV/New", "ZED/Note")
+        self.assertIn("AI/New or DEV/New", self.refused(refactor.move, "New", "ZED"))
+        self.assertIn('no note has the path "Gone/New"',
+                      self.refused(refactor.move, "Gone/New", "ZED"))
+        self.assertIn("no note titled 'Nope'", self.refused(refactor.move, "Nope", "ZED"))
+
+    def test_the_note_itself(self):
+        """Its own links are changed like any other, and its title stays."""
+        self.put({"AI/New.md": b'---\r\ntitle: "New"\r\n---\r\n[[New]] [[Other]]\r\n',
+                  "DEV/New.md": b"x\n", "ZED/Note.md": b"x\n"})
+        refactor.move("AI/New", "ZED", root=str(self.root))
+        self.assertEqual(self.files(), {
+            "ZED/New.md": b'---\r\ntitle: "New"\r\n---\r\n[[ZED/New]] [[Other]]\r\n',
+            "DEV/New.md": b"x\n", "ZED/Note.md": b"x\n"})
+
+    @unittest.skipIf(os.sep == "\\", "a file name cannot hold a backslash here")
+    def test_a_name_with_a_backslash(self):
+        self.put({"AI/A\\1.md": b'title: "A\\1"\n', "ZED/Note.md": b"x\n"})
+        refactor.move("A\\1", "ZED", root=str(self.root))
+        self.assertEqual(self.files()["ZED/A\\1.md"], b'title: "A\\1"\n')
+
+    def test_a_write_that_fails(self):
+        """All or nothing, as for a rename: the note is back in its folder."""
+        self.start(["[[New]]", "[[New]]"], "AI/New", "DEV/New", "ZED/Note")
+        real = refactor.put
+
+        def put(f, data):
+            if Path(f.name).name == "01.md" and b"ZED" in data:
+                raise OSError(28, "No space left on device")
+            real(f, data)
+        with mock.patch.object(refactor, "put", put):
+            self.assertIn("nothing was changed: cannot write",
+                          self.refused(refactor.move, "AI/New", "ZED"))
+
+    def test_a_note_that_cannot_be_read(self):
+        self.start(["[[New]]"], "AI/New", "DEV/New", "ZED/Note")
+        self.put({"AI/Wide.md": "[[New]]".encode("utf-16")})
+        self.assertIn("content/AI/Wide.md: not UTF-8 (line 1)",
+                      self.refused(refactor.move, "AI/New", "ZED"))
+
+    def test_the_command(self):
+        self.start(["[[New]]"], "AI/New", "DEV/New", "ZED/Note")
+
+        def run(to):
+            return subprocess.run(
+                [sys.executable, refactor.__file__, "move", "--old", "AI/New", "--to", to],
+                cwd=self.home, capture_output=True, encoding="utf-8")
+        refused = run("Nope")
+        self.assertEqual((refused.returncode, refused.stdout), (2, ""), refused.stderr)
+        self.assertIn("nothing was changed", refused.stderr)
+        done = run("ZED")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(json.loads(done.stdout), {
+            "moved": ["content/AI/New.md", "content/ZED/New.md"],
+            "changed": ["content/Links/00.md"], "same_name": ["DEV/New"]})
+
+
+class AFolderALinkCannotHold(Graph):
+    """`[[C#/New]]` is a heading in the note `C`. A note in such a folder can be linked by its name
+    alone, as long as that leads to it."""
+
+    def test_the_name_is_enough(self):
+        self.start(["[[New]]", "[[AI/New]]"], "AI/New", "C#/Note")
+        self.kept(refactor.move, "AI/New", "C#", ["[[New]]", "[[New]]"])
+        self.start(["[[Old]]", "[[AI/Old]]"], "C#/Old")
+        self.kept(refactor.rename, "Old", "New", ["[[New]]", "[[New]]"])
+
+    def test_the_folder_is_needed(self):
+        for action, old, new, notes in (
+                (refactor.move, "DEV/New", "C#", ("DEV/New", "AI/New", "C#/Note")),
+                (refactor.move, "DEV/New", "AI", ("DEV/New", "C#/New", "AI/Note")),
+                (refactor.rename, "Old", "New", ("C#/Old", "AI/New"))):
+            with self.subTest(action=action.__name__, notes=notes):
+                self.start(["[[Old]]", "[[New]]", "[[DEV/New]]"], *notes)
+                self.assertIn('nothing was changed: no link can lead to "C#/New"',
+                              self.refused(action, old, new))
 
 
 class TheNoteThatIsMerged(Graph):

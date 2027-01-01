@@ -478,6 +478,17 @@ def run_all(tmp):
         check("refactor relink changes only the links to the note that is merged",
               r.returncode == 0 and leads() == "REFERENCE/Gamma, Twin/Eta",
               r.stdout + r.stderr + leads())
+        # Without its folder the link would lead to Twin/Gamma once the other one is in Zed/.
+        ref.write_text("[[Gamma]] [[Twin/Gamma]]\n", encoding="utf-8")
+        r = run(REFACTOR, ["move", "--old", "REFERENCE/Gamma", "--to", "Zed"], cwd=d)
+        check("refactor move refuses a folder that does not exist",
+              r.returncode == 2 and 'no folder for notes has the path "Zed"' in r.stderr,
+              r.stdout + r.stderr)
+        (Path(d) / "content" / "Zed").mkdir()
+        r = run(REFACTOR, ["move", "--old", "REFERENCE/Gamma", "--to", "Zed"], cwd=d)
+        check("refactor move keeps the links to two notes with one name apart",
+              r.returncode == 0 and leads() == "Zed/Gamma, Twin/Gamma"
+              and not (c / "Gamma.md").exists(), r.stdout + r.stderr + leads())
         r = run(LINT_LINKS, cwd=d)
         check("no broken link afterwards", json.loads(r.stdout)["broken"] == {}, r.stdout)
 

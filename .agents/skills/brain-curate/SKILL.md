@@ -1,6 +1,6 @@
 ---
 name: brain-curate
-description: Use when user says "curate", "prune", "cleanup the vault", "retire stale notes", "wyczyść bazę". Scores notes for staleness/isolation/dead-links/duplication, writes a triage report, and on confirmation moves retired notes to _graveyard/.
+description: 'Use when the user says "curate", "prune", "cleanup the vault", "retire stale notes", "wyczyść bazę". Scores notes for staleness, isolation, dead links and duplication, writes a triage report and, on confirmation, retires notes to `_graveyard/`, merges or refreshes them and writes one row to the operation log. Do NOT use for a check that changes nothing (use `/b:lint`) or for notes the user wants renamed, moved or merged (use `/b:refactor`).'
 ---
 
 This skill's instructions are in `.claude/skills/brain-curate/SKILL.md`. Read that file and
