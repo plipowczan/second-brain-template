@@ -26,6 +26,9 @@ answer, such as `[[templates/Old Title]]`, stays as it is: it names that file, n
 to a note in a folder such as `AI/templates/` is changed. Letter case does not count, as in
 `/b:lint`: `[[old title]]` is changed too, unless a note has the name just as the link writes it.
 
+A link with `./` or `../`, such as `[[../AI/Old Title]]`, leads to the note with that path, read from
+the folder of the note the link is in. When no note has the path, its name counts, as for any link.
+
 Another note, in another folder, may have the new name already. The rename goes on, and links that
 would lead to the wrong one of the two get the folder. The result then lists the other note under
 `same_name`: tell the user, who may want another name.
@@ -39,11 +42,7 @@ folder has to exist: make a new one first, when the user wants one. To change th
 both commands, in either order.
 
 The links of the moved note itself that start with `./` or `../`, such as `[[../_raw/talk]]`, get the
-path below `content/`, `[[_raw/talk]]`, when they lead to a note, a source or a picture. One kind
-stays: `[[../DEV/New]]` when another note, `AI/New`, comes first in `graph.md`, which reads such a
-link by its name alone. So look for links with `./` or `../` that are left in the moved note. When
-such a path, read from the old folder, is that of another note than `graph.md` shows, write it in by
-hand: `[[DEV/New]]`.
+path below `content/`, `[[_raw/talk]]`, when they lead to a note, a source or a picture.
 
 Never move a note with `git mv` or by hand. When another note has the same name, `[[Title]]` can
 lead to that one afterwards, or a link to that one can lead to the moved note, also in notes that

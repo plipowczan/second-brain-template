@@ -110,10 +110,11 @@ def fold(name):
 
 
 class Names:
-    """Which note a name in a wikilink means: resolve() of build_indexes.py (the exact path,
-    else the first note with that file name, but none for a path into a folder such as
-    templates/), then the file name without regard to case, as lint does. Notes are named by
-    their path without `.md`."""
+    """Which note a name in a wikilink means: resolve() of build_indexes.py (the exact path, which
+    starts at the folder of the note with the link when it has `./` or `../` in front, else the
+    first note with that file name, but none for a path into a folder such as templates/), then
+    the file name without regard to case, as lint does. Notes are named by their path without
+    `.md`."""
 
     def __init__(self, notes):
         self.paths = {n[:-3] for n in notes}
@@ -123,9 +124,14 @@ class Names:
             self.stems.setdefault(stem, path)
             self.folded.setdefault(fold(stem), path)
 
-    def find(self, name):
+    def find(self, name, at):
+        """The note that `name` means in the note `at`, or None."""
         if name in self.paths:
             return name
+        if name.startswith(("./", "../")):
+            near = posixpath.normpath(posixpath.join(posixpath.dirname(at), name))
+            if near in self.paths and near.split("/")[-1] == name.split("/")[-1]:  # not a folder
+                return near
         top, *rest = re.sub(r"^(\.\.?/)+", "", name).split("/")
         if rest and (top in FILE_FOLDERS or top.startswith(".")):
             return None
@@ -563,7 +569,7 @@ class Converter:
         if header is None:
             return self.body(rel, text)
         body = self.body(rel, text[header.body:])
-        block = self.header(text[header.start:header.end], header)
+        block = self.header(rel, text[header.start:header.end], header)
         if yaml.safe_load(block) is None:      # an empty header is no mapping (§11.1)
             return ("\r\n" if text[:header.start].endswith("\r\n") else "\n") + body
         self.links["in_headers"] += len(WIKILINK.findall(block))
@@ -581,7 +587,7 @@ class Converter:
         if not name:
             self.links["same_note"] += 1
             return plain(text)
-        note = self.names.find(name)
+        note = self.names.find(name, rel)
         if note:
             if note + ".md" in self.exported:
                 self.links["to_note"] += 1
@@ -595,7 +601,7 @@ class Converter:
         self.links["no_such_note"] += 1
         return plain(text)
 
-    def header(self, block, header):
+    def header(self, rel, block, header):
         """The YAML of the header with `description` and `sources`; other lines keep their bytes."""
         eol = "\r\n" if block.endswith("\r\n") else "\n"
         node, data = header.node, header.data
@@ -609,7 +615,7 @@ class Converter:
         edits = [(k.start_mark.index, k.end_mark.index, "description") for k, _ in pairs
                  if k.value == "summary" and "description" not in keys]
         old = [(k, v) for k, v in pairs if k.value in ("source", "sources")]
-        entries = [self.source(item) for k, _ in old for item in listed(data[k.value])]
+        entries = [self.source(rel, item) for k, _ in old for item in listed(data[k.value])]
         if old and not (keys.isdisjoint({"source"}) and entries == data["sources"]):
             new = dump({"sources": entries}) if entries else ""
             for key, value in old:
@@ -623,12 +629,12 @@ class Converter:
             block = block[:start] + text + block[stop:]
         return block
 
-    def source(self, value):
+    def source(self, rel, value):
         """One entry of `sources` with a `resource`."""
         if isinstance(value, dict):
             entry = dict(value)
             given = entry.get("resource") or entry.get("title") or "source without an address in the base"
-            kind, resource, title = self.resource(str(given))
+            kind, resource, title = self.resource(rel, str(given))
             entry["resource"] = resource
             if title:
                 entry.setdefault("title", title)
@@ -637,18 +643,18 @@ class Converter:
                 value = value[0]
             if isinstance(value, list):         # [[Note]] without quotes is a list in a list
                 value = f"[[{', '.join(map(str, value))}]]"
-            kind, resource, title = self.resource(str(value).strip())
+            kind, resource, title = self.resource(rel, str(value).strip())
             entry = {"resource": resource, **({"title": title} if title else {})}
         self.sources[kind] += 1
         return entry
 
-    def resource(self, value):
-        """(kind, resource, title or None) for a source as the note names it."""
+    def resource(self, rel, value):
+        """(kind, resource, title or None) for a source as the note `rel` names it."""
         if re.fullmatch(r"(?:[A-Za-z][\w+.-]*://|(?:doi|urn|mailto):)\S+", value):
             return "url", value, None
         link = WIKILINK.fullmatch(value)
         path = value.removeprefix("content/")
-        note = (self.names.find(split_link(link[2])[0]) if link
+        note = (self.names.find(split_link(link[2])[0], rel) if link
                 else path[:-3] if path.endswith(".md") and path[:-3] in self.names.paths else None)
         if note and note + ".md" in self.exported:
             return "note", "/" + quote(note + ".md"), None

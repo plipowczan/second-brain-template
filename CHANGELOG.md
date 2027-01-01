@@ -19,8 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
     as its own source. Now such a link leads to no note.
   - *Moving a note with `/b:refactor`.* Its own links with `./` or `../`, such as `[[../_raw/talk]]` or
     `![[./plan.png]]`, stayed as they were and led to nothing from the new folder. Now they get the
-    path, `[[_raw/talk]]`. One kind still stays as it is: a link to a note whose name another note
-    has, when `graph.md` shows that other one for it.
+    path, `[[_raw/talk]]`.
   - *A link with other letters.* `[[old]]` leads to the note `Old` in Obsidian and in lint, but
     `/b:refactor` left it behind, broken. Now a rename, a move and a merge treat it like `[[Old]]`. A
     note whose name is written just like the link comes first. With a retired `Old` and a note `old` in
@@ -31,6 +30,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   to it whose name only a link to a template or a source had. Both are right. If you moved a note
   before, look at its links that start with `./` or `../`: lint does not report one to a note or a
   picture.
+- **A link with `./` or `../` leads to the note with that path, also when another note has the same
+  name.** With `AI/New` and `DEV/New`, the link `[[../DEV/New]]` in a note in `AI/` was read by its name
+  alone. Obsidian writes such links when "New link format" is "Relative path to file".
+  - *`graph.md` and `/b:export --okf`* took it for a link to `AI/New`, the first note with the name. Now
+    both follow the path. A path that no note has is read by its name, as before.
+  - *`/b:refactor`* went by that too. Renaming or merging `AI/New` changed the link to the other note as
+    well, and renaming or moving `DEV/New` left it behind. Now each link goes with its own note. When a
+    note gets a path that such a link names but had no note until then, the link still leads to the note
+    it led to before.
+
+  Existing bases: run `/b:reindex` after the upgrade. In a base with two notes of one name, `graph.md`
+  may then show a link at the other one of the two. If you renamed or merged one of two such notes
+  before, look at the links to it: some may have meant the other note, and `/b:lint` does not report
+  them. The history in git shows how they were written.
 
 ## [0.9.1] - 2027-01-01
 

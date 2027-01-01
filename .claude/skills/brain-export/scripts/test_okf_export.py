@@ -571,6 +571,17 @@ class Sources(Base):
                 self.assertEqual(self.sources(lines), want)
                 shutil.rmtree(self.area / "copy")
 
+    def test_a_path_from_the_folder_of_the_note(self):
+        """It names one of two notes with the name, in the header and in the text."""
+        self.put("A/Sage leaf.md", note())
+        for source, path in ("./Sage leaf", "/HERBS/Sage%20leaf.md"), ("../A/Sage leaf", "/A/Sage%20leaf.md"):
+            with self.subTest(source):
+                self.put("TEXT/Two.md", note("[[../HERBS/Sage leaf|one]] [[../A/Sage leaf|other]]\n"))
+                self.assertEqual(self.sources(f"source: '[[{source}]]'\n"), [{"resource": path}])
+                self.assertIn("[one](../HERBS/Sage%20leaf.md) [other](../A/Sage%20leaf.md)",
+                              (self.area / "copy/TEXT/Two.md").read_text(encoding="utf-8"))
+                shutil.rmtree(self.area / "copy")
+
     def test_a_source_with_the_name_of_a_note(self):
         """A note is often named after its source: the link is to that file, not to the note."""
         for name, text in (("Sage leaf", "Sage leaf"), ("No such note", "No such note"),
@@ -714,6 +725,7 @@ class SameNoteAsGraph(Base):
         self.put("B/Twin.md", note("One.\n"))
         self.put("a/Twin.md", note("Two.\n"))
         self.put("C/Twin.md", note("Three.\n"))
+        self.put("S/Twin.md", note("Four.\n"))
         self.put("C/Źródło wiedzy.md", note())
         self.put("C/Guide to AGENTS.md.md", note())
         self.put("C/Held.md", note(draft="true"))
@@ -721,9 +733,10 @@ class SameNoteAsGraph(Base):
         self.put("C/plant.md", note())
         targets = ["Twin", "C/Twin", "X/Twin", "a/Twin", "Źródło wiedzy", "Guide to AGENTS.md",
                    "Held", "Nope", "templates/plant", "Twin.md", "S/Start", "C/Źródło wiedzy",
-                   "plant", "../templates/plant", "_raw/x/plant", "ATTACHMENTS/plant", "_graveyard/plant"]
+                   "plant", "../templates/plant", "_raw/x/plant", "ATTACHMENTS/plant", "_graveyard/plant",
+                   "../B/Twin", "./Twin", "../c/Twin", "../X/Twin", "./B/Twin", "../S/../C/Twin", "../"]
         self.put("S/Start.md", note("".join(
-            f"[[{t}{tail}]]\n" for t, tail in zip(targets, ["", "|x", "#H", "#^b", "\\|y"] * 4))))
+            f"[[{t}{tail}]]\n" for t, tail in zip(targets, ["", "|x", "#H", "#^b", "\\|y"] * 5))))
         (self.root / "content/_indexes").mkdir()
         r = subprocess.run([sys.executable, str(BUILD_INDEXES)], cwd=self.root,
                            capture_output=True, text=True)
@@ -736,9 +749,9 @@ class SameNoteAsGraph(Base):
         names = okf.Names(notes)
         for target, node in zip(targets, shown):
             with self.subTest(target):
-                self.assertEqual(names.find(target), node if node + ".md" in notes else None)
+                self.assertEqual(names.find(target, "S/Start"), node if node + ".md" in notes else None)
         # Where graph.md shows no note, letter case does not count, as in lint.
-        self.assertEqual(names.find("źródło WIEDZY"), "C/Źródło wiedzy")
+        self.assertEqual(names.find("źródło WIEDZY", "S/Start"), "C/Źródło wiedzy")
 
     def test_notes_are_the_nodes_of_graph_md(self):
         for path in ("A/One.md", "_raw/a.md", "A/_x.md", "A/x.template.md", "templates/t.md",

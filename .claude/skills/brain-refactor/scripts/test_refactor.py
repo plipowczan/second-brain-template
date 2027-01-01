@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -909,10 +910,14 @@ class LinksToNotesInSuchAFolder(Base):
         self.check({"DEV/T": "[[AI/templates/Invoice#h]]"})
 
     def test_a_folder_a_link_cannot_hold(self):
+        """The name alone is enough, unless another note has it."""
         self.start("ZED/x")
-        self.put({"C#/templates/Bill.md": b"x\n", "C#/Q.md": b"[[./templates/Bill]]"})
+        self.put({"C#/templates/Bill.md": b"x\n", "C#/Q.md": b"[[./templates/Bill]]", "AI/Bill.md": b"x\n"})
         self.assertIn('no link can lead to "C#/templates/Bill"',
                       self.refused(refactor.move, "C#/Q", "ZED"))
+        (self.root / "AI/Bill.md").unlink()
+        refactor.move("C#/Q", "ZED", root=str(self.root))
+        self.assertEqual(self.files()["ZED/Q.md"], b"[[Bill]]")
 
     def test_a_link_is_no_path_on_the_disk(self):
         """`\\\\host\\share` in a note would make Windows ask another computer."""
@@ -975,14 +980,83 @@ class TheRelativeLinksOfAMovedNote(Base):
                          ["[[_graveyard/Old]]"])
 
     def test_a_name_that_two_notes_have(self):
-        """`graph.md` reads such a link by its name alone. Where that gives the note with the path,
-        the link gets the path; where it gives the other one, nothing says which is right."""
         self.assertEqual(self.after(refactor.move, "DEV/Sub", ["[[./New]]", "[[../DEV/New]]"],
-                                    "AI/New", "DEV/New"), ["[[AI/New]]", "[[../DEV/New]]"])
+                                    "AI/New", "DEV/New"), ["[[AI/New]]", "[[DEV/New]]"])
 
     def test_a_folder_a_link_cannot_hold(self):
         self.assertEqual(self.after(refactor.move, "DEV", ["[[./Best]]", "![[./deep.png]]"],
                                     "C#/Best", src="C#/Main"), ["[[Best]]", "![[deep.png]]"])
+
+
+class ARelativeLinkAndTwoNotesWithTheName(Base):
+    """`[[../DEV/New]]` in a note in `AI/` leads to `DEV/New`, also when there is an `AI/New`, which
+    comes first for the name alone. So `graph.md` shows it, and so does Obsidian."""
+
+    PAIR = {"AI/New.md": b"x\n", "DEV/New.md": b"x\n", "AI/Target.md": b"x\n",
+            "AI/Q.md": b"[[../DEV/New]] [[./New|it]] [[New]]", "DEV/Q.md": b"[[./New#h]] [[../AI/New]]",
+            "ZED/x.md": b"x\n", "Top.md": b"[[./DEV/New]] [[./AI/New]]"}
+
+    def after(self, action, old, new, notes=None):
+        """The links of every note that has some, without the brackets, after this."""
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.put(notes or self.PAIR)
+        action(old, new, root=str(self.root))
+        return {p: re.findall(r"\[\[(.*?)\]\]", data.decode()) for p, data in self.files().items()
+                if b"[[" in data}
+
+    def test_the_first_of_the_two_is_renamed(self):
+        self.assertEqual(self.after(refactor.rename, "AI/New", "Fresh"), {
+            "AI/Q.md": ["../DEV/New", "AI/Fresh|it", "Fresh"], "DEV/Q.md": ["./New#h", "AI/Fresh"],
+            "Top.md": ["./DEV/New", "AI/Fresh"]})
+
+    def test_the_other_one_is_renamed(self):
+        self.assertEqual(self.after(refactor.rename, "DEV/New", "Fresh"), {
+            "AI/Q.md": ["DEV/Fresh", "./New|it", "New"], "DEV/Q.md": ["DEV/Fresh#h", "../AI/New"],
+            "Top.md": ["DEV/Fresh", "./AI/New"]})
+
+    def test_a_merge(self):
+        self.assertEqual(self.after(refactor.relink, "AI/New", "Target"), {
+            "AI/Q.md": ["../DEV/New", "Target|it", "Target"], "DEV/Q.md": ["./New#h", "Target"],
+            "Top.md": ["./DEV/New", "Target"]})
+        self.assertEqual(self.after(refactor.relink, "DEV/New", "Target"), {
+            "AI/Q.md": ["Target", "./New|it", "New"], "DEV/Q.md": ["Target#h", "../AI/New"],
+            "Top.md": ["Target", "./AI/New"]})
+
+    def test_a_move(self):
+        self.assertEqual(self.after(refactor.move, "DEV/New", "ZED"), {
+            "AI/Q.md": ["ZED/New", "./New|it", "New"], "DEV/Q.md": ["ZED/New#h", "../AI/New"],
+            "Top.md": ["ZED/New", "./AI/New"]})
+
+    def test_the_list(self):
+        self.put(self.PAIR)
+        found = refactor.links("DEV/New", root=str(self.root))["links"]
+        self.assertEqual(sorted(found.values()), [["[[../DEV/New]]"], ["[[./DEV/New]]"], ["[[./New#h]]"]])
+
+    def test_another_note_gets_the_path(self):
+        """No note had that path, so the link was read by its name. It still leads to that note."""
+        for action, old, new, x in (refactor.rename, "X", "New", "DEV/X"), (refactor.move, "ZED/New", "DEV", "ZED/New"):
+            with self.subTest(action.__name__):
+                got = self.after(action, old, new, {
+                    "AI/New.md": b"x\n", f"{x}.md": b"x\n", "DEV/y.md": b"x\n",
+                    "AI/Q.md": b"[[../DEV/New]] [[./New]]", "DEV/Q.md": b"[[./New]]"})
+                self.assertEqual(got, {"AI/Q.md": ["AI/New", "./New"], "DEV/Q.md": ["AI/New"]})
+
+    def test_a_note_that_was_retired(self):
+        """`[[./Old]]` in `DEV/` has the path that note had, so a merge of it means that link. Another
+        one may mean either."""
+        notes = {"_graveyard/DEV/Old.md": b"x\n", "AI/Old.md": b"x\n", "AI/Target.md": b"x\n",
+                 "DEV/Q.md": b"[[./Old]]", "AI/Q.md": b"[[../DEV/Old]] [[./Old]]"}
+        self.assertEqual(self.after(refactor.relink, "_graveyard/DEV/Old", "Target", notes),
+                         {"DEV/Q.md": ["Target"], "AI/Q.md": ["Target", "./Old"]})
+        with self.assertRaisesRegex(refactor.RefactorError, r"\[\[\./Old\]\]"):
+            self.after(refactor.relink, "_graveyard/DEV/Old", "Target", {**notes, "ZED/Q.md": b"[[./Old]]"})
+
+    def test_letter_case(self):
+        """It counts for the path when a note has the name as it is written, as for `[[dev/New]]`."""
+        got = self.after(refactor.rename, "AI/New", "Fresh", {
+            **self.PAIR, "AI/Q.md": b"[[../dev/New]] [[../dev/new]]", "ZED/Q.md": b"[[dev/New]] [[dev/new]]"})
+        self.assertEqual(got["AI/Q.md"], ["AI/Fresh", "../dev/new"])
+        self.assertEqual(got["ZED/Q.md"], ["AI/Fresh", "dev/new"])
 
 
 class LetterCase(Base):

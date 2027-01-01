@@ -7,6 +7,7 @@ vault-map.md, catalog.md, graph.md per CLAUDE.md "Navigation Protocol".
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import sys
 import datetime
@@ -226,12 +227,17 @@ for n in notes:
     stem_map.setdefault(n["stem"], n["relpath"])
 
 
-def resolve(raw: str) -> str:
-    """The note a link leads to: the one with this path, else the first one with its last part
-    as the name. A path into a folder such as templates/ names a file there and no note, so it
-    stays as it is written, like the target of any link that leads to none."""
+def resolve(raw: str, at: str) -> str:
+    """The note a link in the note `at` leads to: the one with this path, else the first one with
+    its last part as the name. With `./` or `../` in front the path starts at the folder of `at`.
+    A path into a folder such as templates/ names a file there and no note, so it stays as it is
+    written, like the target of any link that leads to none."""
     if raw in path_set:
         return raw
+    if raw.startswith(("./", "../")):
+        near = posixpath.normpath(posixpath.join(posixpath.dirname(at), raw))
+        if near in path_set and near.split("/")[-1] == raw.split("/")[-1]:  # not `../`, a folder
+            return near
     top, *rest = re.sub(r"^(\.\.?/)+", "", raw).split("/")
     if rest and (top in FILE_FOLDERS or top.startswith(".")):
         return raw
@@ -248,7 +254,7 @@ edge_count = 0
 for n in notes:
     outs = []
     for raw in n["links"]:
-        tgt = resolve(raw)
+        tgt = resolve(raw, n["relpath"])
         outs.append(tgt)
         edge_count += 1
         if tgt in path_set:
