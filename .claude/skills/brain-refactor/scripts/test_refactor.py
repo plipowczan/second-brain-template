@@ -407,6 +407,12 @@ class ANameThatAnotherNoteHas(Graph):
         refactor.rename("Fresh", "Old", root=str(self.root))
         self.assertEqual(self.now(), [("[[Old]]", "DEV/Old")] * 2)
 
+    def test_two_retired_notes(self):
+        """The indexes know neither. `[[Old]]` led to the renamed one, and gets its folder."""
+        self.start(["[[Old]]"], "_graveyard/Old", "_graveyard/A/New")
+        refactor.rename("Old", "New", root=str(self.root))
+        self.assertEqual(self.now()[0][0], "[[_graveyard/New]]")
+
     def test_a_name_no_other_note_has(self):
         self.start(["[[Old]]", "[[DEV/Old]]"], "DEV/Old")
         self.assertNotIn("same_name", self.renamed("Old", "New", ["[[New]]", "[[DEV/New]]"]))
@@ -571,6 +577,16 @@ class AFolderALinkCannotHold(Graph):
         self.kept(refactor.move, "AI/New", "C#", ["[[New]]", "[[New]]"])
         self.start(["[[Old]]", "[[AI/Old]]"], "C#/Old")
         self.kept(refactor.rename, "Old", "New", ["[[New]]", "[[New]]"])
+
+    def test_signs_that_do_not_end_a_link(self):
+        """A new name may not hold `^` or `[`, but a note may have one, and `graph.md` reads links
+        to it. Such a link must not stop a change, and neither must such a folder."""
+        links = ["[[A^b]]", "[[DEV/A[b]]", "[[Old]]"]
+        self.start(links, "DEV/A^b", "DEV/A[b", "AI/Old")
+        self.kept(refactor.rename, "Old", "New", [*links[:2], "[[New]]"])
+        self.kept(refactor.move, "A^b", "AI", [*links[:2], "[[New]]"])
+        self.start(["[[New]]"], "AI/New", "DEV/New", "C^/Note")
+        self.kept(refactor.move, "AI/New", "C^", ["[[C^/New]]"])
 
     def test_the_folder_is_needed(self):
         for action, old, new, notes in (

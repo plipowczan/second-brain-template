@@ -21,7 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
     name in `_graveyard/`, to none. Now the links come first. The file moves only when `graph.md`
     shows no link to the note any more. Where no other note takes its place, the text of the
     link stays.
-  - *Bringing a retired note back.* `/b:refactor` does it with `move` too.
+  - *Bringing a retired note back.* `/b:refactor` does it with `move` too. The text in
+    `content/_graveyard/.gitkeep` of your base may still say to move the file by hand.
 
   A rename now also corrects the folder in a link when the note is in another one, as after an
   earlier `git mv`. When a link would need a folder whose name it cannot hold, such as `C#`, the

@@ -68,6 +68,9 @@ all or nothing, and undoes what it did. `move` is the same function with another
   `graph.md`, but it names a folder the note is not in, and a second `New` would take it over.
 - `rename` now does the same. `[[Gone/Old]]`, which leads to `DEV/Old`, became `[[Gone/New]]` and
   becomes `[[DEV/New]]`. Bases have such links from moves with `git mv`.
+- A folder with `#`, `|` or `]` breaks the link, so it is refused when the link needs it. `^` and
+  `[` are refused in a *new* name only: `graph.md` and lint read them, and a base may have such a
+  note or folder. One link to it must not stop every rename and move.
 
 ### The decision: links to a retired note without a replacement
 
@@ -100,6 +103,8 @@ None.
 - `refactor.py` and `test_refactor.py` (brain-refactor), `tests/run_tests.py`.
 - `SKILL.md` of brain-refactor and brain-curate, and the Codex stub of brain-curate, whose
   description changes.
+- `content/_graveyard/.gitkeep` says how to bring a note back. It is seeded, so an existing base
+  keeps its text.
 - `CHANGELOG.md`: an entry under `[Unreleased]`.
 - `rename` does what it did, apart from links with a folder the note is not in and folders with a
   sign a link cannot hold.

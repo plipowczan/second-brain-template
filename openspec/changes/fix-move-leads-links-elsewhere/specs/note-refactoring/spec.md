@@ -60,10 +60,9 @@ takes.
 ### Requirement: A folder in a link is the folder of the note
 
 When `refactor.py rename` or `refactor.py move` changes a link that had a folder, the link SHALL
-name the folder the note is in afterwards. They SHALL NOT write a link with a folder that holds
-`#`, `^`, `|`, `[` or `]`, or has a blank at an end of the path. They SHALL then write the name
-alone when it leads to the note, and otherwise change nothing, exit with code 2, and print the path
-of the note.
+name the folder the note is in afterwards. They SHALL NOT write a link with a folder that holds `#`,
+`|` or `]`, or has a blank at an end of the path. They SHALL then write the name alone when it leads
+to the note, and otherwise change nothing, exit with code 2, and print the path of the note.
 
 #### Scenario: A folder the note is not in
 - **WHEN** `content/DEV/Old.md` is the only note with that name, a note has the link `[[Gone/Old]]`, and `Old` is renamed to `New`
@@ -72,6 +71,10 @@ of the note.
 #### Scenario: A folder with a hash, and one note with the name
 - **WHEN** `content/AI/New.md` is the only note with that name, a note has the link `[[AI/New]]`, and it is moved to `C#`
 - **THEN** the link is `[[New]]`
+
+#### Scenario: A link to another note with a caret in its name
+- **WHEN** `content/DEV/A^b.md` exists, a note has the link `[[A^b]]`, and another note is renamed or moved
+- **THEN** the script changes that note, and the link stays
 
 #### Scenario: A folder with a hash, and two notes with the name
 - **WHEN** `content/C#/Old.md` and `content/AI/New.md` exist, a note has the link `[[Old]]`, and `Old` is renamed to `New`

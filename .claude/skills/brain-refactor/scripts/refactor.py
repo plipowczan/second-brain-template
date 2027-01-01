@@ -52,6 +52,7 @@ UNLISTED = {"_raw", "_indexes", "_outputs", "_graveyard", "templates", ".obsidia
 WIKILINK = re.compile(r"\[\[([^\]]+)\]\]")
 TARGET_END = re.compile(r"\\?\||#")  # an alias, in a table after `\|`, or a heading
 PATH_SIGNS, LINK_SIGNS = "/\\:", "#^|[]"
+LINK_ENDS = "#|]"  # the ones that break a link; the others are refused in a new name only
 
 
 class RefactorError(Exception):
@@ -245,7 +246,7 @@ def apply(changes, src=None, dst=None):
 
 def holds(link):
     """Whether a link with this target is read as it is written."""
-    return link == link.strip() and not any(s in link for s in LINK_SIGNS)
+    return link == link.strip() and not any(s in link for s in LINK_ENDS)
 
 
 def check_new(new, signs, advice):
@@ -303,13 +304,13 @@ def place_at(dst, src, files, old, root):
         if note != src:
             links.append(note)
         else:  # with the folder when the link has one, or another note has the name
-            note, links = dst, [dst, name] if same or "/" in target else [name]
+            note, links = dst, [dst, name] if same or "/" in target else [name, dst]
         for link in links:
             if after(link) == note and holds(link):
                 return link
         raise RefactorError(
             f'nothing was changed: no link can lead to "{note}". It needs the folder, because '
-            f"another note has the name, and it cannot hold {' '.join(LINK_SIGNS)} or a blank at "
+            f"another note has the name, and it cannot hold {' '.join(LINK_ENDS)} or a blank at "
             "an end. Give the folder or one of the notes another name first")
 
     changes = plan(files, change, old, src, name)
