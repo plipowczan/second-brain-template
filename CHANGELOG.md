@@ -18,9 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
     a rename, changes every link or none.
   - *Retiring a note with `/b:curate`.* The file went to `_graveyard/` first and its links were
     repaired afterwards, when they already led to the other note, or, with an older note of that
-    name in `_graveyard/`, to none. Now the links come first. The file moves only when `graph.md`
-    shows no link to the note any more. Where no other note takes its place, the text of the
-    link stays.
+    name in `_graveyard/`, to none. Now the links come first. The file moves only when no link
+    leads to the note any more. A new command says so, `refactor.py links --old "AI/Old"`. It also
+    finds links in a frontmatter, which `graph.md` does not show. Where no other note takes its
+    place, the text of the link stays.
   - *Bringing a retired note back.* `/b:refactor` does it with `move` too. The text in
     `content/_graveyard/.gitkeep` of your base may still say to move the file by hand.
 

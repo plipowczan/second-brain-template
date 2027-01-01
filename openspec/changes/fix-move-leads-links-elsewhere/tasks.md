@@ -16,6 +16,9 @@ No `design.md`: the decisions are in `proposal.md`.
 - [x] 1.2 `refactor.py`: `place_at` holds what `rename` and `move` share, `move` checks the folder.
 - [x] 1.3 Checks in `tests/run_tests.py`: a move of one of two notes, with `graph.md`, and a folder
       that does not exist.
+- [x] 1.4 Tests of `links`, failing before 1.5: links in a frontmatter and in a table, a note that is
+      not UTF-8, two notes with the name; the same links as `relink` changes.
+- [x] 1.5 `refactor.py`: `links`, and a check in `tests/run_tests.py`.
 
 ## 2. Instructions, CHANGELOG and checks
 

@@ -21,8 +21,9 @@ file name. That holds only while no other note has the name.
 
 - **`refactor.py move --old <note> --to <folder>`** moves a note and leaves every link at its note,
   all of it or nothing, as `rename` does. `SKILL.md` no longer tells anyone to use `git mv`.
-- **`/b:curate` changes the links first.** Then `graph.md` has to show no link to the note, and only
-  then the file goes to `_graveyard/`. A note is brought back with `move`.
+- **`/b:curate` changes the links first.** Then no link may lead to the note, and only then the file
+  goes to `_graveyard/`. A note is brought back with `move`.
+- **`refactor.py links --old <note>`** lists the links that lead to a note, and changes nothing.
 - **A link with a folder gets the folder the note is in**, after `move` and after `rename`.
 - **A link is never given a folder it cannot hold.** `[[C#/New]]` is read as a heading in `C`. When
   the name alone leads to the note, it is used. When it does not, the command refuses.
@@ -77,15 +78,27 @@ all or nothing, and undoes what it did. `move` is the same function with another
 The old text said "repair or stub" and not what a stub is. Now the text of the link takes its
 place. A link left as it is would be broken, or lead to the other note of that name.
 
-`graph.md` is the check, not the exit code: it shows a link that was overlooked, whoever changed
-them.
+### The decision: a list from the script, not from `graph.md`
+
+Somebody has to know which links to turn into text, and that none was overlooked. `graph.md` cannot
+say it, because `build_indexes.py` reads links in the body of a note only:
+
+- With `related: "[[AI/Old]]"` in a frontmatter it has no line `AI/Old <- …`. The file would move,
+  and the link would mean `DEV/Old`. `/b:lint` reports nothing.
+- A note that is not UTF-8 is in the indexes with its file name alone.
+
+`relink` has neither problem: it reads whole files and refuses when it cannot read one. `links`
+reads the same way, so it finds what `relink` would change. It leaves out the links of the note
+itself, which go with it. Searching by hand for the name was the smaller change, but `[[Old]]` may
+mean another `Old`, and the script knows which.
 
 Non-goals:
 
 - `[[old]]` for a note `Old`. Lint and Obsidian take it, `graph.md` does not.
 - Links that an earlier move or retirement left in the wrong place. `CHANGELOG.md` says how to find
   them.
-- A command that turns links into text. The agent does it, and `graph.md` shows what is left.
+- A command that turns links into text. The agent does it, and `links` shows what is left.
+- Links in a frontmatter in `graph.md`. That would change the indexes of every base.
 - Markdown links with a path, `[text](../AI/New.md)`. The indexes do not read them.
 
 ## Capabilities
@@ -96,7 +109,8 @@ None.
 
 ### Modified Capabilities
 
-- `note-refactoring`: moving a note, the folder in a link, and the order in which a note is retired.
+- `note-refactoring`: moving a note, the folder in a link, the list of links to a note, and the
+  order in which a note is retired.
 
 ## Impact
 

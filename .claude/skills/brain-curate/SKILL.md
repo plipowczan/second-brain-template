@@ -72,17 +72,19 @@ change and ends with code 0, and `/b:lint` does not report the link.
      `python .claude/skills/brain-refactor/scripts/refactor.py relink --old "AI/Old" --new "<that note>"`.
      Always give the path below `content/`, or `./Old` for a note in `content/` itself. When it
      refuses, leave the note where it is and follow "When the script refuses" in `/b:refactor`.
-   - No note does: put the text of each link in its place, `it` for `[[AI/Old|it]]` and `Old` for
-     `[[Old]]`. The line `AI/Old <- …` in `graph.md` names the notes with such links, and the line
-     `<note> -> …` the notes its links lead to, in their order: `[[Old]]` may mean another `Old`,
-     and that link stays.
-2. **Check.** Run `/b:reindex`. `graph.md` must have no line `AI/Old <- …` any more, unless it
-   names only `AI/Old` itself. Until then the file stays.
+   - No note does: list the links with
+     `python .claude/skills/brain-refactor/scripts/refactor.py links --old "AI/Old"`,
+     and put the text of each one in its place, `it` for `[[AI/Old|it]]` and `Old` for `[[Old]]`,
+     in a frontmatter too. Change only the links in the list: others with the same name lead to
+     another note.
+2. **Check.** The same `links` command must print `{"links": {}}`. Until then, and when it refuses
+   because a note cannot be read, the file stays. Do not check in `graph.md`: it shows no link in a
+   frontmatter and none of a note that is not UTF-8.
 3. **Move the file** to `content/_graveyard/`, preserving its folder name as a prefix if needed
    to avoid collisions; preserve all frontmatter and add `archived: YYYY-MM-DD` and
    `archived-reason: "<reasons joined>"`.
 
-With several notes, do step 1 for all of them, then steps 2 and 3 once.
+With several notes, do step 1 for all of them, then steps 2 and 3 for each.
 
 After mutations, update all three indexes per CLAUDE.md auto-update rules (remove
 archived notes from counts, catalog entries, graph nodes/edges). Optionally run
@@ -113,8 +115,8 @@ missing, skip the row and say so.
 
 Curate goes wrong when a file is moved before its links are changed, and when a quiet note is
 taken for a stale one: old and without links is a reason to look at a note, not proof that it is
-wrong. Right: the report says why, the owner confirmed each note, and `graph.md` showed no link to
-it before its file moved.
+wrong. Right: the report says why, the owner confirmed each note, and `links` found none to it
+before its file moved.
 
 ## Closing message
 

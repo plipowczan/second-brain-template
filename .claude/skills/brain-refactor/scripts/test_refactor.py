@@ -599,6 +599,68 @@ class AFolderALinkCannotHold(Graph):
                               self.refused(action, old, new))
 
 
+class TheLinksToANote(Base):
+    """`/b:curate` turns the links to a note into text before the note is retired. `graph.md` does
+    not name all of them: it reads no frontmatter and no note that is not UTF-8."""
+
+    NOTES = {"AI/Old.md": b"[[Old]]\n", "DEV/Old.md": b"x\n",
+             "L/Body.md": b"[[DEV/Old]] [[Old]]\n\n| [[AI/Old#h\\|it]] |\n[[Old]]\n",
+             "L/Head.md": b'---\nrelated: "[[AI/Old]]"\n---\nx\n',
+             "L/Other.md": b"[[DEV/Old]] [[New]] Old\n",
+             "_graveyard/Gone.md": b"[[AI/Old]]\n"}
+
+    def links(self, old):
+        before = self.files()
+        result = refactor.links(old, root=str(self.root))
+        self.assertEqual(self.files(), before)
+        return {p.split("/content/")[1]: found for p, found in result["links"].items()}
+
+    def test_every_note_with_one(self):
+        """Not the note itself: its own links go with it."""
+        self.put(self.NOTES)
+        self.assertEqual(self.links("AI/Old"), {
+            "L/Body.md": ["[[Old]]", "[[AI/Old#h\\|it]]", "[[Old]]"],
+            "L/Head.md": ["[[AI/Old]]"], "_graveyard/Gone.md": ["[[AI/Old]]"]})
+        self.assertEqual(self.links("DEV/Old"),
+                         {"L/Body.md": ["[[DEV/Old]]"], "L/Other.md": ["[[DEV/Old]]"]})
+
+    def test_none(self):
+        self.put({"AI/Old.md": b"[[Old]]\n", "L/Other.md": b"Old\n"})
+        self.assertEqual(self.links("Old"), {})
+
+    def test_the_same_links_as_relink_changes(self):
+        """Once they are changed there is nothing left, whichever of the two did it."""
+        self.put(self.NOTES)
+        found = self.links("AI/Old")
+        changed = refactor.relink("AI/Old", "New", root=str(self.root))["changed"]
+        self.assertEqual({p.split("/content/")[1] for p in changed}, {*found, "AI/Old.md"})
+        self.assertEqual(self.links("AI/Old"), {})
+
+    def test_a_note_that_cannot_be_read(self):
+        self.put({**self.NOTES, "L/CodePage.md": "\u017c [[AI/Old]]".encode("cp1250")})
+        self.assertIn("content/L/CodePage.md: not UTF-8 (line 1)",
+                      self.refused(refactor.links, "AI/Old"))
+
+    def test_which_note_is_meant(self):
+        self.put(self.NOTES)
+        self.assertIn("AI/Old or DEV/Old", self.refused(refactor.links, "Old"))
+        self.assertIn('no note has the path "Gone/Old"', self.refused(refactor.links, "Gone/Old"))
+        self.assertIn("no note titled 'Nope'", self.refused(refactor.links, "Nope"))
+
+    def test_the_command(self):
+        self.put(self.NOTES)
+
+        def run(old):
+            return subprocess.run([sys.executable, refactor.__file__, "links", "--old", old],
+                                  cwd=self.home, capture_output=True, encoding="utf-8")
+        done = run("DEV/Old")
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(json.loads(done.stdout), {"links": {
+            "content/L/Body.md": ["[[DEV/Old]]"], "content/L/Other.md": ["[[DEV/Old]]"]}})
+        refused = run("Old")
+        self.assertEqual((refused.returncode, refused.stdout), (2, ""))
+
+
 class TheNoteThatIsMerged(Graph):
     """`relink` changes the links that lead to one note. A merge deletes that note next, so a link
     left out is broken, and one to another note with the same name has lost its note."""

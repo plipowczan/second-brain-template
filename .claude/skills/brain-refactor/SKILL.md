@@ -42,6 +42,10 @@ have nothing to do with it. `/b:lint` does not report either.
 `move` does not retire a note: use `/b:curate`. It does bring one back, with
 `--old "_graveyard/Title"`.
 
+`refactor.py links --old "Title"` lists the links that lead to a note, and changes nothing. Use it
+instead of `graph.md` to be sure that there is none: `graph.md` does not show links in a
+frontmatter.
+
 ## When the script refuses
 
 `rename`, `move` and `relink` do all of it or nothing. They end with code 2 and

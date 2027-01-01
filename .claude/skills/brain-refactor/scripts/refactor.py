@@ -7,14 +7,16 @@ Primitives:
   move    — put a note into another folder that exists, and keep every link at its note.
   relink  — point every wikilink that leads to one note to another one, WITHOUT renaming
             a file (used by the refactor skill to merge notes).
+  links   — list the wikilinks that lead to one note, and the notes they are in. Changes nothing.
 
 Merge and split are orchestrated by the refactor skill on top of these.
 
-Each does all of it or nothing. Every note is read before the first one is written, and a note
+The first three do all of it or nothing. Every note is read before the first one is written, and a note
 that cannot be read, such as one that is not UTF-8, ends the run with its name: it may hold
 links to the old title, and nobody would see them break. When the system refuses a write, or an
 editor saved a note in the meantime, what was written before it is put back. Only the links and
-the title change: line ends stay.
+the title change: line ends stay. `links` reads the same notes and ends in the same way when it
+cannot read one: graph.md shows neither that nor a link in a frontmatter.
 
 Two notes may share a name, in two folders. A link leads to the note graph.md shows for it: the
 one with the path in the link, else the first one with its last part as the name. After a rename
@@ -36,6 +38,7 @@ Usage:
   python refactor.py move --old "Title" --to "FOLDER"
   python refactor.py relink --old "Old Title" --new "Target Title"
   python refactor.py relink --old "FOLDER/Old Title" --new "FOLDER/Target Title"
+  python refactor.py links --old "Title"
 """
 from __future__ import annotations
 
@@ -347,20 +350,38 @@ def move(old, to, root=CONTENT):
     return {"moved": paths, **result}
 
 
+def links(old, root=CONTENT):
+    """{a note: its links that lead to the note `old`, as they are written}. Not that note itself:
+    what it links to goes with it."""
+    files = note_files(root)
+    src = the_note(old, files)
+    lead = leads(files)
+
+    def change(target):
+        return "" if lead(target) == src else None
+
+    def found(text):
+        return [m[0] for m in WIKILINK.finditer(text) if rewrite_text(m[0], change) != m[0]]
+
+    return {"links": {shown(p): found(data.decode("utf-8"))
+                      for p, data, _ in sorted(plan(files, change, old)) if p != files[src]}}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Note surgery with link integrity.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for action, given in ((rename, "--new"), (relink, "--new"), (move, "--to")):
+    for action, given in ((rename, "--new"), (relink, "--new"), (move, "--to"), (links, None)):
         sp = sub.add_parser(action.__name__)
         sp.add_argument("--old", required=True)
-        sp.add_argument(given, required=True, dest="new")
+        if given:
+            sp.add_argument(given, required=True, dest="new")
         sp.set_defaults(action=action)
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # a code page may lack a letter of a file name
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
-        result = args.action(args.old, args.new)
+        result = args.action(*[args.old, args.new] if "new" in args else [args.old])
     except RefactorError as e:
         print(f"refactor error: {e}", file=sys.stderr)
         return 2

@@ -80,12 +80,31 @@ to the note, and otherwise change nothing, exit with code 2, and print the path 
 - **WHEN** `content/C#/Old.md` and `content/AI/New.md` exist, a note has the link `[[Old]]`, and `Old` is renamed to `New`
 - **THEN** the script exits with code 2, prints `no link can lead to "C#/New"`, and no file is changed
 
+### Requirement: The links to a note can be listed
+
+`refactor.py links` SHALL print, under `links`, every note with a link that leads to the given note
+and those links as they are written, in a frontmatter too. It SHALL find the links `relink` would
+change, SHALL leave out those of the given note itself, and SHALL change nothing. It SHALL take the
+note as `rename` takes the old one, and SHALL exit with code 2 when a note cannot be read.
+
+#### Scenario: A link in a frontmatter
+- **WHEN** `content/AI/Old.md` and `content/DEV/Old.md` exist, and the only link of a note is `related: "[[AI/Old]]"` in its frontmatter
+- **THEN** `links` lists that note for `AI/Old`, and not for `DEV/Old`
+
+#### Scenario: A note that is not UTF-8
+- **WHEN** a note is saved in cp1250
+- **THEN** `links` exits with code 2 and names the note with the line
+
+#### Scenario: No link
+- **WHEN** no other note has a link that leads to the note
+- **THEN** it prints `{"links": {}}` and exits with code 0
+
 ### Requirement: A note is retired after its links are changed
 
 `/b:curate` SHALL change the links that lead to a note before it moves the file to `_graveyard/`:
 with `refactor.py relink` and the path of the note when another note takes its place, and into
-their text when none does. It SHALL move the file only when the rebuilt `graph.md` shows no link to
-it from another note. It SHALL bring a note back with `refactor.py move`.
+their text when none does. It SHALL move the file only when `refactor.py links` lists no link to it.
+It SHALL bring a note back with `refactor.py move`.
 
 #### Scenario: One of two notes with a name
 - **WHEN** `content/AI/Old.md` and `content/DEV/Old.md` exist, a note has the links `[[AI/Old]]` and `[[DEV/Old]]`, and `/b:curate` retires `AI/Old` in favour of `New`
@@ -99,6 +118,10 @@ it from another note. It SHALL bring a note back with `refactor.py move`.
 - **WHEN** `content/AI/Old.md` and `content/DEV/Old.md` exist, a note has the links `[[AI/Old|it]]` and `[[DEV/Old]]`, and `/b:curate` retires `AI/Old`
 - **THEN** the first link is the text `it`, and the second one stays
 
-#### Scenario: Relink refuses
-- **WHEN** a note of the base is not UTF-8, so `relink` changes nothing
+#### Scenario: A link in a frontmatter is left
+- **WHEN** the links in the bodies are text by now, and a note has `related: "[[AI/Old]]"` in its frontmatter
+- **THEN** the file stays in its folder until that link is text too
+
+#### Scenario: A note that cannot be read
+- **WHEN** a note of the base is not UTF-8, so `relink` and `links` refuse
 - **THEN** the file stays in its folder, and the owner gets the message
