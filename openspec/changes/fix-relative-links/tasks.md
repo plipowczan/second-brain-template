@@ -26,4 +26,5 @@ No `design.md`: the decisions are in `proposal.md`.
 - [x] 3.3 Checks in `tests/run_tests.py`; both test suites pass;
       `openspec validate fix-relative-links --strict` passes; on random bases no link leads to another
       note than before, and every difference from `main` comes from a relative link with the path of a
-      note: another one than its name gave, or, in a merge of a retired note, the one it gave.
+      note: another one than its name gave, or, in a merge of a retired note, the one it gave, or a
+      link of a note that came back from `_graveyard/`. Such a note has the links it had before.

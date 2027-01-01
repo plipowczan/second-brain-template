@@ -411,14 +411,14 @@ def place_at(dst, src, files, old, root):
     others, paths = other_files(root), {dst if p == src else p for p in files}
     named, named_then = names(files, others), names(paths, others)
     before, after = leads(files), leads(paths)
+    there = others | {p.lower() for p in paths if p != dst}  # every other file, in lower case
 
     def change(written, at):
         then, own = dst if at == src else at, False
         if at == src and RELATIVE.match(written):
             path, later = from_folder(src, written), from_folder(dst, written)
             own = path != later  # it names another one from the new folder
-            if own and src.startswith(RETIRED) and (
-                    later in paths and later != dst or later.lower() in others):
+            if own and src.startswith(RETIRED) and later.lower() in there:
                 return None  # it was written before the note was retired, and is right again
             if own and path.lower() in others:
                 return path if holds(path) else name_of(path)

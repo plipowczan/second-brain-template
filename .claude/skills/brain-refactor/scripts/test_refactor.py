@@ -1057,6 +1057,7 @@ class ARelativeLinkAndTwoNotesWithTheName(Base):
         for src, to, links in (("_graveyard/Q", "DEV", ["./New", "./Sub/Deep", "./pic.png"]),
                                ("_graveyard/Q", "DEV/Sub", ["../New", "./Deep", "../pic.png"]),
                                ("_graveyard/DEV/Q", "DEV", ["./New", "../AI/New"]),
+                               ("_graveyard/Q", "DEV", ["./new", "../ai/NEW", "./PIC.png"]),
                                ("_graveyard/AI/Q", "AI", ["../DEV/New", "./New"])):
             with self.subTest(src):
                 got = self.after(refactor.move, src, to, {

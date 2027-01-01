@@ -71,7 +71,7 @@ each such link that names a note or a file from the new folder.
 
 #### Scenario: A retired note comes back
 - **WHEN** the same two notes exist, `DEV/Q` with the link `[[./New]]` was retired as `_graveyard/Q`, and it is moved to `DEV`
-- **THEN** the link stays, and leads to `DEV/New` again
+- **THEN** the link stays, and leads to `DEV/New` again; so does `[[./new]]`, in other letters
 
 ### Requirement: The path of a retired note means that note
 
