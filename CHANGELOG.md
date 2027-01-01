@@ -8,6 +8,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Fixed
+- **After `/b:refactor` every link leads to the note it led to before.** In four cases the script
+  reported success and left links to the wrong note or to none:
+  - *A new name that another note has.* With `DEV/Old` and `AI/New`, renaming `Old` to `New` made
+    `[[New]]` from `[[Old]]`, which leads to `AI/New`. The other way round, links to the other
+    note led to the renamed one. Now such links get the folder, `[[DEV/New]]`, and the result
+    names the other note.
+  - *A merge of one of two notes with the same name.* It changed the links to both. Now it
+    changes those that lead to the merged note, which you name with its folder, `AI/Old`. The
+    name alone is refused, with the list of these notes, and one in `_graveyard/` counts too. A
+    rename takes the folder as well.
+  - *A link in a table,* `[[Old\|alias]]`, was left behind. Now it is changed like any other, and
+    so is one with blanks, `[[ Old ]]`.
+  - *A new name that a link cannot hold.* `[[C# notes]]` is read as a heading in the note `C`. A
+    new name with `#`, `^`, `|`, `[` or `]`, or with a blank at an end, is now refused, also for
+    the note that others are merged into: rename that one first.
+
+  Existing bases: nothing to do before the upgrade. Links that an earlier run left behind stay as
+  they are:
+  - `/b:lint` lists links in tables to an old name as broken. Ask `/b:refactor` to point the links
+    from the old name to the new one.
+  - If a note has one of these signs in its name, rename it with `/b:refactor`. Then search for the
+    old links, such as `[[C# notes`, and put in the new name.
+  - If you renamed a note to a name that another note has, or merged one of two notes with the
+    same name, look at the links to that name: `/b:lint` does not report one that leads to the
+    wrong note.
 - **A merge with `/b:refactor` points the links to the right one of two notes with the same
   name.** Given the folder of the note, `DEV/New`, it made `[[AI/DEV/New]]` from `[[AI/Old]]`.
   Given the name alone, it wrote a link that may lead to the other note. `/b:lint` reports

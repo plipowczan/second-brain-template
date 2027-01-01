@@ -2,10 +2,10 @@
 """Note surgery with link integrity.
 
 Primitives:
-  rename  — rename a note file, rewrite every wikilink that targets it (keeping
+  rename  — rename a note file, rewrite every wikilink that leads to it (keeping
             |alias and #heading), and update the note's own `title:`.
-  relink  — rewrite wikilink targets across the vault WITHOUT renaming a file
-            (used by the refactor skill to merge notes).
+  relink  — point every wikilink that leads to one note to another one, WITHOUT renaming
+            a file (used by the refactor skill to merge notes).
 
 Merge and split are orchestrated by the refactor skill on top of these.
 
@@ -15,15 +15,21 @@ links to the old title, and nobody would see them break. When the system refuses
 editor saved a note in the meantime, what was written before it is put back. Only the links and
 the title change: line ends stay.
 
---new is a name for `rename`, which refuses one with `/`, `\\` or `:` on every system. `relink`
-points to another note: it takes its name or, as two notes may share one, its path below content/
-without `.md`, such as `AI/New`, or `./New` for a note in content/ itself. It refuses a path that
-leads to no note and a name that several notes have.
+Two notes may share a name, in two folders. A link leads to the note graph.md shows for it: the
+one with the path in the link, else the first one with its last part as the name. After a rename
+every link leads to the note it led to before; where it would lead to another one, it gets the
+folder. The result then names the notes that share the new name, as `same_name`.
+
+--old, and --new of `relink`, is the name of a note or, when several have it, its path below
+content/ without `.md`, such as `AI/New`, or `./New` for a note in content/ itself. A path that
+leads to no note is refused, and so is a name that several notes have. --new of `rename` is a
+name only: one with `/`, `\\` or `:` is refused on every system. Neither takes a new name that a
+link cannot hold: one with `#`, `^`, `|`, `[` or `]`, or with a blank at an end.
 
 Usage:
   python refactor.py rename --old "Old Title" --new "New Title"
   python refactor.py relink --old "Old Title" --new "Target Title"
-  python refactor.py relink --old "Old Title" --new "FOLDER/Target Title"
+  python refactor.py relink --old "FOLDER/Old Title" --new "FOLDER/Target Title"
 """
 from __future__ import annotations
 
@@ -35,7 +41,11 @@ import sys
 
 CONTENT = "content"
 EXCLUDE = {"_raw", "_indexes", "_outputs", "templates", ".obsidian", "ATTACHMENTS"}
+# As in build_indexes.py, at any depth: graph.md and lint leave out the notes in these.
+UNLISTED = {"_raw", "_indexes", "_outputs", "_graveyard", "templates", ".obsidian"}
 WIKILINK = re.compile(r"\[\[([^\]]+)\]\]")
+TARGET_END = re.compile(r"\\?\||#")  # an alias, in a table after `\|`, or a heading
+PATH_SIGNS, LINK_SIGNS = "/\\:", "#^|[]"
 
 
 class RefactorError(Exception):
@@ -55,38 +65,67 @@ def iter_notes(root=CONTENT):
                 yield os.path.join(dp, fn)
 
 
-def find_note(title, root=CONTENT):
-    matches = [p for p in iter_notes(root) if os.path.basename(p)[:-3] == title]
-    if not matches:
-        raise RefactorError(f"no note titled {title!r}")
-    if len(matches) > 1:
-        raise RefactorError(f"ambiguous title {title!r}: {sorted(matches)}")
-    return matches[0]
+def note_files(root=CONTENT):
+    """{path below root, with / and without .md: the file}"""
+    return {os.path.relpath(p, root)[:-3].replace(os.sep, "/"): p for p in iter_notes(root)}
 
 
-def rewrite_link_target(inside, old, new, keep_folder=True):
-    """Given the text inside [[...]], return the rewritten inside if its target
-    basename equals `old`, else None (leave untouched). A renamed note is still in the
-    folder the link may name; another note may be in another one."""
-    target = inside
-    alias = heading = ""
-    if "|" in target:
-        target, rest = target.split("|", 1)
-        alias = "|" + rest
-    if "#" in target:
-        target, rest = target.split("#", 1)
-        heading = "#" + rest
-    base = target.split("/")[-1]
-    if base != old:
+def name_of(path):
+    return path.split("/")[-1]
+
+
+def listed(path):
+    return UNLISTED.isdisjoint(path.split("/")[:-1])
+
+
+def as_given(path):
+    """How --old and --new name the note at a path: `New` alone would be a name."""
+    return path if "/" in path else f"./{path}"
+
+
+def pick(given, paths, or_else=""):
+    """The one of `paths` that --old or --new means, or None when it is a name no note has.
+    Raises when it may mean another one: the links would look right, and lint takes them."""
+    same = [p for p in paths if name_of(p) == given]
+    if len(same) == 1:
+        return same[0]
+    if same:
+        why = f'{len(same)} notes have the name "{given}"'
+    elif not re.search(r"[/\\]", given):
         return None
-    prefix = target[: len(target) - len(base)] if keep_folder else ""
-    return f"{prefix}{new}{heading}{alias}"
+    else:
+        for p in paths:  # as text: a system may take `dev/new` or `..` for the folder
+            if as_given(p) == given:
+                return p
+        why = f'no note has the path "{given}"'
+        same = [p for p in paths if name_of(p) == re.split(r"[/\\]", given)[-1]]
+    way = (f"the one you mean: {' or '.join(sorted(map(as_given, same)))}" if same else
+           f"the path of a note below content/, with / and without .md{or_else}")
+    raise RefactorError(f"nothing was changed: {why}. Give {way}")
 
 
-def rewrite_text(text, old, new, keep_folder=True):
+def leads(paths):
+    """A function that gives the note a link target leads to, or None. It is the one graph.md
+    shows (`resolve` in build_indexes.py). The notes graph.md does not list come last, but a
+    link with the path of such a note leads to it: graph.md takes another one for it."""
+    exact, first = set(paths), {}
+    for p in sorted(paths, key=lambda p: (not listed(p), p.lower())):
+        first.setdefault(name_of(p), p)
+    return lambda target: target if target in exact else first.get(name_of(target))
+
+
+def rewrite_text(text, change):
+    """The text with change(target) for the target of each link, unless that is None. The blanks
+    around it, the heading and the alias stay."""
     def repl(m):
-        out = rewrite_link_target(m.group(1), old, new, keep_folder)
-        return f"[[{out}]]" if out is not None else m.group(0)
+        inside = m.group(1)
+        end = TARGET_END.search(inside)
+        cut = end.start() if end else len(inside)
+        target = inside[:cut].strip()
+        new = change(target) if target else None
+        if new is None:
+            return m.group(0)
+        return f"[[{inside[:cut].replace(target, new, 1)}{inside[cut:]}]]"
     return WIKILINK.sub(repl, text)
 
 
@@ -94,12 +133,12 @@ def shown(path):
     return path.replace("\\", "/")
 
 
-def plan(old, new, root, src=None):
+def plan(files, change, old, src=None, new=None):
     """Every note that has to change, as (path, its bytes now, its bytes then). `src` is the
-    note that gets the new title; without it the links go to another note. Writes nothing;
-    raises when a note cannot be read."""
+    path below content/ of the note that gets the title `new`. Writes nothing; raises when a
+    note cannot be read."""
     changes, not_read = [], []
-    for p in iter_notes(root):
+    for path, p in files.items():
         try:
             with open(p, "rb") as f:
                 data = f.read()
@@ -111,10 +150,10 @@ def plan(old, new, root, src=None):
         except OSError as e:
             not_read.append(f"{shown(p)}: {e.strerror}")
             continue
-        new_txt = rewrite_text(txt, old, new, keep_folder=src is not None)
-        if p == src:
+        new_txt = rewrite_text(txt, change)
+        if path == src:
             new_txt = re.sub(
-                r'(?<![^\r\n])(title:\s*")' + re.escape(old) + r'(")',
+                r'(?<![^\r\n])(title:\s*")' + re.escape(name_of(src)) + r'(")',
                 r"\g<1>" + new + r"\g<2>", new_txt)
         if new_txt != txt:
             changes.append((p, data, new_txt.encode("utf-8")))
@@ -190,29 +229,33 @@ def apply(changes, src=None, dst=None):
         raise RefactorError(text) from e
 
 
-def link_to(new, root):
-    """The target of a link to the note `new`, a name or a path below `root`. Raises when that
-    may be the wrong note: such a link looks right, and lint takes it."""
-    notes = [os.path.relpath(p, root)[:-3].replace(os.sep, "/") for p in iter_notes(root)]
-    paths = sorted(n if "/" in n else f"./{n}" for n in notes
-                   if not n.startswith("_graveyard/"))  # retired
-    name = re.split(r"[/\\]", new)[-1]
-    same = [p for p in paths if p.split("/")[-1] == name]
-    if new == name:
-        if len(same) < 2:
-            return new
-        why = f'{len(same)} notes have the name "{new}"'
-    else:
-        if new in paths:
-            return new.removeprefix("./")
-        why = f'no note has the path "{new}"'
-    way = (f"the one you mean: {' or '.join(same)}" if same else
-           "the path of a note below content/, with / and without .md")
-    raise RefactorError(f"nothing was changed: {why}. Give {way}")
+def check_new(new, signs, advice):
+    """Raise when `new` holds one of these signs, or what no link can hold: a blank at an end."""
+    found = [s for s in signs if s in new]
+    if found:
+        raise RefactorError(f'nothing was changed: the new name "{new}" holds {" ".join(found)}. '
+                            f"{advice} {' '.join(signs)}")
+    if not new or new != new.strip():
+        raise RefactorError(f'nothing was changed: the new name "{new}" is empty or has a blank '
+                            "at an end, and a link is read without it")
 
 
 def relink(old, new, root=CONTENT):
-    changes = plan(old, link_to(new, root), root)
+    check_new(new, LINK_SIGNS, "No link leads to such a note. First rename it, without")
+    files = note_files(root)
+    into = pick(new, [p for p in files if listed(p)])
+    if into is None or name_of(into) == new:
+        into = new  # the name is enough
+    # A note not listed counts here: it may have been retired a moment ago, before its links
+    # were changed, and they are the ones that are meant.
+    src = pick(old, files, ", or the name alone of a note that is gone")
+    lead = leads(files)
+
+    def change(target):
+        note = lead(target)
+        return into if note == src and (src or name_of(target) == old) else None
+
+    changes = plan(files, change, old)
     apply(changes)
     return {"changed": sorted(shown(p) for p, _, _ in changes)}
 
@@ -220,18 +263,35 @@ def relink(old, new, root=CONTENT):
 def rename(old, new, root=CONTENT):
     # Listed, not taken from `os.path`: what is a letter on one system is part of a path on
     # another, and a base moves between them.
-    found = [s for s in "/\\:" if s in new]
-    if found:
-        raise RefactorError(f'nothing was changed: the new name "{new}" holds {" ".join(found)}. '
-                            "It is the name of a note, not a path: leave out / \\ :")
-    src = find_note(old, root)
-    dst = os.path.join(os.path.dirname(src), new + ".md")
-    if os.path.exists(dst):
-        raise RefactorError(f"target already exists: {dst}")
-    changes = plan(old, new, root, src)
-    apply(changes, src, dst)
-    return {"renamed": [shown(src), shown(dst)],
-            "changed": sorted(shown(p) for p, _, _ in changes)}
+    check_new(new, PATH_SIGNS + LINK_SIGNS,
+              "It is the name of a note, and part of links to it: leave out")
+    files = note_files(root)
+    src = pick(old, files)
+    if src is None:
+        raise RefactorError(f"no note titled {old!r}")
+    dst = src[:len(src) - len(name_of(src))] + new
+    dst_file = os.path.join(os.path.dirname(files[src]), new + ".md")
+    if os.path.exists(dst_file):
+        raise RefactorError(f"target already exists: {dst_file}")
+    same = [p for p in files if p != src and listed(p) and name_of(p) == new]
+    before, after = leads(files), leads([dst if p == src else p for p in files])
+
+    def change(target):
+        note, link = before(target), target
+        if note is None or note != src and not listed(note):
+            return None  # no link is pointed at a retired note
+        if note == src:
+            note = dst
+            link = dst if same else target[:len(target) - len(name_of(target))] + new
+        return link if after(link) == note else note
+
+    changes = plan(files, change, old, src, new)
+    apply(changes, files[src], dst_file)
+    result = {"renamed": [shown(files[src]), shown(dst_file)],
+              "changed": sorted(shown(p) for p, _, _ in changes)}
+    if same:
+        result["same_name"] = sorted(map(as_given, same))
+    return result
 
 
 def main(argv=None):
