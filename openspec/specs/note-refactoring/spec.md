@@ -107,8 +107,9 @@ with code 2, and print the new name and each such character it holds.
 `refactor.py relink` SHALL refuse a new name that more than one note has, and one with `/` or `\`
 that is not, letter for letter, the path of a note: below `content/`, without `.md`, with `./`
 before a note in `content/` itself. It SHALL then change nothing, exit with code 2, and print the
-new name and the path of every note with that name. Notes in `_graveyard/` SHALL NOT count. It
-SHALL take every other name, also one with `:`.
+new name and the path of every note with that name. Notes the indexes leave out, such as those in
+`_graveyard/`, SHALL NOT count. It SHALL take every other name that a link can hold, also one with
+`:`.
 
 #### Scenario: The name of two notes
 - **WHEN** `content/AI/New.md` and `content/DEV/New.md` exist and `relink` gets the new name `New`
@@ -140,9 +141,318 @@ included, and keep the heading and the alias.
 - **THEN** the links are `[[DEV/New]]`, `[[DEV/New]]` and `[[DEV/New#h|it]]`, and `graph.md` shows a link to `DEV/New`
 
 #### Scenario: One of the two merged into the other
-- **WHEN** a note has the links `[[New]]`, `[[AI/New]]` and `[[DEV/New]]`, and `relink` goes from `New` to `DEV/New`
+- **WHEN** a note has the links `[[New]]`, `[[AI/New]]` and `[[DEV/New]]`, and `relink` goes from `AI/New` to `DEV/New`
 - **THEN** each of them is `[[DEV/New]]`
 
 #### Scenario: One note, in another folder than the old one
 - **WHEN** `content/DEV/New.md` is the only note with that name, a note has the link `[[AI/Old]]`, and `relink` gets the new name `New`
 - **THEN** the link is `[[New]]`
+
+### Requirement: Links are read as the indexes read them
+
+`refactor.py` SHALL take a link to lead to the note `graph.md` shows for it: the note whose path
+below `content/` is the target, else the first note, by path in lower case, whose name is the last
+part of the target. A target SHALL end at `|`, `\|` or `#`, and blanks around it SHALL NOT count.
+Notes the indexes leave out SHALL come last. A link whose target is the path of such a note SHALL
+lead to that note. When a target is changed, the blanks, the heading, the `\` and the alias SHALL
+stay.
+
+#### Scenario: A link in a table
+- **WHEN** a note has `[[Old\|it]]`, `[[Old#h\|it]]` and `[[Old \| it]]`, and `Old` is renamed to `New`
+- **THEN** the links are `[[New\|it]]`, `[[New#h\|it]]` and `[[New \| it]]`
+
+#### Scenario: A retired note named by its path
+- **WHEN** `content/AI/Old.md` and `content/_graveyard/Old.md` exist, and the first one is renamed
+- **THEN** `[[Old]]` is changed and `[[_graveyard/Old]]` is not
+
+### Requirement: A rename leaves every link at its note
+
+After `refactor.py rename` every link that led to the renamed note, or to a note in the indexes,
+SHALL lead to the same note. A link to the renamed note SHALL name its folder when another note in
+the indexes has the new name. A link to another note SHALL be changed only when it would lead
+elsewhere, and SHALL then name the folder of its note. The result SHALL list the notes that have the
+new name too, under `same_name`, and SHALL NOT have that key when there is none.
+
+#### Scenario: The new name is taken, and the other note comes first
+- **WHEN** `content/DEV/Old.md` and `content/AI/New.md` exist, and `Old` is renamed to `New`
+- **THEN** `[[Old]]` becomes `[[DEV/New]]`, `[[New]]` stays, and `same_name` is `["AI/New"]`
+
+#### Scenario: The new name is taken, and the renamed note comes first
+- **WHEN** `content/AI/Old.md` and `content/DEV/New.md` exist, and `Old` is renamed to `New`
+- **THEN** `[[Old]]` becomes `[[AI/New]]` and `[[New]]` becomes `[[DEV/New]]`
+
+#### Scenario: One of two notes with the old name
+- **WHEN** `content/AI/Old.md` and `content/DEV/Old.md` exist, and `DEV/Old` is renamed to `New`
+- **THEN** `[[DEV/Old]]` becomes `[[DEV/New]]`, and `[[Old]]` and `[[AI/Old]]` stay
+
+#### Scenario: The name of a retired note
+- **WHEN** only `content/_graveyard/Old.md` has the name `Old`, a note has the link `[[Old]]`, and `Fresh` is renamed to `Old`
+- **THEN** that link stays `[[Old]]`
+
+#### Scenario: A name no other note has
+- **WHEN** only a note in `_graveyard/` has the new name, or none
+- **THEN** `[[Old]]` becomes `[[New]]`, `[[DEV/Old]]` becomes `[[DEV/New]]`, and there is no `same_name`
+
+### Requirement: The old name means one note
+
+`refactor.py rename` and `refactor.py relink` SHALL take for the old note its name, or its path
+below `content/`, without `.md`, with `./` before a note in `content/` itself. They SHALL refuse a
+name that several notes have, retired ones included, and a path that is not, letter for letter,
+that of a note. They SHALL then change nothing and print the paths of the notes with that name.
+
+#### Scenario: The name of two notes
+- **WHEN** `content/AI/Old.md` and `content/DEV/Old.md` exist and either command gets the old name `Old`
+- **THEN** it exits with code 2, prints `AI/Old or DEV/Old`, and no file is changed
+
+#### Scenario: A path that leads to no note
+- **WHEN** either command gets the old name `Gone/Old`, `ai/Old`, `./Old` or `AI\Old`, and only `content/AI/Old.md` exists
+- **THEN** it exits with code 2 on every system, and no file is changed
+
+### Requirement: Relink changes the links to one note
+
+`refactor.py relink` SHALL change the links that lead to the old note, and no others. When no note
+has the old name, it SHALL change the links with that name.
+
+#### Scenario: One of two notes is merged
+- **WHEN** the same notes exist, a note has the links `[[Old]]`, `[[AI/Old]]` and `[[DEV/Old]]`, and `relink` goes from `AI/Old` to `New`
+- **THEN** the links are `[[New]]`, `[[New]]` and `[[DEV/Old]]`
+
+#### Scenario: The only note, by its path
+- **WHEN** `content/AI/Old.md` is the only note with that name, and `relink` gets the old name `AI/Old`
+- **THEN** `[[Old]]` and `[[AI/Old]]` are changed
+
+#### Scenario: A note that is gone
+- **WHEN** no note has the name `Old`, and `relink` gets the old name `Old`
+- **THEN** `[[Old]]` and `[[AI/Old]]` are changed
+
+### Requirement: A link can hold the new name
+
+`refactor.py rename` and `refactor.py relink` SHALL refuse a new name that holds `#`, `^`, `|`, `[`
+or `]`, one that is empty, and one that starts or ends with a blank, whether or not a note has it.
+They SHALL then change nothing, exit with code 2, and print the new name and each such sign.
+
+#### Scenario: A hash
+- **WHEN** a note is renamed to `C# notes`
+- **THEN** the script exits with code 2, prints `the new name "C# notes" holds #`, and no file is changed
+
+#### Scenario: A merge into a note with such a name
+- **WHEN** `content/AI/C# notes.md` exists and `relink` gets the new name `C# notes` or `AI/C# notes`
+- **THEN** the script exits with code 2 and says that this note has to be renamed first
+
+#### Scenario: Renaming a note with such a name
+- **WHEN** `content/AI/C# notes.md` is renamed to `C sharp notes`
+- **THEN** the rename succeeds
+
+#### Scenario: A blank at an end
+- **WHEN** the new name is ` New`, `New ` or empty
+- **THEN** the script exits with code 2 and no file is changed
+
+### Requirement: A move leaves every link at its note
+
+After `refactor.py move`, which puts a note into another folder under the same name, every link that
+led to that note, or to a note in the indexes, SHALL lead to the same note. A link to the moved
+note SHALL name its folder when another note in the indexes has the name. A link to another note
+SHALL be changed only when it would lead elsewhere, and SHALL then name the folder of its note.
+
+#### Scenario: The links to the moved note
+- **WHEN** `content/AI/New.md` and `content/DEV/New.md` exist, a note has the links `[[New]]`, `[[AI/New]]` and `[[DEV/New]]`, and `AI/New` is moved to `ZED`
+- **THEN** the links are `[[ZED/New]]`, `[[ZED/New]]` and `[[DEV/New]]`, and `same_name` is `["DEV/New"]`
+
+#### Scenario: The links to the other note
+- **WHEN** `content/DEV/New.md` and `content/ZED/New.md` exist, a note has the link `[[New]]`, and `ZED/New` is moved to `AI`
+- **THEN** the link is `[[DEV/New]]`
+
+#### Scenario: The only note with the name
+- **WHEN** `content/AI/New.md` is the only note with that name, a note has the links `[[New]]` and `[[AI/New]]`, and it is moved to `ZED`
+- **THEN** the links are `[[New]]` and `[[ZED/New]]`, and there is no `same_name`
+
+#### Scenario: A retired note comes back
+- **WHEN** `content/_graveyard/Old.md` and `content/DEV/Old.md` exist, a note has the link `[[Old]]`, and `_graveyard/Old` is moved to `AI`
+- **THEN** the link is `[[DEV/Old]]`
+
+### Requirement: A move works as a rename does
+
+`refactor.py move` SHALL take the old note as `rename` does, and SHALL do all of it or nothing, as
+`rename` does. The result SHALL hold both paths under `moved`, the changed notes under `changed`
+and, when there are any, the other notes with the name under `same_name`.
+
+#### Scenario: The name of two notes
+- **WHEN** `content/AI/New.md` and `content/DEV/New.md` exist and `New` is moved to `ZED`
+- **THEN** the script exits with code 2, prints `AI/New or DEV/New`, and no file is changed
+
+#### Scenario: A write that fails
+- **WHEN** the system refuses to write a note whose link has to change
+- **THEN** `move` exits with code 2, the moved file is back in its folder, and every note is byte for byte as before
+
+### Requirement: A note is moved only into a folder for notes
+
+`refactor.py move` SHALL take for the folder its path below `content/`, letter for letter on every
+system, or `.` for `content/` itself. It SHALL refuse a folder that does not exist, one the indexes
+leave out, such as `_graveyard/`, and one that has a note with the name. It SHALL then change
+nothing, make no folder, and exit with code 2. For the first two it SHALL print the folders it
+takes.
+
+#### Scenario: A folder that does not exist
+- **WHEN** `content/ZED/` exists and a note is moved to `Nope`, `zed`, `ZED/`, `./ZED` or `content/ZED`
+- **THEN** the script exits with code 2 on every system, prints the folders, and no file is changed
+
+#### Scenario: The folder of retired notes
+- **WHEN** a note is moved to `_graveyard`
+- **THEN** the script exits with code 2 and no file is changed
+
+#### Scenario: A folder with a note of that name
+- **WHEN** `content/AI/New.md` and `content/DEV/New.md` exist and `AI/New` is moved to `DEV`
+- **THEN** the script exits with code 2 and both files are as before
+
+### Requirement: A folder in a link is the folder of the note
+
+When `refactor.py rename` or `refactor.py move` changes a link that had a folder, the link SHALL
+name the folder the note is in afterwards. They SHALL NOT write a link with a folder that holds `#`,
+`|` or `]`, or has a blank at an end of the path. They SHALL then write the name alone when it leads
+to the note, and otherwise change nothing, exit with code 2, and print the path of the note.
+
+#### Scenario: A folder the note is not in
+- **WHEN** `content/DEV/Old.md` is the only note with that name, a note has the link `[[Gone/Old]]`, and `Old` is renamed to `New`
+- **THEN** the link is `[[DEV/New]]`
+
+#### Scenario: A folder with a hash, and one note with the name
+- **WHEN** `content/AI/New.md` is the only note with that name, a note has the link `[[AI/New]]`, and it is moved to `C#`
+- **THEN** the link is `[[New]]`
+
+#### Scenario: A link to another note with a caret in its name
+- **WHEN** `content/DEV/A^b.md` exists, a note has the link `[[A^b]]`, and another note is renamed or moved
+- **THEN** the script changes that note, and the link stays
+
+#### Scenario: A folder with a hash, and two notes with the name
+- **WHEN** `content/C#/Old.md` and `content/AI/New.md` exist, a note has the link `[[Old]]`, and `Old` is renamed to `New`
+- **THEN** the script exits with code 2, prints `no link can lead to "C#/New"`, and no file is changed
+
+### Requirement: The links to a note can be listed
+
+`refactor.py links` SHALL print, under `links`, every note with a link that leads to the given note
+and those links as they are written, in a frontmatter too. It SHALL find the links `relink` would
+change, SHALL leave out those of the given note itself, and SHALL change nothing. It SHALL take the
+note as `rename` takes the old one, and SHALL exit with code 2 when a note cannot be read.
+
+#### Scenario: A link in a frontmatter
+- **WHEN** `content/AI/Old.md` and `content/DEV/Old.md` exist, and the only link of a note is `related: "[[AI/Old]]"` in its frontmatter
+- **THEN** `links` lists that note for `AI/Old`, and not for `DEV/Old`
+
+#### Scenario: A note that is not UTF-8
+- **WHEN** a note is saved in cp1250
+- **THEN** `links` exits with code 2 and names the note with the line
+
+#### Scenario: No link
+- **WHEN** no other note has a link that leads to the note
+- **THEN** it prints `{"links": {}}` and exits with code 0
+
+### Requirement: A note is retired after its links are changed
+
+`/b:curate` SHALL change the links that lead to a note before it moves the file to `_graveyard/`:
+with `refactor.py relink` and the path of the note when another note takes its place, and into
+their text when none does. It SHALL move the file only when `refactor.py links` lists no link to it.
+It SHALL bring a note back with `refactor.py move`.
+
+#### Scenario: One of two notes with a name
+- **WHEN** `content/AI/Old.md` and `content/DEV/Old.md` exist, a note has the links `[[AI/Old]]` and `[[DEV/Old]]`, and `/b:curate` retires `AI/Old` in favour of `New`
+- **THEN** the links are `[[New]]` and `[[DEV/Old]]`, and the file is in `_graveyard/`
+
+#### Scenario: An older retired note with the name
+- **WHEN** `content/AI/Old.md` and `content/_graveyard/Old.md` exist, a note has the links `[[Old]]` and `[[AI/Old]]`, and `/b:curate` retires `AI/Old` in favour of `New`
+- **THEN** both links are `[[New]]` before the file moves
+
+#### Scenario: No note takes its place
+- **WHEN** `content/AI/Old.md` and `content/DEV/Old.md` exist, a note has the links `[[AI/Old|it]]` and `[[DEV/Old]]`, and `/b:curate` retires `AI/Old`
+- **THEN** the first link is the text `it`, and the second one stays
+
+#### Scenario: A link in a frontmatter is left
+- **WHEN** the links in the bodies are text by now, and a note has `related: "[[AI/Old]]"` in its frontmatter
+- **THEN** the file stays in its folder until that link is text too
+
+#### Scenario: A note that cannot be read
+- **WHEN** a note of the base is not UTF-8, so `relink` and `links` refuse
+- **THEN** the file stays in its folder, and the owner gets the message
+
+### Requirement: A link to a file that is no note stays
+
+`refactor.py` SHALL NOT change a link whose path starts with a folder directly below `content/`
+whose files are no notes: `templates/`, `_raw/`, `_outputs/`, `_indexes/`, `ATTACHMENTS/` or a hidden
+one. This SHALL hold whether or not the file exists, whether or not a note has its name, and also
+with `./` or `../` in front. The one exception is a link that names a note in a folder of that name
+further down.
+
+#### Scenario: The new name of a note
+- **WHEN** `content/DEV/tool.md` and `content/templates/tool.md` exist, a note has the line `Template: [[templates/tool]]`, and `AI/Old` is renamed to `tool`
+- **THEN** the line stays
+
+#### Scenario: The old name of a note
+- **WHEN** a note has the links `[[tool]]`, `[[templates/tool]]` and `[[_raw/articles/tool|it]]`, and the note `tool` is renamed to `New`, or `relink` goes from `tool` to `New`
+- **THEN** the first link is `[[New]]`, and the other two stay
+
+#### Scenario: A note that is gone
+- **WHEN** no note has the name `tool`, and `relink` goes from `tool` to `New`
+- **THEN** `[[tool]]` is changed and `[[templates/tool]]` is not
+
+### Requirement: A link may name a note in a folder called templates
+
+When a link whose path starts with the name of such a folder names a note further down, every
+command of `refactor.py` SHALL treat it like any other link to that note, `links` included. With `./`
+or `../` in front, the path SHALL start at the folder of the note the link is in. Without, the link
+SHALL name the note whose path ends with it, unless a file below `content/` has that very path.
+
+#### Scenario: The note with the link is moved
+- **WHEN** `content/AI/templates/Invoice.md` exists, `AI/Sub/R` has the link `[[../templates/Invoice]]`, and `R` is moved to `DEV`
+- **THEN** the link is `[[AI/templates/Invoice]]`
+
+#### Scenario: A link that looks like a path outside the base
+- **WHEN** a note has the link `[[templates/../../x]]`, or one with the address of another computer, and any command runs
+- **THEN** the link stays, and the script does not look for a file with that path
+
+#### Scenario: A part of the path, and a path from the folder of the note
+- **WHEN** `content/AI/templates/Invoice.md` exists, `AI/Q` has the link `[[templates/Invoice]]`, `AI/Sub/R` has `[[../templates/Invoice]]`, and `Invoice` is renamed to `Bill`
+- **THEN** both links are `[[AI/templates/Bill]]`
+
+#### Scenario: A path that leads elsewhere
+- **WHEN** the same note exists, `DEV/U` has the link `[[../templates/Invoice]]`, and `Invoice` is renamed to `Bill`
+- **THEN** the link stays: it names a file in `content/templates/`
+
+#### Scenario: A template with the same path
+- **WHEN** `content/templates/Invoice.md` exists too, and `relink` goes from `AI/templates/Invoice` to `New`
+- **THEN** `[[../templates/Invoice]]` in `AI/Sub/R` is changed, and `[[templates/Invoice]]` is not
+
+#### Scenario: Two notes whose path ends with the link
+- **WHEN** `content/ABC/templates/Invoice.md` and `content/AI/templates/Invoice.md` exist, `AI/Q` and `DEV/T` have the link `[[templates/Invoice]]`, and `relink` goes from `AI/templates/Invoice` to `New`
+- **THEN** the link in `AI/Q`, next to that folder, is changed, and the one in `DEV/T`, which names the first of the two, is not
+
+### Requirement: The path of a retired note means that note
+
+For an old note in `_graveyard/`, `refactor.py relink` SHALL change the links with its path, with
+`_graveyard/` in front or without, whatever note they lead to by now. It SHALL leave a link with
+such a path of another note, in use or retired.
+
+#### Scenario: The links say which note they mean
+- **WHEN** the same notes exist, a note has the links `[[DEV/Old]]`, `[[AI/Old]]` and `[[_graveyard/AI/Old]]`, and `relink` goes from `_graveyard/AI/Old` to `New`
+- **THEN** the links are `[[DEV/Old]]`, `[[New]]` and `[[New]]`
+
+#### Scenario: Two retired notes, each merged into another one
+- **WHEN** `content/_graveyard/AI/Old.md` and `content/_graveyard/DEV/Old.md` are the only notes with that name, a note has the links `[[AI/Old]]`, `[[DEV/Old]]` and `[[_graveyard/AI/Old]]`, and `relink` goes from `_graveyard/DEV/Old` to `New`
+- **THEN** the second link is `[[New]]`, and the other two stay
+
+### Requirement: Relink refuses a link that may mean a retired note or another one
+
+For an old note in `_graveyard/`, `refactor.py relink` SHALL change a link that has its name but the
+path of no note when no other note has the name, or when the link leads to the new note. Else it
+SHALL change nothing, exit with code 2, and print these links and the other notes with the name. It
+SHALL say to undo the move of the file, and not with `refactor.py move`.
+
+#### Scenario: Another note has the name
+- **WHEN** `content/_graveyard/AI/Old.md` and `content/DEV/Old.md` exist, a note has the links `[[Old]]` and `[[AI/Old]]`, and `relink` goes from `_graveyard/AI/Old` to `New`
+- **THEN** the script exits with code 2, prints `DEV/Old: [[Old]]`, and no file is changed
+
+#### Scenario: A merge into the note the links lead to
+- **WHEN** the same notes exist, a note has the links `[[Old]]` and `[[AI/Old]]`, and `relink` goes from `_graveyard/AI/Old` to `DEV/Old`
+- **THEN** both links are `[[DEV/Old]]`
+
+#### Scenario: A link that may mean either of two retired notes
+- **WHEN** `content/_graveyard/Old.md` and `content/_graveyard/TOOLS/Old.md` are the only notes with that name, a note has the links `[[Old]]` and `[[TOOLS/Old]]`, and `relink` goes from `_graveyard/TOOLS/Old` to `New`
+- **THEN** the script exits with code 2, prints `_graveyard/Old: [[Old]]`, and no file is changed
