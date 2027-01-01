@@ -23,12 +23,12 @@ takes care of it, because it changes that part of the script.
 
 - **A link into a folder whose files are no notes stays as it is**, in every command. These are the
   folders directly below `content/` that the script does not read: `templates/`, `_raw/`,
-  `_outputs/`, `_indexes/`, `ATTACHMENTS/` and hidden ones.
-- **`relink` for a retired note changes the links that may mean it**, or refuses:
-  - When no note in use has the name, every link with it is broken, and all are changed. The name
-    alone is enough then, also with several retired notes of that name.
-  - When one has the name, the links lead to that one by now. `relink` refuses, lists them, and says
-    what to do: undo the move of the file, change the links, move it again.
+  `_outputs/`, `_indexes/`, `ATTACHMENTS/` and hidden ones. A link to a note in a folder of that name
+  further down, such as `AI/templates/Invoice`, is changed as before.
+- **`relink` for a retired note changes the links with its path**, as it is or as it was before the
+  note was retired, and leaves those with the path of another note. A link that may mean either of
+  two notes, such as the name alone, makes it refuse. It lists these links, and says what to do: undo
+  the move of the file, change the links, move it again.
 - `brain-refactor/SKILL.md` says both, and which link lint may list afterwards.
 
 ### The decision: a link to a file is known by its first folder
@@ -38,7 +38,12 @@ takes care of it, because it changes that part of the script.
 - `graph.md` is not the measure here. It takes `[[templates/tool]]` for a link to a note `tool`, by
   the last part. Obsidian opens the template, and lint counts it as one. Changing the indexes is
   another change.
-- `[[../templates/tool]]` counts too, as Obsidian writes it with relative paths.
+- A base may have notes in `AI/templates/`, and Obsidian writes `[[templates/Invoice]]` or
+  `[[../templates/Invoice]]` for a link to one. So the script first looks for that note: from the
+  folder the link is in when it starts with `./` or `../`, and else for a path with that end. Only a
+  link that names no note is left alone.
+- `[[templates/tool]]` with a template `tool` means the template, also next to `AI/templates/tool`:
+  a path that starts at `content/` comes first, as in Obsidian.
 
 ### The decision: refuse, and do not guess
 
@@ -46,13 +51,14 @@ takes care of it, because it changes that part of the script.
   moved it could: `graph.md` led to one of them. So the way out is to go back there, with git or by
   hand. `refactor.py move` is no way back: it leaves each link at the note it leads to now, which is
   the wrong one here. The message and `SKILL.md` say so.
-- `[[AI/Old]]` more likely means the retired note. To change that one and leave `[[Old]]` would be
-  half of the work, with code 0.
+- `[[AI/Old]]` says which one it means: `_graveyard/AI/Old` had that path. So does a link with the
+  path of any other note, in use or retired. Neither makes `relink` refuse.
+- The same goes for two retired notes. `[[DEV/Old]]` means `_graveyard/DEV/Old`, and a merge of
+  `_graveyard/AI/Old` must not take it along: lint listed the link as broken until then, and would be
+  silent afterwards. `[[Old]]` may mean either, and so `relink` refuses. `--old Old` is refused too,
+  as since #78.
 - A note in the result, next to code 0, would be read over. An empty list was.
-- A link with the path of a note says which one it means, and never makes `relink` refuse. So does
-  a merge into the very note the links lead to: then all of them are meant.
-- When only retired notes have the name, a link cannot lead to the wrong one. Asking which of them
-  is meant would be a question without a difference.
+- In a merge into the very note the links lead to, all of them are meant.
 
 Non-goals:
 
@@ -77,6 +83,6 @@ None.
 - `refactor.py` and `test_refactor.py` (brain-refactor), `tests/run_tests.py`.
 - `SKILL.md` of brain-refactor. Its frontmatter stays, so the Codex stub does too.
 - `CHANGELOG.md`: an entry under `[Unreleased]`.
-- This change modifies requirements that `fix-refactor-links-lead-elsewhere` (#78) adds, so that one
-  is archived first.
+- The spec: only new requirements, so this change can be archived before or after
+  `fix-refactor-links-lead-elsewhere` (#78).
 - No new dependency, placeholder or manifest class; no release.

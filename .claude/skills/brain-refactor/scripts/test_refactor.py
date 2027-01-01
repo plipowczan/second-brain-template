@@ -723,33 +723,47 @@ class TheNoteThatIsMerged(Graph):
         self.start(["[[Old]]", "[[DEV/Old]]"], "_graveyard/Old", "AI/New")
         self.assertEqual(self.relinked("Old"), [("[[New]]", "AI/New")] * 2)
 
-    def test_several_retired_notes_with_the_name(self):
-        """No note that is left has the name, so each link to it is broken, and all are meant."""
-        links = ["[[Old]]", "[[TOOLS/Old]]", "[[_graveyard/Old]]", "[[_graveyard/TOOLS/Old]]"]
-        retired = ["_graveyard/Old", "_graveyard/TOOLS/Old", "AI/New"]
-        new = "[[New]]"
-        for old, want in (("Old", [new] * 4), ("_graveyard/Old", [new] * 3 + links[3:]),
-                          ("_graveyard/TOOLS/Old", [new, new, links[2], new])):
-            with self.subTest(old):
-                self.start(links, *retired)
-                self.assertEqual([link for link, _ in self.relinked(old)], want)
+    def test_two_retired_notes_with_the_name(self):
+        """A link with the path of one of them, as it was or as it is, is left to that one."""
+        links = ["[[AI/Old]]", "[[DEV/Old|it]]", "[[_graveyard/AI/Old]]", "[[_graveyard/DEV/Old]]"]
+        self.start(links, "_graveyard/AI/Old", "_graveyard/DEV/Old", "AI/NewA", "DEV/NewB")
+        self.assertIn("_graveyard/AI/Old or _graveyard/DEV/Old",
+                      self.refused(refactor.relink, "Old", "NewA"))
+        self.assertEqual([link for link, _ in self.relinked("_graveyard/DEV/Old", "NewB")],
+                         [links[0], "[[NewB|it]]", links[2], "[[NewB]]"])
+        self.assertEqual(self.relinked("_graveyard/AI/Old", "NewA"), [
+            ("[[NewA]]", "AI/NewA"), ("[[NewB|it]]", "DEV/NewB"), ("[[NewA]]", "AI/NewA"),
+            ("[[NewB]]", "DEV/NewB")])
+
+    def test_a_link_that_may_mean_either_of_two_retired_notes(self):
+        self.start(["[[Old]]", "[[Gone/Old]]", "[[TOOLS/Old]]"],
+                   "_graveyard/Old", "_graveyard/TOOLS/Old", "AI/New")
+        message = self.refused(refactor.relink, "_graveyard/TOOLS/Old", "New")
+        self.assertIn('mean "_graveyard/TOOLS/Old" or _graveyard/Old: [[Gone/Old]], [[Old]]. ', message)
+        # what the message says: undo the move, and then the links first
+        (self.root / "TOOLS").mkdir()
+        (self.root / "_graveyard/TOOLS/Old.md").rename(self.root / "TOOLS/Old.md")
+        self.assertEqual(self.relinked("TOOLS/Old"), [("[[New]]", "AI/New")] * 3)
 
     def test_a_retired_note_whose_links_lead_to_another_one(self):
-        """Its file went to `_graveyard/` first. Nothing tells its links from those to DEV/Old, and
+        """Its file went to `_graveyard/` first. Nothing tells `[[Old]]` from a link to DEV/Old, and
         "nothing changed" would read as if there were none."""
-        self.start(["[[Old]]", "[[AI/Old|it]]", "[[DEV/Old]]"],
-                   "_graveyard/AI/Old", "DEV/Old", "AI/New")
+        links = ["[[Old]]", "[[AI/Old|it]]", "[[DEV/Old]]"]
+        self.start(links, "_graveyard/AI/Old", "DEV/Old", "AI/New")
         message = self.refused(refactor.relink, "_graveyard/AI/Old", "New")
-        self.assertIn("now lead to DEV/Old: [[AI/Old]], [[Old]]. Undo the move", message)
+        self.assertIn('mean "_graveyard/AI/Old" or DEV/Old: [[Old]]. ', message)
         self.assertIn("not with `move`", message)
-        # what the message says: undo the move, and then the links first
         (self.root / "_graveyard/AI/Old.md").rename(self.root / "AI/Old.md")
         self.assertEqual(self.relinked("AI/Old"), [
             ("[[New]]", "AI/New"), ("[[New|it]]", "AI/New"), ("[[DEV/Old]]", "DEV/Old")])
+        # the others say which one they mean
+        self.start(links[1:], "_graveyard/AI/Old", "DEV/Old", "AI/New")
+        self.assertEqual(self.relinked("_graveyard/AI/Old"),
+                         [("[[New|it]]", "AI/New"), ("[[DEV/Old]]", "DEV/Old")])
 
     def test_a_retired_note_brought_back_with_move(self):
         """Why the message says so: `move` leaves each link at the note it leads to now."""
-        self.start(["[[AI/Old]]"], "_graveyard/AI/Old", "DEV/Old", "AI/New")
+        self.start(["[[Old]]"], "_graveyard/AI/Old", "DEV/Old", "AI/New")
         refactor.move("_graveyard/AI/Old", "AI", root=str(self.root))
         self.assertEqual(self.now(), [("[[DEV/Old]]", "DEV/Old")])
 
@@ -834,6 +848,54 @@ class LinksToFilesThatAreNoNotes(Base):
         refactor.rename("templates", "Forms", root=str(self.root))
         self.assertEqual(self.files()["AI/Forms.md"], b"[[New]] [[New]]\n")
         self.assertEqual(self.files()["DEV/Old.md"], b"[[Forms]]\n")
+
+
+class LinksToNotesInSuchAFolder(Base):
+    """`AI/templates/` is no folder of templates for this script: it reads the notes in it. A link
+    may name one with a part of its path, or as seen from its own folder. `graph.md` has none of
+    them, so what counts here is how the link is written."""
+
+    LINKS = {"AI/Q": "[[templates/Invoice]]", "AI/Sub/R": "[[../templates/Invoice|it]]",
+             "AI/S": "[[./templates/Invoice]]", "DEV/T": "[[templates/Invoice#h]]"}
+    OTHER = {"DEV/U": "[[../templates/Invoice]]", "V": "[[./templates/Invoice]]"}  # content/templates/
+
+    def start(self, *notes):
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.put({**{f"{n}.md": b"x\n" for n in ("AI/templates/Invoice", *notes)},
+                  **{f"{n}.md": x.encode() for n, x in {**self.LINKS, **self.OTHER}.items()}})
+
+    def check(self, links):
+        files = self.files()
+        want = {**self.LINKS, **self.OTHER, **links}
+        self.assertEqual({n: files[f"{n}.md"].decode() for n in want}, want)
+
+    def test_every_command(self):
+        for action, new, target in ((refactor.rename, "Bill", "AI/templates/Bill"),
+                                    (refactor.move, "DEV", "DEV/Invoice"),
+                                    (refactor.relink, "New", "New")):
+            with self.subTest(action.__name__):
+                self.start("AI/New")
+                links = refactor.links("Invoice", root=str(self.root))["links"]
+                self.assertEqual({p.split("/content/")[1][:-3]: x for p, x in links.items()},
+                                 {n: [x] for n, x in self.LINKS.items()})
+                action("Invoice", new, root=str(self.root))
+                self.check({"AI/Q": f"[[{target}]]", "AI/Sub/R": f"[[{target}|it]]",
+                            "AI/S": f"[[{target}]]", "DEV/T": f"[[{target}#h]]"})
+
+    def test_a_template_with_the_same_path(self):
+        """A path that starts at `content/` comes first, and then the folder of the link."""
+        self.start("templates/Invoice", "AI/New")
+        refactor.relink("AI/templates/Invoice", "New", root=str(self.root))
+        self.check({"AI/Sub/R": "[[New|it]]", "AI/S": "[[New]]"})
+        self.start("ABC/templates/Invoice", "AI/New")
+        refactor.relink("AI/templates/Invoice", "New", root=str(self.root))
+        self.check({"AI/Q": "[[New]]", "AI/Sub/R": "[[New|it]]", "AI/S": "[[New]]"})
+
+    def test_another_note(self):
+        self.start("AI/Old", "DEV/Invoice")
+        refactor.rename("Old", "New", root=str(self.root))
+        refactor.rename("DEV/Invoice", "Bill", root=str(self.root))
+        self.check({})
 
 
 class NewNamesALinkCannotHold(Base):

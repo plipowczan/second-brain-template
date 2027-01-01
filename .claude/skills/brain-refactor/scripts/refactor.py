@@ -25,8 +25,9 @@ gets the folder. The result then names the notes that share the name, as `same_n
 needs a folder it cannot hold, such as `C#`, nothing is changed.
 
 A link with the path of a template, a source or another file that is no note stays as it is, also
-when a note has the same name. When --old of `relink` is a note in `_graveyard/`, the links with its
-name are meant. If they lead to another note by now, nothing tells which of them, and it refuses.
+when a note has the same name. When --old of `relink` is a note in `_graveyard/`, a link with its
+path is meant, with that folder in front or without, and one with its name when no other note has
+it. When another one has, nothing tells which of the two such a link means, and `relink` refuses.
 
 --old, and --new of `relink`, is the name of a note or, when several have it, its path below
 content/ without `.md`, such as `AI/New`, or `./New` for a note in content/ itself. A path that
@@ -49,6 +50,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import posixpath
 import re
 import sys
 
@@ -58,6 +60,7 @@ EXCLUDE = {"_raw", "_indexes", "_outputs", "templates", ".obsidian", "ATTACHMENT
 UNLISTED = {"_raw", "_indexes", "_outputs", "_graveyard", "templates", ".obsidian"}
 WIKILINK = re.compile(r"\[\[([^\]]+)\]\]")
 TARGET_END = re.compile(r"\\?\||#")  # an alias, in a table after `\|`, or a heading
+RETIRED = "_graveyard/"
 PATH_SIGNS, LINK_SIGNS = "/\\:", "#^|[]"
 LINK_ENDS = "#|]"  # the ones that break a link; the others are refused in a new name only
 
@@ -70,11 +73,16 @@ def below(path, root):
     return os.path.relpath(path, root).replace(os.sep, "/")
 
 
+def left_out(top):
+    """Whether the files in a folder directly below content/ are no notes."""
+    return top in EXCLUDE or top.startswith(".")
+
+
 def iter_folders(root=CONTENT):
     """(a folder that may hold notes, the names of its files)"""
     for dp, dn, fns in os.walk(root):
         top = below(dp, root).split("/")[0]
-        if top != "." and (top in EXCLUDE or top.startswith(".")):
+        if top != "." and left_out(top):
             dn[:] = []
             continue
         yield dp, fns
@@ -92,11 +100,22 @@ def note_files(root=CONTENT):
     return {below(p, root)[:-3]: p for p in iter_notes(root)}
 
 
-def to_a_file(target):
-    """Whether a link names a file in a folder whose files are no notes, such as a template or a
-    source. Obsidian opens that file. graph.md looks for a note with the last part instead."""
+def named(target, at, files, root):
+    """What a link in the note `at` names. That is its target, with one exception: one into a
+    folder such as `templates/` names a file there, which is no note (None), or a note in a folder
+    of that name further down, such as `AI/templates/` (its path). graph.md would take the last
+    part for the name of a note. As in Obsidian, a target with `./` or `../` starts at the folder
+    of `at`, and any other one at content/, or else anywhere, first at the folder of `at`."""
     top, *rest = re.sub(r"^(\.\.?/)+", "", target).split("/")
-    return bool(rest) and (top in EXCLUDE or top.startswith("."))
+    if not rest or not left_out(top):
+        return target
+    near = posixpath.normpath(posixpath.join(posixpath.dirname(at), target))
+    if re.match(r"\.\.?/", target):
+        return near if near in files else None
+    if os.path.exists(os.path.join(root, *target.split("/")) + ".md"):
+        return None
+    return min((p for p in files if p.endswith(f"/{target}")),
+               key=lambda p: (p != near, p.lower()), default=None)
 
 
 def name_of(path):
@@ -145,24 +164,33 @@ def leads(paths):
 
 def rewrite_text(text, change):
     """The text with change(target) for the target of each link, unless that is None. The blanks
-    around it, the heading and the alias stay, and so does a link to a file that is no note."""
+    around it, the heading and the alias stay."""
     def repl(m):
         inside = m.group(1)
         end = TARGET_END.search(inside)
         cut = end.start() if end else len(inside)
         target = inside[:cut].strip()
-        new = change(target) if target and not to_a_file(target) else None
+        new = change(target) if target else None
         if new is None:
             return m.group(0)
         return f"[[{inside[:cut].replace(target, new, 1)}{inside[cut:]}]]"
     return WIKILINK.sub(repl, text)
 
 
+def rewrite_note(text, at, files, root, change):
+    """`rewrite_text` for the text of the note `at`, with change(what a link names)."""
+    def there(target):
+        path = named(target, at, files, root)
+        new = None if path is None else change(path)
+        return None if new == path else new
+    return rewrite_text(text, there)
+
+
 def shown(path):
     return path.replace("\\", "/")
 
 
-def plan(files, change, old, src=None, new=None):
+def plan(files, root, change, old, src=None, new=None):
     """Every note that has to change, as (path, its bytes now, its bytes then). `src` is the
     path below content/ of the note that gets the title `new`. Writes nothing; raises when a
     note cannot be read."""
@@ -179,7 +207,7 @@ def plan(files, change, old, src=None, new=None):
         except OSError as e:
             not_read.append(f"{shown(p)}: {e.strerror}")
             continue
-        new_txt = rewrite_text(txt, change)
+        new_txt = rewrite_note(txt, path, files, root, change)
         if path == src:
             new_txt = re.sub(
                 r'(?<![^\r\n])(title:\s*")' + re.escape(name_of(src)) + r'(")',
@@ -281,33 +309,32 @@ def relink(old, new, root=CONTENT):
     link = new if into is None or name_of(into) == new else into  # the name when it is enough
     # A note not listed counts here: it may have been retired a moment ago, before its links
     # were changed, and they are the ones that are meant.
-    same = [p for p in files if name_of(p) == old]
-    if same and not any(map(listed, same)):
-        src = None  # they are all gone, and so a link to one is as broken as one to another
-    else:
-        src = pick(old, files, ", or the name alone of a note that is gone")
-    lead, taken = leads(files), {}
+    src = pick(old, files, ", or the name alone of a note that is gone")
+    lead, unclear = leads(files), set()
+    others = [p for p in files if src and p != src and name_of(p) == name_of(src)]
 
     def change(target):
         note = lead(target)
-        if src is None:
-            return link if name_of(target) == old else None
-        if listed(src) or target in files:
-            return link if note == src else None
+        if not src or not src.startswith(RETIRED):
+            return link if note == src and (src or name_of(target) == old) else None
         if name_of(target) != name_of(src):
             return None
-        if listed(note) and note != into:
-            taken[target] = note
-            return None
+        for path in (target, RETIRED + target):  # where the note is, and where it was
+            if path in files and (path == target or "/" in target):
+                return link if path == src else None
+        if others and note != into:
+            unclear.add(target)
         return link
 
-    changes = plan(files, change, old)
-    if taken:
+    changes = plan(files, root, change, old)
+    if unclear:
+        others = [p for p in others if listed(p)] or others
         raise RefactorError(
-            f'nothing was changed: "{old}" is retired, and links that may mean it now lead to '
-            f"{as_given(min(taken.values()))}: {', '.join(f'[[{t}]]' for t in sorted(taken))}. "
-            "Undo the move of its file with git or by hand, not with `move`, which leaves these links "
-            "at that note. Run this with its path there as --old, then retire it again")
+            f'nothing was changed: nothing tells whether these links mean "{old}" or '
+            f"{' or '.join(sorted(map(as_given, others)))}: "
+            f"{', '.join(f'[[{t}]]' for t in sorted(unclear))}. Undo the move of its file to "
+            f"{RETIRED} with git or by hand, not with `move`, which leaves such links at the other "
+            "note. Run this with its path there as --old, then retire it again")
     apply(changes)
     return {"changed": sorted(shown(p) for p, _, _ in changes)}
 
@@ -345,7 +372,7 @@ def place_at(dst, src, files, old, root):
             f"another note has the name, and it cannot hold {' '.join(LINK_ENDS)} or a blank at "
             "an end. Give the folder or one of the notes another name first")
 
-    changes = plan(files, change, old, src, name)
+    changes = plan(files, root, change, old, src, name)
     apply(changes, files[src], dst_file)
     result = {"changed": sorted(shown(p) for p, _, _ in changes)}
     if same:
@@ -389,11 +416,12 @@ def links(old, root=CONTENT):
     def change(target):
         return "" if lead(target) == src else None
 
-    def found(text):
-        return [m[0] for m in WIKILINK.finditer(text) if rewrite_text(m[0], change) != m[0]]
+    def found(text, at):
+        return [m[0] for m in WIKILINK.finditer(text)
+                if rewrite_note(m[0], at, files, root, change) != m[0]]
 
-    return {"links": {shown(p): found(data.decode("utf-8"))
-                      for p, data, _ in sorted(plan(files, change, old)) if p != files[src]}}
+    return {"links": {shown(p): found(data.decode("utf-8"), below(p, root)[:-3])
+                      for p, data, _ in sorted(plan(files, root, change, old)) if p != files[src]}}
 
 
 def main(argv=None):

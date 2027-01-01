@@ -512,11 +512,12 @@ def run_all(tmp):
         retired.mkdir(parents=True)
         for folder in (retired, twin):
             (folder / "Iota.md").write_text(NOTE_B, encoding="utf-8")
-        ref.write_text("[[Solo/Iota]]\n", encoding="utf-8")
+        ref.write_text("[[Solo/Iota]] [[Iota]]\n", encoding="utf-8")
         r = run(REFACTOR, ["relink", "--old", "_graveyard/Solo/Iota", "--new", "Theta"], cwd=d)
-        check("refactor relink refuses when links to a retired note lead to another one",
-              r.returncode == 2 and "now lead to Twin/Iota: [[Solo/Iota]]" in r.stderr
-              and ref.read_text(encoding="utf-8") == "[[Solo/Iota]]\n", r.stdout + r.stderr)
+        check("refactor relink refuses when a link may mean a retired note or another one",
+              r.returncode == 2 and 'mean "_graveyard/Solo/Iota" or Twin/Iota: [[Iota]]. ' in r.stderr
+              and ref.read_text(encoding="utf-8") == "[[Solo/Iota]] [[Iota]]\n",
+              r.stdout + r.stderr)
 
     okf_export_case()
     lint_warnings_case()
