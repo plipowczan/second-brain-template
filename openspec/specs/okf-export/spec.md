@@ -140,6 +140,10 @@ mean no note, in a header too.
 - **WHEN** the note `Mint` has `source: "[[_raw/processed/Mint]]"`
 - **THEN** its source in the copy is a text, and not the address of the note itself
 
+#### Scenario: A relative link and two notes with the name
+- **WHEN** `content/A/Sage.md` and `content/HERBS/Sage.md` are in the copy, and the note `HERBS/Mint` has `source: "[[./Sage]]"` and the link `[[../A/Sage]]`
+- **THEN** its source is `/HERBS/Sage.md`, and the link leads to `A/Sage.md`
+
 ### Requirement: Any other wikilink becomes its visible text
 
 A wikilink outside code that does not lead to a note in the copy SHALL become its visible
