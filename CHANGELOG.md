@@ -23,7 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
     has, when `graph.md` shows that other one for it.
   - *A link with other letters.* `[[old]]` leads to the note `Old` in Obsidian and in lint, but
     `/b:refactor` left it behind, broken. Now a rename, a move and a merge treat it like `[[Old]]`. A
-    note whose name is written just like the link comes first.
+    note whose name is written just like the link comes first. With a retired `Old` and a note `old` in
+    use, `[[Old]]` may mean either, so a merge of the retired one is refused.
 
   Existing bases: run `/b:reindex` after the upgrade. `/b:lint` may then list more: a link to a
   source that is gone, which passed until now because a note has its name, and a note without links

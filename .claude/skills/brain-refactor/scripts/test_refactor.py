@@ -1072,6 +1072,28 @@ class LetterCase(Base):
         self.assertEqual(self.after(refactor.relink, "_graveyard/Old", "New", ["[[_graveyard/old]]"],
                                     "_graveyard/Old", "AI/Old", "DEV/New"), ["[[New]]"])
 
+    def test_a_retired_note_and_one_that_lint_takes_the_link_for(self):
+        """`[[Old]]` has the letters of the retired note, and `links` lists it for the other one. So
+        nothing tells which of them it means, as when both are named `Old`."""
+        notes = "_graveyard/Old", "AI/old", "DEV/New"
+        with self.assertRaisesRegex(refactor.RefactorError, r'mean "_graveyard/Old" or AI/old: \[\[Old\]\]\. '):
+            self.after(refactor.relink, "_graveyard/Old", "New", ["[[Old]]", "[[old]]"], *notes)
+        self.assertEqual(self.files()["Links.md"], b"[[Old]] [[old]]")
+        self.assertEqual(self.after(refactor.relink, "_graveyard/Old", "AI/old", ["[[Old]]", "[[old]]"],
+                                    *notes), ["[[AI/old]]", "[[old]]"])
+
+    def test_a_folder_of_files_in_other_letters(self):
+        """No command takes the name without regard to letter case from such a path: it names a
+        source or a template, and only the folder is not written as it is."""
+        links = ["[[_RAW/articles/old]]", "[[../Templates/OLD|x]]", "[[Attachments/old#h]]"]
+        for action, new in (refactor.rename, "New"), (refactor.move, "DEV"), (refactor.relink, "DEV/X"):
+            with self.subTest(action.__name__):
+                self.put({"AI/Old.md": b"x\n", "DEV/X.md": b"x\n", "AI/Links.md": " ".join(links).encode()})
+                self.assertEqual(refactor.links("AI/Old", root=str(self.root)), {"links": {}})
+                action("AI/Old", new, root=str(self.root))
+                self.assertEqual(self.files()["AI/Links.md"].decode().split(" "), links)
+                shutil.rmtree(self.root)
+
 
 class NewNamesALinkCannotHold(Base):
     """`[[C# notes]]` is the heading ` notes` of the note `C`, whichever notes there are. So a

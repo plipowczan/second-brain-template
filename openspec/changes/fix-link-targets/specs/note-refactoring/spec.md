@@ -1,22 +1,5 @@
 ## MODIFIED Requirements
 
-### Requirement: Links are read as the indexes read them
-
-`refactor.py` SHALL take a link to lead to the note `graph.md` shows for it: the note whose path
-below `content/` is the target, else the first note, by path in lower case, whose name is the last
-part of the target. A target SHALL end at `|`, `\|` or `#`, and blanks around it SHALL NOT count.
-Notes the indexes leave out SHALL come last. A link whose target is the path of such a note SHALL
-lead to that note. When a target is changed, the blanks, the heading, the `\` and the alias SHALL
-stay.
-
-#### Scenario: A link in a table
-- **WHEN** a note has `[[Old\|it]]`, `[[Old#h\|it]]` and `[[Old \| it]]`, and `Old` is renamed to `New`
-- **THEN** the links are `[[New\|it]]`, `[[New#h\|it]]` and `[[New \| it]]`
-
-#### Scenario: A retired note named by its path
-- **WHEN** `content/AI/Old.md` and `content/_graveyard/Old.md` exist, and the first one is renamed
-- **THEN** `[[Old]]` is changed and `[[_graveyard/Old]]` is not
-
 ### Requirement: A move leaves every link at its note
 
 After `refactor.py move`, which puts a note into another folder under the same name, every link that
@@ -67,7 +50,9 @@ name further down, and a link of the moved note that would name another file fro
 
 A link that leads to no note when its letters count SHALL be read without regard to letter case, first
 by its path and then by its name, in every command of `refactor.py`. A note whose name or path is
-written like the link SHALL come first, except that a retired note SHALL come after one in use.
+written like the link SHALL come first, except that a retired note SHALL come after one in use. A path
+into a folder such as `_RAW/`, whose name is that of a folder of files in other letters, SHALL be read
+only as it is written.
 
 #### Scenario: Other letters
 - **WHEN** `content/AI/Old.md` exists, a note has the links `[[old]]`, `[[OLD|x]]` and `[[ai/old]]`, and `Old` is renamed to `New`
@@ -88,6 +73,14 @@ written like the link SHALL come first, except that a retired note SHALL come af
 #### Scenario: A retired note with the same letters as the link
 - **WHEN** `content/AI/old.md` and `content/_graveyard/Old.md` exist, and `AI/old` is renamed to `New`
 - **THEN** `[[Old]]` becomes `[[New]]`
+
+#### Scenario: A merge of that retired note
+- **WHEN** the same notes exist, and `relink` goes from `_graveyard/Old` to `X`
+- **THEN** it refuses because of `[[Old]]`, as when both notes are named `Old`, and changes nothing
+
+#### Scenario: A folder of files in other letters
+- **WHEN** `content/AI/Old.md` exists, a note has the link `[[_RAW/articles/old]]`, and `Old` is renamed to `New`
+- **THEN** the link stays
 
 ### Requirement: A moved note keeps what its relative links name
 

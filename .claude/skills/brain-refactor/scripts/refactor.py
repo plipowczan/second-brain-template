@@ -151,6 +151,13 @@ def listed(path):
     return UNLISTED.isdisjoint(path.split("/")[:-1])
 
 
+def letters_count(target):
+    """Whether to read a target only as it is written. `_RAW/talk` most likely names a source, and
+    `graph.md` shows it for a note `talk`, so it must not lead to a note `Talk` too."""
+    top, *rest = RELATIVE.sub("", target).split("/")
+    return bool(rest) and top.lower() in {folder.lower() for folder in EXCLUDE}
+
+
 def as_given(path):
     """How --old and --new name the note at a path: `New` alone would be a name."""
     return path if "/" in path else f"./{path}"
@@ -194,7 +201,8 @@ def leads(paths):
     def lead(target):
         if target in exact:
             return target
-        return next((first[key(target)] for key, first in ways if key(target) in first), None)
+        some = ways if not letters_count(target) else [w for w in ways if w[0] is name_of]
+        return next((first[key(target)] for key, first in some if key(target) in first), None)
     return lead
 
 
@@ -339,7 +347,9 @@ def relink(old, new, root=CONTENT):
     # were changed, and they are the ones that are meant.
     src = pick(old, files, ", or the name alone of a note that is gone")
     named, lead, unclear = names(files, other_files(root)), leads(files), set()
-    others = [p for p in files if src and p != src and name_of(p) == name_of(src)]
+    # The notes a link with its name may mean too: lint does not count letter case.
+    others = [p for p in files if src and p != src and (
+        name_of(p) == name_of(src) or listed(p) and name_of(p).lower() == name_of(src).lower())]
 
     def change(written, at):
         target = named(written, at)
@@ -347,7 +357,8 @@ def relink(old, new, root=CONTENT):
             return None
         note = lead(target)
         if not src or not src.startswith(RETIRED):
-            meant = src or name_of(target).lower() == old.lower()
+            meant = src or name_of(target) == old or (
+                name_of(target).lower() == old.lower() and not letters_count(target))
             return link if note == src and meant else None
         if name_of(target) != name_of(src) and note != src:
             return None

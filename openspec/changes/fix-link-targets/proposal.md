@@ -47,6 +47,11 @@ What a link to a retired note means is the matter of #79 and #80.
   looked up without regard to case, first by its path and then by its name.
 - A note in use comes before a retired one, also when the retired one has the very letters of the
   link. Lint takes the link for one to the note in use, and lists it as broken once that note is gone.
+  For a merge of the retired one nothing tells which of them such a link means, so `relink` refuses, as
+  it does since #80 when both have the same letters.
+- The folders of files are compared letter for letter, in all four scripts, as the folders on the disk
+  are. `[[_RAW/articles/old]]` names a source all the same, so `refactor.py` does not go on to look for a
+  note `Old`. It reads such a link as in 0.9.1.
 
 ### The decision: a relative link gets the full path
 
