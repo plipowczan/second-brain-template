@@ -39,7 +39,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   - *`/b:refactor`* went by that too. Renaming or merging `AI/New` changed the link to the other note as
     well, and renaming or moving `DEV/New` left it behind. Now each link goes with its own note. When a
     note gets a path that such a link names but had no note until then, the link still leads to the note
-    it led to before.
+    it led to before. A note that comes back from `_graveyard/` keeps such links when they name a note or
+    a file from its folder.
 
   Existing bases: run `/b:reindex` after the upgrade. In a base with two notes of one name, `graph.md`
   may then show a link at the other one of the two. If you renamed or merged one of two such notes

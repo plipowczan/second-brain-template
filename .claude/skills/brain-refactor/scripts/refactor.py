@@ -28,7 +28,9 @@ changed.
 
 A link with the path of a template, a source or another file that is no note stays as it is, also
 when a note has the same name. When a note is moved, its own links with `./` or `../` to a file or a
-note get the path below content/: from the new folder they would name another one.
+note get the path below content/: from the new folder they would name another one. A note that
+comes back from `_graveyard/` has links that were written in another folder. One that names a note
+or a file from the new folder stays.
 
 When --old of `relink` is a note in `_graveyard/`, a link with its path is meant, with that folder
 in front or without, and one with its name when no other note has it. When another one has, nothing
@@ -413,8 +415,11 @@ def place_at(dst, src, files, old, root):
     def change(written, at):
         then, own = dst if at == src else at, False
         if at == src and RELATIVE.match(written):
-            path = from_folder(src, written)
-            own = path != from_folder(dst, written)  # it names another one from the new folder
+            path, later = from_folder(src, written), from_folder(dst, written)
+            own = path != later  # it names another one from the new folder
+            if own and src.startswith(RETIRED) and (
+                    later in paths and later != dst or later.lower() in others):
+                return None  # it was written before the note was retired, and is right again
             if own and path.lower() in others:
                 return path if holds(path) else name_of(path)
         target = named(written, at)

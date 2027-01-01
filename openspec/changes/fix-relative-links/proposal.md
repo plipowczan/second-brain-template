@@ -5,9 +5,8 @@
 `[[../DEV/New]]` names a path from the folder of its note. Obsidian can insert links in this form: its
 setting "New link format" has the option "Relative path to file". `graph.md`, the export and
 `/b:refactor` read such a link by its name alone. With one note of that name this gives the same note.
-With two it may give the other one. Seen on Windows with
-0.9.1 and with `main` after #82, in a base with `AI/New`, `DEV/New`, `AI/Q` with `[[../DEV/New]]` and
-`DEV/Q2` with `[[./New]]`:
+With two it may give the other one. Seen on Windows with 0.9.1 and with `main` after #82, in a base with
+`AI/New`, `DEV/New`, `AI/Q` with `[[../DEV/New]]` and `DEV/Q2` with `[[./New]]`:
 
 | Command | Result |
 |---|---|
@@ -39,10 +38,17 @@ With two it may give the other one. Seen on Windows with
 
 - `[[../dev/New]]` is read like `[[dev/New]]`: `graph.md` compares paths letter for letter and goes on to
   the name. `refactor.py` and the export follow it, and only then look without regard to case.
-
 - A merge of a retired note is the one place where this shows without two notes in use. With
   `_graveyard/DEV/old` and the note `AI/Old`, `[[../ai/old]]` has the path of the second one in other
   letters. Until now `relink` refused because of it. Now it leaves the link, as it does `[[ai/old]]`.
+
+### The decision: a note that comes back from `_graveyard/` keeps its links
+
+- `/b:curate` moves the file and leaves its links as they are. So `[[./New]]` in `_graveyard/Q` was
+  written in the folder the note was in, and from `_graveyard/` it names nothing. Read by its name it may
+  give the other one of two notes, and `move` would write that one in.
+- So such a link stays when it names a note or a file from the new folder. Every other one is treated
+  as in any note.
 
 ### The decision: a folder is no note
 

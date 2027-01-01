@@ -49,7 +49,8 @@ lead to that one afterwards, or a link to that one can lead to the moved note, a
 have nothing to do with it. `/b:lint` does not report either.
 
 `move` does not retire a note: use `/b:curate`. It does bring one back, with
-`--old "_graveyard/Title"`.
+`--old "_graveyard/Title"`. Its links with `./` or `../` were written before it was retired, so they
+stay when they name a note, a source or a picture from the new folder.
 
 `refactor.py links --old "Title"` lists the links that lead to a note, and changes nothing. Use it
 instead of `graph.md` to be sure that there is none: `graph.md` does not show links in a

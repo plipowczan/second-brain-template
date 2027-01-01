@@ -16,7 +16,7 @@ No `design.md`: the decisions are in `proposal.md`.
 ## 2. The refactor script
 
 - [x] 2.1 Tests, failing before 2.2: rename, merge, move and the list with two such notes; a note that
-      gets a path a link already names; a retired note; letter case.
+      gets a path a link already names; a retired note, merged or brought back; letter case.
 - [x] 2.2 `refactor.py`: the same rule, and a link is compared by the note it leads to afterwards.
 
 ## 3. Instructions, CHANGELOG and checks

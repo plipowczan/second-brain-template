@@ -46,7 +46,8 @@ the alias SHALL stay.
 A link of the moved note that starts with `./` or `../` names a path from the folder of that note. When
 that path is a file below `content/`, or the note the link leads to, and the link would name another
 path from the new folder, `refactor.py move` SHALL give it the path below `content/`. When a link
-cannot hold that path, it SHALL get the name alone.
+cannot hold that path, it SHALL get the name alone. A note that is moved out of `_graveyard/` SHALL keep
+each such link that names a note or a file from the new folder.
 
 #### Scenario: A note, a source and a picture
 - **WHEN** `AI/Main` has the links `[[./Other]]`, `[[../_raw/src#h]]` and `![[./near.png]]`, these files exist, and it is moved to `DEV/Sub`
@@ -67,6 +68,10 @@ cannot hold that path, it SHALL get the name alone.
 #### Scenario: Two notes with the name
 - **WHEN** `content/AI/New.md` and `content/DEV/New.md` exist, and `AI/Main`, with the links `[[./New]]` and `[[../DEV/New]]`, is moved to `DEV/Sub`
 - **THEN** the links are `[[AI/New]]` and `[[DEV/New]]`
+
+#### Scenario: A retired note comes back
+- **WHEN** the same two notes exist, `DEV/Q` with the link `[[./New]]` was retired as `_graveyard/Q`, and it is moved to `DEV`
+- **THEN** the link stays, and leads to `DEV/New` again
 
 ### Requirement: The path of a retired note means that note
 
