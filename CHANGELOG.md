@@ -8,6 +8,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
 ## [Unreleased]
 
 ### Fixed
+- **`/b:refactor` leaves a link to a template or a source alone, and no longer guesses which links
+  mean a retired note.**
+  - *A template, a source or a saved answer with the name of a note.* Renaming the note `tool` to
+    `hammer` made `[[templates/hammer]]` from `Template: [[templates/tool]]`, and no template has
+    that name. A merge made a link to the other note from it. Now a link into `templates/`,
+    `_raw/`, `_outputs/` or `ATTACHMENTS/` stays as it is.
+  - *A note whose file went to `_graveyard/` before its links were changed.* With a second note of
+    that name in use, a merge changed the links to both. Now it is refused, with the list of the
+    links that may mean the retired one, and the message says what to do. When only retired notes
+    have the name, the name alone is enough, also when there are several.
+
+  After such a rename `/b:lint` may list a link to a file in `_raw/` or `_outputs/` as broken: until
+  then it took the link for one to the note. The link is right, leave it.
+
+  Existing bases: nothing to do before the upgrade. If you renamed or merged a note that has the
+  name of a template, search your notes for `[[templates/` and put the name of the template back
+  where it is gone. `/b:lint` does not report these links.
 - **After `/b:refactor` every link leads to the note it led to before.** In four cases the script
   reported success and left links to the wrong note or to none:
   - *A new name that another note has.* With `DEV/Old` and `AI/New`, renaming `Old` to `New` made

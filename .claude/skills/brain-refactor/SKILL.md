@@ -21,7 +21,8 @@ python .claude/skills/brain-refactor/scripts/refactor.py rename --old "Old Title
 Renames the file, rewrites every link that leads to it (preserving `|alias`
 and `#heading`), and updates the note's own `title:`. When several notes are named `Old Title`,
 give the one you mean with its folder below `content/`: `--old "FOLDER/Old Title"`, or
-`--old "./Old Title"` when it is in `content/` itself.
+`--old "./Old Title"` when it is in `content/` itself. A link to a template, a source or a saved
+answer, such as `[[templates/Old Title]]`, stays as it is: it names that file, not the note.
 
 Another note, in another folder, may have the new name already. The rename goes on, and links that
 would lead to the wrong one of the two get the folder. The result then lists the other note under
@@ -53,6 +54,11 @@ links; just reindex afterward.
   notes have the name, or no note has the path. The message lists the notes with that name.
   Pass the one the user means, as it is written there, and ask when you do not know: a link to
   the wrong one looks right, and `/b:lint` does not report it.
+- **the old note of `relink` is retired, and its links lead to another note by now**:
+  `"_graveyard/AI/Old" is retired, and links that may mean it now lead to DEV/Old: [[AI/Old]]`.
+  Its file was moved before its links were changed. Put the file back where it was, with git or by
+  hand, run `relink` with `--old "AI/Old"`, then move the file again. If the user says that all
+  these links mean the other note, there is nothing to change.
 - **the system refuses a write**: a new name with a character it does not allow (on
   Windows `? * " < >`), or a note that is read-only or open in another program. The
   line names the file. Ask for another name, or have the file released.
@@ -85,7 +91,9 @@ the file with git or a backup.
 
 ## After every operation
 
-Rebuild indexes and run `/b:lint` to confirm no broken links were introduced.
+Rebuild indexes and run `/b:lint` to confirm no broken links were introduced. One kind it may list
+is no fault of the operation: a link to a file in `_raw/` or `_outputs/` with the old name of the
+note. Lint took it for a link to that note. Leave it as it is.
 
 Then **log the operation** in the operation log, one row (the operation is `rename`,
 `move`, `merge` or `split`; `relinked` counts the notes whose links were repaired):

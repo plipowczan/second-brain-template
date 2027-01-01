@@ -20,6 +20,10 @@ one with the path in the link, else the first one with its last part as the name
 every link leads to the note it led to before; where it would lead to another one, it gets the
 folder. The result then names the notes that share the new name, as `same_name`.
 
+A link with the path of a template, a source or another file that is no note stays as it is, also
+when a note has the same name. When --old of `relink` is a note in `_graveyard/`, the links with its
+name are meant. If they lead to another note by now, nothing tells which of them, and it refuses.
+
 --old, and --new of `relink`, is the name of a note or, when several have it, its path below
 content/ without `.md`, such as `AI/New`, or `./New` for a note in content/ itself. A path that
 leads to no note is refused, and so is a name that several notes have. --new of `rename` is a
@@ -70,6 +74,13 @@ def note_files(root=CONTENT):
     return {os.path.relpath(p, root)[:-3].replace(os.sep, "/"): p for p in iter_notes(root)}
 
 
+def to_a_file(target):
+    """Whether a link names a file in a folder whose files are no notes, such as a template or a
+    source. Obsidian opens that file. graph.md looks for a note with the last part instead."""
+    top, *rest = re.sub(r"^(\.\.?/)+", "", target).split("/")
+    return bool(rest) and (top in EXCLUDE or top.startswith("."))
+
+
 def name_of(path):
     return path.split("/")[-1]
 
@@ -116,13 +127,13 @@ def leads(paths):
 
 def rewrite_text(text, change):
     """The text with change(target) for the target of each link, unless that is None. The blanks
-    around it, the heading and the alias stay."""
+    around it, the heading and the alias stay, and so does a link to a file that is no note."""
     def repl(m):
         inside = m.group(1)
         end = TARGET_END.search(inside)
         cut = end.start() if end else len(inside)
         target = inside[:cut].strip()
-        new = change(target) if target else None
+        new = change(target) if target and not to_a_file(target) else None
         if new is None:
             return m.group(0)
         return f"[[{inside[:cut].replace(target, new, 1)}{inside[cut:]}]]"
@@ -244,18 +255,35 @@ def relink(old, new, root=CONTENT):
     check_new(new, LINK_SIGNS, "No link leads to such a note. First rename it, without")
     files = note_files(root)
     into = pick(new, [p for p in files if listed(p)])
-    if into is None or name_of(into) == new:
-        into = new  # the name is enough
+    link = new if into is None or name_of(into) == new else into  # the name when it is enough
     # A note not listed counts here: it may have been retired a moment ago, before its links
     # were changed, and they are the ones that are meant.
-    src = pick(old, files, ", or the name alone of a note that is gone")
-    lead = leads(files)
+    same = [p for p in files if name_of(p) == old]
+    if same and not any(map(listed, same)):
+        src = None  # they are all gone, and so a link to one is as broken as one to another
+    else:
+        src = pick(old, files, ", or the name alone of a note that is gone")
+    lead, taken = leads(files), {}
 
     def change(target):
         note = lead(target)
-        return into if note == src and (src or name_of(target) == old) else None
+        if src is None:
+            return link if name_of(target) == old else None
+        if listed(src) or target in files:
+            return link if note == src else None
+        if name_of(target) != name_of(src):
+            return None
+        if listed(note) and note != into:
+            taken[target] = note
+            return None
+        return link
 
     changes = plan(files, change, old)
+    if taken:
+        raise RefactorError(
+            f'nothing was changed: "{old}" is retired, and links that may mean it now lead to '
+            f"{as_given(min(taken.values()))}: {', '.join(f'[[{t}]]' for t in sorted(taken))}. "
+            "Undo the move of its file, run this with its path there as --old, then move it again")
     apply(changes)
     return {"changed": sorted(shown(p) for p, _, _ in changes)}
 
