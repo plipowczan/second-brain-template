@@ -28,7 +28,7 @@ No `design.md`: the decisions are in `proposal.md`.
 
 - [x] 3.1 `SKILL.md` of brain-refactor, brain-lint and brain-reindex.
 - [x] 3.2 `CHANGELOG.md`: an entry under `Fixed` that says what an existing base has to do.
-- [ ] 3.3 Checks in `tests/run_tests.py`; both test suites pass;
+- [x] 3.3 Checks in `tests/run_tests.py`; both test suites pass;
       `openspec validate fix-link-targets --strict` passes; on random bases no link leads to another
       note than before, a moved note keeps its relative links, and lint finds no new broken link. On
       bases without such links the script gives the same result as in 0.9.1.
