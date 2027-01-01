@@ -32,7 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   picture.
 - **A link with `./` or `../` leads to the note with that path, also when another note has the same
   name.** With `AI/New` and `DEV/New`, the link `[[../DEV/New]]` in a note in `AI/` was read by its name
-  alone. Obsidian writes such links when "New link format" is "Relative path to file".
+  alone. Obsidian can insert links in this form: its setting "New link format" has the option "Relative
+  path to file".
   - *`graph.md` and `/b:export --okf`* took it for a link to `AI/New`, the first note with the name. Now
     both follow the path. A path that no note has is read by its name, as before.
   - *`/b:refactor`* went by that too. Renaming or merging `AI/New` changed the link to the other note as

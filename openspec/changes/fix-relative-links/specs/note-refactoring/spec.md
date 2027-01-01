@@ -91,5 +91,5 @@ such a path of another note, in use or retired.
 
 ### Requirement: A relative link that the indexes read otherwise stays
 
-**Reason**: the indexes no longer read such a link otherwise. They follow its path, as Obsidian does.
+**Reason**: the indexes no longer read such a link otherwise. They follow its path.
 **Migration**: none. `move` now gives such a link the path below `content/`, as it does for other links.

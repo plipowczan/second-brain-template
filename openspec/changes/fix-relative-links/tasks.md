@@ -25,5 +25,5 @@ No `design.md`: the decisions are in `proposal.md`.
 - [x] 3.2 `CHANGELOG.md`: an entry under `Fixed` that says what an existing base has to do.
 - [x] 3.3 Checks in `tests/run_tests.py`; both test suites pass;
       `openspec validate fix-relative-links --strict` passes; on random bases no link leads to another
-      note than before, and every difference from `main` has a relative link to one of two notes with
-      the same name as its cause.
+      note than before, and every difference from `main` comes from a relative link with the path of a
+      note: another one than its name gave, or, in a merge of a retired note, the one it gave.

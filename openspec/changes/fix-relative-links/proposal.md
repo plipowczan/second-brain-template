@@ -2,9 +2,10 @@
 
 ## Why
 
-Obsidian writes `[[../DEV/New]]` when "New link format" is "Relative path to file", and follows it from
-the folder of the note. `graph.md`, the export and `/b:refactor` read such a link by its name alone. With
-one note of that name this gives the same note. With two it may give the other one. Seen on Windows with
+`[[../DEV/New]]` names a path from the folder of its note. Obsidian can insert links in this form: its
+setting "New link format" has the option "Relative path to file". `graph.md`, the export and
+`/b:refactor` read such a link by its name alone. With one note of that name this gives the same note.
+With two it may give the other one. Seen on Windows with
 0.9.1 and with `main` after #82, in a base with `AI/New`, `DEV/New`, `AI/Q` with `[[../DEV/New]]` and
 `DEV/Q2` with `[[./New]]`:
 
@@ -38,6 +39,10 @@ one note of that name this gives the same note. With two it may give the other o
 
 - `[[../dev/New]]` is read like `[[dev/New]]`: `graph.md` compares paths letter for letter and goes on to
   the name. `refactor.py` and the export follow it, and only then look without regard to case.
+
+- A merge of a retired note is the one place where this shows without two notes in use. With
+  `_graveyard/DEV/old` and the note `AI/Old`, `[[../ai/old]]` has the path of the second one in other
+  letters. Until now `relink` refused because of it. Now it leaves the link, as it does `[[ai/old]]`.
 
 ### The decision: a folder is no note
 

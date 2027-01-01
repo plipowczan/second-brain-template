@@ -990,7 +990,7 @@ class TheRelativeLinksOfAMovedNote(Base):
 
 class ARelativeLinkAndTwoNotesWithTheName(Base):
     """`[[../DEV/New]]` in a note in `AI/` leads to `DEV/New`, also when there is an `AI/New`, which
-    comes first for the name alone. So `graph.md` shows it, and so does Obsidian."""
+    comes first for the name alone. So `graph.md` shows it."""
 
     PAIR = {"AI/New.md": b"x\n", "DEV/New.md": b"x\n", "AI/Target.md": b"x\n",
             "AI/Q.md": b"[[../DEV/New]] [[./New|it]] [[New]]", "DEV/Q.md": b"[[./New#h]] [[../AI/New]]",
@@ -1050,6 +1050,13 @@ class ARelativeLinkAndTwoNotesWithTheName(Base):
                          {"DEV/Q.md": ["Target"], "AI/Q.md": ["Target", "./Old"]})
         with self.assertRaisesRegex(refactor.RefactorError, r"\[\[\./Old\]\]"):
             self.after(refactor.relink, "_graveyard/DEV/Old", "Target", {**notes, "ZED/Q.md": b"[[./Old]]"})
+
+    def test_a_note_that_was_retired_and_the_path_of_the_other_one(self):
+        """In other letters too the path says which of the two is meant, as `[[ai/old]]` does."""
+        notes = {"_graveyard/DEV/old.md": b"x\n", "AI/Old.md": b"x\n", "AI/Target.md": b"x\n",
+                 "DEV/Q.md": b"[[../ai/old]] [[ai/old]] [[./old]]"}
+        self.assertEqual(self.after(refactor.relink, "_graveyard/DEV/old", "Target", notes),
+                         {"DEV/Q.md": ["../ai/old", "ai/old", "Target"]})
 
     def test_letter_case(self):
         """It counts for the path when a note has the name as it is written, as for `[[dev/New]]`."""
