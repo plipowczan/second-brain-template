@@ -5,9 +5,25 @@ who have cloned the template and want to pull improvements into their own base.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO (UTC).
 
-## [Unreleased]
+## [0.9.2] - 2027-01-02
 
 ### Fixed
+- **A link with `./` or `../` leads to the note with that path, also when another note has the same
+  name.** With `AI/New` and `DEV/New`, the link `[[../DEV/New]]` in a note in `AI/` was read by its name
+  alone. Obsidian can insert links in this form: its setting "New link format" has the option "Relative
+  path to file".
+  - *`graph.md` and `/b:export --okf`* took it for a link to `AI/New`, the first note with the name. Now
+    both follow the path. A path that no note has is read by its name, as before.
+  - *`/b:refactor`* went by that too. Renaming or merging `AI/New` changed the link to the other note as
+    well, and renaming or moving `DEV/New` left it behind. Now each link goes with its own note. When a
+    note gets a path that such a link names but had no note until then, the link still leads to the note
+    it led to before. A note that comes back from `_graveyard/` keeps such links when they name a note or
+    a file from its folder.
+
+  Existing bases: run `/b:reindex` after the upgrade. In a base with two notes of one name, `graph.md`
+  may then show a link at the other one of the two. If you renamed or merged one of two such notes
+  before, look at the links to it: some may have meant the other note, and `/b:lint` does not report
+  them. The history in git shows how they were written.
 - **A link to a template or a source is no link to a note with its name, and a moved note keeps its
   own links.**
   - *`/b:lint` and a source with the name of a note.* After the note `tool` was renamed, lint listed
@@ -30,22 +46,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are IS
   to it whose name only a link to a template or a source had. Both are right. If you moved a note
   before, look at its links that start with `./` or `../`: lint does not report one to a note or a
   picture.
-- **A link with `./` or `../` leads to the note with that path, also when another note has the same
-  name.** With `AI/New` and `DEV/New`, the link `[[../DEV/New]]` in a note in `AI/` was read by its name
-  alone. Obsidian can insert links in this form: its setting "New link format" has the option "Relative
-  path to file".
-  - *`graph.md` and `/b:export --okf`* took it for a link to `AI/New`, the first note with the name. Now
-    both follow the path. A path that no note has is read by its name, as before.
-  - *`/b:refactor`* went by that too. Renaming or merging `AI/New` changed the link to the other note as
-    well, and renaming or moving `DEV/New` left it behind. Now each link goes with its own note. When a
-    note gets a path that such a link names but had no note until then, the link still leads to the note
-    it led to before. A note that comes back from `_graveyard/` keeps such links when they name a note or
-    a file from its folder.
-
-  Existing bases: run `/b:reindex` after the upgrade. In a base with two notes of one name, `graph.md`
-  may then show a link at the other one of the two. If you renamed or merged one of two such notes
-  before, look at the links to it: some may have meant the other note, and `/b:lint` does not report
-  them. The history in git shows how they were written.
 
 ## [0.9.1] - 2027-01-01
 
